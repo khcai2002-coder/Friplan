@@ -17,6 +17,8 @@ import {
 } from './utils/tripRules';
 import { mockCityCenter } from './data/mockPlaces';
 import { LoginTripListScreen } from './components/LoginTripListScreen';
+import { JoinTripScreen } from './components/JoinTripScreen';
+import { parseJoinHash } from './utils/invite';
 import { isRealMode } from './firebase/config';
 import { useAuth } from './firebase/AuthProvider';
 import { createTrip, setTripLocked, subscribeMyTrips, updateTripFields } from './firebase/trips';
@@ -102,6 +104,14 @@ export default function App() {
   const [trips, setTrips] = useState<Trip[]>(loadInitialTrips);
   const [activeTripId, setActiveTripId] = useState(isRealMode ? '' : INITIAL_TRIPS[0].id);
   const [requestedScreen, setScreen] = useState<ScreenId>(autostart ? 'P2' : 'P1');
+  const [hash, setHash] = useState(() => isRealMode ? location.hash : '');
+
+  useEffect(() => {
+    if (!isRealMode) return;
+    const onChange = () => setHash(location.hash);
+    window.addEventListener('hashchange', onChange);
+    return () => window.removeEventListener('hashchange', onChange);
+  }, []);
 
   // Modals
   const [showCreateTrip, setShowCreateTrip] = useState(false);
@@ -173,13 +183,11 @@ export default function App() {
     );
   };
 
-  const copyTextSafely = async (text: string, successMessage: string) => {
+  const copyTextSafely = async (text: string, successMessage: string, failureMessage?: string) => {
     try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-      }
+      await navigator.clipboard.writeText(text);
     } catch {
-      // Fallback gracefully inside sandboxed iframe
+      if (failureMessage) return showToast(failureMessage);
     }
     showToast(successMessage);
   };
@@ -551,6 +559,17 @@ export default function App() {
     );
   };
 
+  if (isRealMode && user && hash.startsWith('#/join')) {
+    return <JoinTripScreen key={hash} token={parseJoinHash(hash)} user={user} trips={trips}
+      onClose={tripId => {
+        history.replaceState(history.state, '', location.pathname + location.search);
+        setHash('');
+        if (tripId) handleSelectTrip(tripId);
+        else setScreen('P1');
+      }}
+    />;
+  }
+
   return (
     <div className={`text-[#3B2E2A] ${screen === 'P2' ? 'desk-workspace' : 'min-h-screen'}`}>
       {screen === 'P1' && (
@@ -589,11 +608,9 @@ export default function App() {
           currentMember={currentMember}
           onBackToTrips={() => setScreen('P1')}
           onToggleRole={handleToggleRole}
-          onCopyInviteLink={() =>
-            copyTextSafely(
-              `https://friplan.example/invite/${activeTrip.inviteCode}`,
-              `已复制邀请链接（邀请码 ${activeTrip.inviteCode}）`
-            )
+          onCopyInviteLink={link => isRealMode
+            ? copyTextSafely(link, '已复制邀请链接', '复制失败，请长按邀请链接手动复制')
+            : copyTextSafely(link, `已复制邀请链接（邀请码 ${activeTrip.inviteCode}）`)
           }
           onOpenAlbumNotice={() => setShowAlbumNotice(true)}
           onRequestLockTrip={() => setShowLockConfirm(true)}
@@ -651,7 +668,7 @@ export default function App() {
         />
       )}
 
-      {showInviteJoin && (
+      {!isRealMode && showInviteJoin && (
         <InviteJoinModal
           onClose={() => setShowInviteJoin(false)}
           onConfirmJoin={() => {

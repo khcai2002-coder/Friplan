@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useAuth } from '../firebase/AuthProvider';
 import { isRealMode } from '../firebase/config';
+import { inviteHashFromLink } from '../utils/invite';
 import { COVER_IMAGES } from '../data/mockTrips';
 import {
   Link2,
@@ -63,6 +64,26 @@ function LoginForm() {
           {register ? '已有账号？去登录' : '还没有账号？注册'}
         </button>
       </fieldset>
+    </form>
+  );
+}
+
+function InviteLinkForm() {
+  const [invalid, setInvalid] = useState(false);
+  return (
+    <form className="min-w-0 flex-1" onSubmit={event => {
+      event.preventDefault();
+      const hash = inviteHashFromLink(String(new FormData(event.currentTarget).get('link')));
+      if (hash) location.hash = hash;
+      else setInvalid(true);
+    }}>
+      <div className="flex items-center gap-2">
+        <input name="link" aria-label="邀请链接" placeholder="粘贴邀请链接" inputMode="url"
+          autoComplete="off" onChange={() => setInvalid(false)}
+          className="min-w-0 flex-1 min-h-11 px-3 rounded-xl bg-[#FFFDF8] border border-[#3B2E2A]/20" />
+        <StickerButton type="submit" variant="secondary">查看邀请</StickerButton>
+      </div>
+      {invalid && <p role="alert" className="mt-2 text-sm text-red-800">邀请链接无效，请粘贴完整的行程邀请链接。</p>}
     </form>
   );
 }
@@ -322,6 +343,7 @@ export function LoginTripListScreen({
             <span>通过邀请链接加入</span>
           </StickerButton>}
         </div>
+        {isRealMode && <InviteLinkForm />}
       </section>
 
       {/* Active Trips */}

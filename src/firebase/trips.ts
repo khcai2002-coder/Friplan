@@ -1,9 +1,10 @@
 import type { User } from 'firebase/auth';
 import {
-  collection, doc, onSnapshot, serverTimestamp, updateDoc, writeBatch,
+  collection, doc, getDoc, onSnapshot, serverTimestamp, updateDoc, writeBatch,
   type QueryDocumentSnapshot, type Unsubscribe,
 } from 'firebase/firestore';
 import type { Trip } from '../types/trip';
+import { parseJoinHash } from '../utils/invite';
 import { validateTripDates } from '../utils/tripDates';
 import { db } from './config';
 import { docToTrip, generateInviteToken } from './tripData';
@@ -44,6 +45,39 @@ export async function createTrip(
   });
   await batch.commit();
   return trip.id;
+}
+
+export type Invite = { tripId: string; tripTitle: string; organizerName: string };
+
+export async function getInvite(token: string): Promise<Invite | null> {
+  if (!parseJoinHash(`#/join/${token}`)) return null;
+  const data = (await getDoc(doc(db(), 'invites', token))).data();
+  if (!data) return null;
+  const { tripId, tripTitle, organizerName } = data;
+  if (typeof tripId !== 'string' || !tripId || tripId.includes('/') ||
+      typeof tripTitle !== 'string' || typeof organizerName !== 'string') return null;
+  return { tripId, tripTitle, organizerName };
+}
+
+export async function joinTrip(user: Pick<User, 'uid'>, token: string, displayName: string) {
+  const invite = await getInvite(token);
+  if (!invite) return null;
+  const { tripId } = invite;
+  const store = db();
+  // A non-member can read their own pointer but cannot read the member roster.
+  const pointer = doc(store, 'users', user.uid, 'trips', tripId);
+  if ((await getDoc(pointer)).exists()) return tripId;
+
+  const name = displayName.trim();
+  if (!name || name.length > 20) throw new Error('请输入 1 至 20 个字符的名字');
+  const joinedAt = serverTimestamp();
+  const batch = writeBatch(store);
+  batch.set(doc(store, 'trips', tripId, 'members', user.uid), {
+    displayName: name, role: 'friend', avatarBg: '#5A7D66', joinedAt, inviteToken: token,
+  });
+  batch.set(pointer, { tripId, role: 'friend', joinedAt });
+  await batch.commit();
+  return tripId;
 }
 
 export async function updateTripFields(tripId: string, fields: TripFields) {

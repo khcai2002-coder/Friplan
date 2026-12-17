@@ -49,7 +49,7 @@ interface TravelDeskWorkspaceProps {
   currentMember: Member;
   onBackToTrips: () => void;
   onToggleRole: () => void;
-  onCopyInviteLink: () => void;
+  onCopyInviteLink: (link: string) => void;
   onOpenAlbumNotice: () => void;
   onRequestLockTrip: () => void;
   onOpenPureSharePreview: () => void;

@@ -6,6 +6,21 @@ import {
 } from 'firebase/auth';
 import { auth, isRealMode } from './config';
 import { authErrorMessage } from './authError';
+import { parseJoinHash } from '../utils/invite';
+
+const pendingInvite = 'friplan_pending_invite';
+
+function restoreInvite() {
+  try {
+    const token = sessionStorage.getItem(pendingInvite);
+    if (!token) return;
+    sessionStorage.removeItem(pendingInvite);
+    const hash = `#/join/${token}`;
+    if (!location.hash && parseJoinHash(hash)) history.replaceState(history.state, '', hash);
+  } catch {
+    // Browsers with restricted storage can still use the original hash.
+  }
+}
 
 type Account = Pick<User, 'uid' | 'displayName' | 'email'>;
 
@@ -25,6 +40,7 @@ function useAuthState() {
 
   useEffect(() => {
     if (!isRealMode) return;
+    restoreInvite();
     const client = auth();
     getRedirectResult(client).catch(reason => setError(authErrorMessage(errorCode(reason))));
     return onAuthStateChanged(client, current => {
@@ -55,7 +71,16 @@ function useAuthState() {
         await signInWithPopup(auth(), provider);
       } catch (reason) {
         if (errorCode(reason) !== 'auth/popup-blocked') throw reason;
-        await signInWithRedirect(auth(), provider);
+        const token = parseJoinHash(location.hash);
+        try {
+          if (token) sessionStorage.setItem(pendingInvite, token);
+        } catch {
+          // Still try the redirect with the invite in the original URL.
+        }
+        await signInWithRedirect(auth(), provider).catch(redirectError => {
+          restoreInvite();
+          throw redirectError;
+        });
       }
     }),
     signInWithEmail: (email: string, password: string) =>

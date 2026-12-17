@@ -1,0 +1,87 @@
+import { useEffect, useState } from 'react';
+import type { User } from 'firebase/auth';
+import { getInvite, joinTrip, type Invite } from '../firebase/trips';
+import type { Trip } from '../types/trip';
+import { DoodleSuitcase, StickerButton } from './NotebookDecor';
+
+interface JoinTripScreenProps {
+  token: string | null;
+  user: Pick<User, 'uid' | 'displayName'>;
+  trips: Trip[];
+  onClose: (tripId?: string) => void;
+}
+
+export function JoinTripScreen({ token, user, trips, onClose }: JoinTripScreenProps) {
+  const [invite, setInvite] = useState<Invite | null | undefined>(token ? undefined : null);
+  const [draft, setDraft] = useState<string>();
+  const [joining, setJoining] = useState(false);
+  const [joinedId, setJoinedId] = useState<string>();
+  const [error, setError] = useState('');
+  const name = draft ?? user.displayName?.trim().slice(0, 20) ?? '';
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    getInvite(token).then(result => {
+      if (active) setInvite(result);
+    }).catch(() => {
+      if (active) setError('无法读取邀请，请检查网络后重试。');
+    });
+    return () => { active = false; };
+  }, [token]);
+
+  // Existing members go straight to their desk, preserving their name and role.
+  const existing = trips.find(trip => trip.id === invite?.tripId);
+  useEffect(() => {
+    const id = existing?.id ?? joinedId;
+    if (id) onClose(id);
+  }, [existing, joinedId, onClose]);
+
+  async function join() {
+    if (!token || !invite || !name.trim() || joining) return;
+    setJoining(true);
+    setError('');
+    try {
+      const id = await joinTrip(user, token, name.trim());
+      if (id) setJoinedId(id);
+      else setInvite(null);
+    } catch {
+      setError('无法加入行程，请检查网络或向发起人确认邀请仍然有效。');
+    } finally {
+      setJoining(false);
+    }
+  }
+
+  return (
+    <main className="min-h-screen grid place-items-center px-4 py-10 text-[#3B2E2A]">
+      <section className="notebook-card rounded-3xl p-6 w-full min-w-0 max-w-md space-y-4">
+        <h1 className="flex items-center gap-2 font-serif text-xl font-bold">
+          <DoodleSuitcase className="w-6 h-6 text-[#C85A32]" /> 行程邀请
+        </h1>
+        {invite === undefined && !error && <p role="status">正在读取邀请…</p>}
+        {invite === null && <p role="alert">邀请链接无效或已失效，请向发起人索取新链接。</p>}
+        {invite && !existing && (
+          <form className="space-y-4" onSubmit={event => {
+            event.preventDefault();
+            void join();
+          }}>
+            <p className="break-words">{invite.organizerName} 邀请你加入</p>
+            <h2 className="font-serif text-2xl font-bold break-words">{invite.tripTitle}</h2>
+            <label className="block text-sm">你在行程中的名字（最多 20 个字符）
+              <input required maxLength={20} autoComplete="nickname" value={name} disabled={joining}
+                onChange={event => setDraft(event.target.value)}
+                className="block mt-2 w-full min-h-11 px-3 text-base rounded-xl bg-[#FFFDF8] border border-[#3B2E2A]/20" />
+            </label>
+            <StickerButton type="submit" size="lg" className="w-full disabled:opacity-60"
+              disabled={joining || !name.trim()}>
+              {joining ? '正在加入…' : '加入'}
+            </StickerButton>
+          </form>
+        )}
+        {error && <p role="alert" className="text-red-800">{error}</p>}
+        <button type="button" className="w-full min-h-11 underline" disabled={joining}
+          onClick={() => onClose()}>返回行程列表</button>
+      </section>
+    </main>
+  );
+}

@@ -16,6 +16,7 @@ import type { Member } from '../../../types/trip';
 import { isRealMode } from '../../../firebase/config';
 import { DESTINATION_PRESETS } from '../../../data/mockTrips';
 import { validateTripDates } from '../../../utils/tripDates';
+import { buildInviteLink } from '../../../utils/invite';
 import {
   formatBoardingPassDate,
   generateBarcodeBars,
@@ -68,6 +69,9 @@ export function BoardingPassDrawer({
 
   if (!shell) return null;
   const { originAnim, closeButton } = shell;
+  const inviteLink = isRealMode
+    ? buildInviteLink(new URL(import.meta.env.BASE_URL, location.href).href, trip.inviteCode)
+    : `https://friplan.example/invite/${trip.inviteCode}`;
 
   const previewDraftMeta = getTicketCountryMeta(draftDestination || trip.destination);
   const dates = validateTripDates(draftStartDate, draftEndDate);
@@ -310,15 +314,15 @@ export function BoardingPassDrawer({
                     </span>
                   ))}
                 </div>
-                {!isRealMode && <div className="rounded-xl border border-[#D8C4A4] bg-[#FCF8EE] p-3 text-xs text-[#49382C]">
-                  <p className="font-bold">邀请链接（示例）</p>
+                {(!isRealMode || (role === 'organizer' && trip.inviteCode)) && <div className="rounded-xl border border-[#D8C4A4] bg-[#FCF8EE] p-3 text-xs text-[#49382C]">
+                  <p className="font-bold">邀请链接{!isRealMode && '（示例）'}</p>
                   <div className="flex items-center gap-2 my-1">
-                    <span className="flex-1 break-all font-mono">
-                      https://friplan.example/invite/{trip.inviteCode}
+                    <span className="flex-1 min-w-0 break-all font-mono select-all">
+                      {inviteLink}
                     </span>
                     <button
                       type="button"
-                      onClick={onCopyInviteLink}
+                      onClick={() => onCopyInviteLink(inviteLink)}
                       className="min-h-11 px-3 rounded-lg bg-[#49382C] text-[#FBF7EE] font-bold cursor-pointer"
                     >
                       复制链接
@@ -444,7 +448,7 @@ export function BoardingPassDrawer({
             {!isRealMode && <button
               type="button"
               data-testid="boarding-copy-invite"
-              onClick={onCopyInviteLink}
+              onClick={() => onCopyInviteLink(inviteLink)}
               className="min-h-[42px] px-3 rounded-xl bg-[#B85E47] text-[#FBF7EE] hover:bg-[#A04E39] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <UserPlus className="w-3.5 h-3.5" />
