@@ -125,6 +125,9 @@ export function TravelDeskWorkspace({
   useEffect(() => {
     setMapDayFilter('all');
     setSelectedItemId(null);
+  }, [trip.id, trip.destination]);
+
+  useEffect(() => {
     setActiveDrawer(null);
     setPendingSearchPlace(null);
   }, [trip.id]);

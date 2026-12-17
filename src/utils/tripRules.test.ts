@@ -308,6 +308,13 @@ test('destination switching updates airportCode and cityEn', () => {
   assert.equal(paris.airportCode, 'CDG');
 });
 
+test('ticket region is optional and keeps city-only destinations', () => {
+  assert.equal(getTicketCountryMeta('马来西亚').city, '');
+  assert.equal(getTicketCountryMeta('马来西亚 · 槟城').city, '槟城');
+  assert.equal(getTicketCountryMeta('槟城').city, '槟城');
+  assert.equal(getTicketCountryMeta('Malaysia · Penang').city, 'Penang');
+});
+
 test('public memos track per-member doneBy ticks independently and require all members for full completion', () => {
   const baseMemo = {
     id: 'pub-check',

@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { GeoJSONSource, Map as LibreMap, MapMouseEvent, Marker } from 'maplibre-gl';
+import type { GeoJSONSource, Map as LibreMap, Marker } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
-import { Check, ExternalLink, Minus, Plus, RotateCcw, Search, X } from 'lucide-react';
+import { Check, Clock, ExternalLink, MapPin, Minus, Plus, RotateCcw, Search, Tag, Wallet, X } from 'lucide-react';
+import { DESTINATION_PRESETS, type DestinationPreset } from '../../data/mockTrips';
+import { getTicketCountryMeta } from '../../utils/tripTicketMeta';
 import type { ItineraryIconKey, ItineraryItem, Trip, UserRole } from '../../types/trip';
 import { MIN_PLACE_SEARCH_LENGTH, PLACE_SEARCH_DEBOUNCE_MS, searchPlaces } from '../../utils/placeSearch';
 import {
@@ -42,15 +44,25 @@ interface LiveMapProps {
 type Engine = { map: LibreMap; Marker: typeof Marker };
 type Stop = Pick<ItineraryItem, 'lat' | 'lng'>;
 const position = ({ lng, lat }: Stop): [number, number] => [lng, lat];
+const NOTE_OFFSET = 35; // Sticker radius plus the triangular pointer
 
-function fitStops(map: LibreMap, stops: Stop[], desktop: boolean, selected?: ItineraryItem) {
-  const bounds = computeMapCameraFocus(selected ? [selected] : stops);
+function fitStops(map: LibreMap, stops: Stop[], desktop: boolean, preset?: DestinationPreset, selected?: ItineraryItem) {
   const { clientHeight: height, clientWidth: width } = map.getContainer();
-  if (!bounds || !height || !width) return;
-  const bottom = selected ? 120 + Math.min(202, height * 0.32) : 120;
+  if (!height || !width) return;
+  if (selected) {
+    // Leave room above the pin for the note and below it for the zoom controls.
+    const top = Math.max(0, Math.min(300, height - 232));
+    map.jumpTo({ center: position(selected), zoom: 15.5, padding: { top, bottom: 0, left: 0, right: 0 } });
+    return;
+  }
+  const bounds = computeMapCameraFocus(stops);
+  if (!bounds) {
+    if (preset) map.jumpTo({ center: position(preset), zoom: preset.zoom, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
+    return;
+  }
   map.fitBounds(bounds, {
     padding: {
-      top: Math.min(104, height * 0.26), bottom: Math.min(bottom, height * 0.66),
+      top: Math.min(104, height * 0.26), bottom: Math.min(120, height * 0.35),
       left: desktop ? 320 : 38, right: desktop ? 320 : 38,
     },
     absolutePadding: true, maxZoom: 15.5, duration: 0,
@@ -83,6 +95,7 @@ export function LiveMap({
   onToggleItemCompleted, onEditItem, onOpenPollFromMap, onSelectSearchPlace, dimmed, variant,
 }: LiveMapProps) {
   const container = useRef<HTMLDivElement>(null);
+  const note = useRef<HTMLDivElement>(null);
   const [engine, setEngine] = useState<Engine>();
   const map = engine?.map;
   const desktop = variant === 'desktop';
@@ -121,61 +134,68 @@ export function LiveMap({
     [trip.polls, mapDayFilter]);
   const pins = useMemo(() => [...getMapDisplayItems(trip.items, mapDayFilter), ...candidates]
     .map(item => ({ item, element: document.createElement('div') })), [trip.items, mapDayFilter, candidates]);
-  const focus = useMemo(() => [...stops, ...candidates], [stops, candidates]);
+  const { country, city, airportCode } = getTicketCountryMeta(trip.destination);
+  const preset = DESTINATION_PRESETS.find(p => p.airportCode === airportCode || (!city && p.country === country));
+  const focus = useMemo(() => {
+    if (!overview) return [...stops, ...candidates];
+    // Editing the destination preserves the previous city's itinerary. Don't
+    // let distant pins pull the overview back when the new city has no stops.
+    if (preset && !stops.some(s => Math.abs(s.lat - preset.lat) < 1 && Math.abs(s.lng - preset.lng) < 1)) return [];
+    return stops;
+  }, [overview, stops, candidates, preset]);
   const selected = overview ? undefined : stops.find(item => item.id === selectedItemId);
 
   useEffect(() => {
     if (!map) return;
-    const days = new Map<number, number[][]>();
-    for (const stop of stops) {
-      if (!days.has(stop.day)) days.set(stop.day, []);
-      days.get(stop.day)!.push(position(stop));
-    }
     const update = () => {
       map.getSource<GeoJSONSource>('routes')?.setData({
         type: 'FeatureCollection',
-        features: [...days].filter(([, points]) => points.length > 1).map(([day, coordinates]) => ({
-          type: 'Feature', properties: { day }, geometry: { type: 'LineString', coordinates },
-        })),
+        features: overview || stops.length < 2 ? [] : [{
+          type: 'Feature', properties: { day: mapDayFilter },
+          geometry: { type: 'LineString', coordinates: stops.map(position) },
+        }],
       });
     };
     update();
     map.on('style.load', update);
     return () => { map.off('style.load', update); };
-  }, [map, stops]);
+  }, [map, stops, overview, mapDayFilter]);
 
-  useEffect(() => {
-    if (!map || !overview) return;
-    const openRoute = ({ point: { x, y }, originalEvent }: MapMouseEvent) => {
-      if (originalEvent.target !== map.getCanvas() || !map.getLayer('day-routes')) return;
-      // Prefer a direct hit before widening the target around the dashed line.
-      for (const radius of [2, 10, 20]) {
-        const [route] = map.queryRenderedFeatures(
-          [[x - radius, y - radius], [x + radius, y + radius]], { layers: ['day-routes'] }
-        );
-        if (route) {
-          onChangeMapDayFilter(Number(route.properties.day));
-          break;
-        }
+  useLayoutEffect(() => {
+    if (!map) return;
+    const fit = () => {
+      fitStops(map, focus, desktop, preset, selected);
+      if (note.current && selected) {
+        const available = map.project(position(selected)).y - NOTE_OFFSET - 68;
+        note.current.style.maxHeight = Math.max(96, available) + 'px';
       }
     };
-    map.on('click', openRoute);
-    return () => { map.off('click', openRoute); };
-  }, [map, overview, onChangeMapDayFilter]);
-
-  useEffect(() => {
-    if (!map) return;
-    const fit = () => fitStops(map, focus, desktop, selected);
     fit();
     map.on('resize', fit);
     return () => { map.off('resize', fit); };
-  }, [map, desktop, focus, selected]);
+  }, [map, desktop, focus, selected, preset, trip.destination]);
+
+  useLayoutEffect(() => {
+    if (!map || !selected) return;
+    const anchor = () => {
+      if (!note.current) return;
+      const { x, y } = map.project(position(selected));
+      note.current.style.left = x + 'px';
+      note.current.style.top = y - NOTE_OFFSET + 'px';
+    };
+    anchor();
+    map.on('move', anchor);
+    return () => { map.off('move', anchor); };
+  }, [map, selected]);
 
   useEffect(() => {
     if (!engine) return;
     const { map, Marker } = engine;
     const markers = pins.map(({ item, element }) =>
       new Marker({ element, className: 'pointer-events-none' }).setLngLat(position(item)).addTo(map));
+    // Reserve the exact coordinate for the selected sticker before spacing its neighbours.
+    const active = pins.findIndex(pin => pin.item === selected);
+    if (active > 0) markers.unshift(...markers.splice(active, 1));
     const arrange = () => spaceStickers(map, markers, desktop);
     arrange();
     map.on('moveend', arrange);
@@ -183,7 +203,7 @@ export function LiveMap({
       map.off('moveend', arrange);
       markers.forEach(marker => marker.remove());
     };
-  }, [engine, pins, desktop]);
+  }, [engine, pins, desktop, selected]);
 
   return (
     <section aria-label="行程地图" className="relative w-full h-full overflow-hidden bg-[#f3e9d2] text-[#49382c]">
@@ -235,24 +255,39 @@ export function LiveMap({
         <button type="button" aria-label="放大地图" data-testid="map-zoom-in" onClick={() => map?.zoomIn()}><Plus size={19} /></button>
         <button type="button" aria-label="缩小地图" data-testid="map-zoom-out" onClick={() => map?.zoomOut()}><Minus size={19} /></button>
         <button type="button" aria-label="重置地图并显示全部地点" data-testid="map-zoom-reset"
-          onClick={() => { onSelectItem(null); if (map) fitStops(map, focus, desktop); }}><RotateCcw size={17} /></button>
+          onClick={() => { onSelectItem(null); if (map) fitStops(map, overview ? stops : focus, desktop, preset); }}><RotateCcw size={17} /></button>
       </div>
       {selected && (
-        <div role="dialog" aria-label={selected.title + ' 地点详情便签'}
-          className="absolute z-10 bottom-24 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-[356px] max-h-[min(202px,32%)] overflow-auto rounded-xl shadow-xl bg-[#fffaf0] px-3 text-xs">
-          <div className="flex items-center justify-between gap-2">
-            <strong className="font-serif text-base">{selected.title}</strong>
-            <button className="grid size-11 shrink-0 place-items-center" aria-label="关闭地点详情便签" onClick={() => onSelectItem(null)}><X size={18} /></button>
+        <div key={selected.id} ref={note} role="dialog" aria-label={selected.title + ' 地点详情便签'}
+          className="absolute -translate-x-1/2 -translate-y-full flex flex-col w-[calc(100%-24px)] max-w-[344px] rounded-xl shadow-xl bg-[#fffaf0] px-3 text-xs border-b-2 border-terracotta-dark">
+          <span aria-hidden className="absolute top-full left-1/2 -translate-x-1/2 border-x-[11px] border-x-transparent border-t-[16px] border-t-terracotta-dark" />
+          <div className="overflow-y-auto overscroll-contain [overflow-wrap:anywhere] pb-2">
+            <div className="flex items-center justify-between gap-2 border-b border-dashed border-espresso/30">
+              <h2 className="font-serif font-bold text-lg">{selected.title}</h2>
+              <button className="grid size-11 shrink-0 place-items-center cursor-pointer" aria-label="关闭地点详情便签" onClick={() => onSelectItem(null)}><X size={18} /></button>
+            </div>
+            <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1.5 py-2 text-[13px] leading-5">
+              {([
+                [Clock, 'Time', `Day ${selected.day} · ${selected.time}`],
+                [MapPin, 'Place', selected.location],
+                [Tag, 'Type', `${selected.category} · ${selected.confirmed === false ? '待确认' : '已确认'}`],
+                [Wallet, 'Cost', formatCurrencyAmount(selected.currency, selected.costAmount)],
+              ] as const).map(([Icon, label, value]) => (
+                <div key={label} className="contents">
+                  <dt className="flex items-center gap-1.5 text-terracotta-dark font-bold text-[10px] uppercase tracking-wider"><Icon size={15} />{label}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
+            {selected.bookingNote && <p className="mb-1 text-espresso-muted">{selected.bookingNote}</p>}
+            <p className="leading-5">{extractTextSegments(selected.description).map(s => s.url ? s.platform : s.text)}</p>
           </div>
-          <p>Day {selected.day} · {selected.time} · {selected.category} · {selected.location}</p>
-          <p className="my-2">{selected.confirmed === false ? '待确认' : '已确认'} · {selected.bookingNote || formatCurrencyAmount(selected.currency, selected.costAmount)}</p>
-          <p>{extractTextSegments(selected.description).map(s => s.url ? s.platform : s.text)}</p>
-          <div className="flex gap-3 items-center font-bold mt-2 border-t border-dashed border-[#49382c]/20">
-            <button className="h-11 text-[#405c3c]" disabled={trip.status === 'locked'} onClick={() => onToggleItemCompleted(selected.id)}>
+          <div className="flex shrink-0 gap-2 items-center font-bold border-t border-dashed border-espresso/30">
+            <button className="min-h-11 min-w-11 text-[#405c3c] cursor-pointer" aria-pressed={!!selected.completed} disabled={trip.status === 'locked'} onClick={() => onToggleItemCompleted(selected.id)}>
               {selected.completed ? '✓ 已盖章打卡' : '打卡盖章'}
             </button>
-            {canEditTimelineItem(role, trip.status) && <button className="size-11" onClick={() => onEditItem(selected)}>编辑</button>}
-            <a className="inline-flex h-11 items-center gap-1 ml-auto text-[#983f2a]" target="_blank" rel="noopener noreferrer"
+            {canEditTimelineItem(role, trip.status) && <button className="size-11 shrink-0 cursor-pointer" onClick={() => onEditItem(selected)}>编辑</button>}
+            <a className="inline-flex min-h-11 min-w-11 items-center gap-1 ml-auto text-[#983f2a]" target="_blank" rel="noopener noreferrer"
               href={`https://www.google.com/maps/search/?api=1&query=${selected.lat},${selected.lng}`}>打开 Google 地图 <ExternalLink size={13} /></a>
           </div>
         </div>

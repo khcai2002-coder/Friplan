@@ -43,6 +43,13 @@
     background-position: top center;
     overflow-x: hidden;
   }
+
+  :is(html, body, #root):has(.desk-workspace) {
+    min-height: 0;
+    height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
 }
 
 /* Warm notebook card with soft paper fill & delicate dashed stitching */

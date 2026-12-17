@@ -1,7 +1,7 @@
 import { Check, Paperclip, Plane } from 'lucide-react';
 import type { Member, Trip } from '../../types/trip';
 import { aggregateBudgetByCurrency, formatCurrencyAmount, isMemoTickedByMember } from '../../utils/tripRules';
-import { generateBarcodeBars, getTicketCountryMeta } from '../../utils/tripTicketMeta';
+import { formatBoardingPassDate, generateBarcodeBars, getTicketCountryMeta } from '../../utils/tripTicketMeta';
 import type { DeskDrawerType } from './DeskModuleDrawers';
 
 interface DeskObjectsProps {
@@ -33,7 +33,7 @@ export function DeskObjects({ trip, currentMember, desktop, hidden, onOpen }: De
   const done = memos.filter(m => isMemoTickedByMember(m, currentMember.id)).length;
   const objects = [
     {
-      id: 'boarding', title: 'Boarding Pass', label: '登机牌',
+      id: 'boarding', title: trip.title, label: '登机牌',
       style: 'lg:top-6 lg:left-6 -rotate-1 lg:-rotate-2 rounded-xl bg-[#fcf8ee] border border-espresso/25 shadow-md pr-6 lg:pr-11',
       detail: <>
         <svg aria-hidden="true" viewBox="0 0 16 60" preserveAspectRatio="none"
@@ -42,8 +42,11 @@ export function DeskObjects({ trip, currentMember, desktop, hidden, onOpen }: De
             <rect key={bar.x} x="0" y={bar.x} width="16" height={bar.width} fill="currentColor" />
           ))}
         </svg>
-        <Plane aria-hidden className="inline size-4 mr-1.5 text-terracotta-dark" />
-        {meta.airportCode} · {trip.daysCount}天
+        <Plane aria-hidden className="hidden min-[375px]:inline size-4 mr-1.5 text-terracotta-dark" />
+        {meta.country}{meta.city && ` · ${meta.city}`}
+        <span className="block lg:hidden mt-0.5 tabular-nums">
+          {formatBoardingPassDate(trip.startDate).monthDay} – {formatBoardingPassDate(trip.endDate).monthDay}
+        </span>
         <span className="hidden lg:block text-xs mt-1">{trip.startDate} — {trip.endDate}</span>
       </>,
     },
@@ -83,15 +86,15 @@ export function DeskObjects({ trip, currentMember, desktop, hidden, onOpen }: De
     <nav aria-label="旅行工具" aria-hidden={hidden}
       data-testid={desktop ? 'desktop-objects' : 'mobile-bottom-object-stack'}
       data-deck-hidden={hidden}
-      className={hidden ? 'hidden' : 'grid grid-cols-2 gap-3 px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] bg-cream-deep shadow-lg lg:absolute lg:inset-0 lg:pointer-events-none lg:bg-transparent'}>
+      className={hidden ? 'hidden' : 'grid shrink-0 grid-cols-2 gap-3 px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] bg-cream-deep shadow-lg lg:absolute lg:inset-0 lg:pointer-events-none lg:bg-transparent'}>
       {objects.map(({ id, title, label, style, detail }) => (
         <button key={id} type="button" data-testid={`${desktop ? 'desk-object' : 'mobile-edge'}-${id}`}
           onClick={() => onOpen(id)}
           className={`relative pointer-events-auto min-h-11 min-w-0 cursor-pointer text-espresso px-2 py-1.5
             lg:absolute lg:w-56 xl:w-64 lg:px-4 lg:py-4 lg:hover:-translate-y-1 transition-transform ${style}`}>
           <span className="flex flex-wrap justify-center items-baseline gap-x-1.5 font-serif font-bold text-[13px] lg:text-lg">
-            <span lang="en">{title}</span>
-            <span className="text-xs lg:text-sm">{label}</span>
+            <span lang={id === 'boarding' ? undefined : 'en'} className="truncate" title={title}>{title}</span>
+            <span className={id === 'boarding' ? 'sr-only' : 'text-xs lg:text-sm'}>{label}</span>
           </span>
           <span className="block border-t border-dashed border-espresso/30 mt-1 pt-1 text-xs lg:text-base font-semibold">
             {detail}

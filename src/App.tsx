@@ -497,7 +497,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen text-[#3B2E2A]">
+    <div className={`text-[#3B2E2A] ${screen === 'P2' ? 'desk-workspace' : 'min-h-screen'}`}>
       {screen === 'P1' && (
         <LoginTripListScreen
           isLoggedIn={isLoggedIn}

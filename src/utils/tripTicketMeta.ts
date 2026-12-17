@@ -208,10 +208,9 @@ export function getTicketCountryMeta(destination: string): TicketCountryMeta {
   );
 
   if (matched) {
-    const cityPart =
-      parts.length > 1
-        ? parts.find((p) => p !== matched.country) ?? parts[1]
-        : '';
+    const cityPart = parts.length === 1
+      ? (matchedCity && cleaned !== matched.country ? cleaned : '')
+      : parts.find(p => p !== matched.country && p.toUpperCase() !== matched.countryEn) ?? '';
     return {
       country: matched.country,
       countryEn: matched.countryEn,
