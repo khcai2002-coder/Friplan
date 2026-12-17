@@ -1,0 +1,11 @@
+# m-01 FIX 1 (owner feedback on the preview, 2026-12-17)
+
+Source: owner messages; scope agreed in the thread (desktop items 1, 2, 5, 6 + mobile items 1, 2). Items 3, 4, 7 are NOT part of this fix (later milestones).
+
+1. **Destination switch**: when the trip's destination/country is switched (e.g. to Malaysia / Penang), the map must re-centre on the new destination (fit to the trip's stops; if the trip has no stops, use a centre/zoom per destination preset, add lat/lng + zoom to `DestinationPreset`). Currently the map does not move.
+2. **Ticket (desktop and mobile)**: the first line (currently "Boarding Pass") shows the trip name; the second line (currently the airport code like "PEN") shows country + region, e.g. "马来西亚 · 槟城" (only add the region part when the trip has one). On mobile (ticket tab in the deck / its summary), apply the same change and also show the departure and return dates (e.g. "12/20 – 12/26"); keep the tab at least 44px tall and readable.
+3. **All-days map**: no dashed route lines (only the single-day view draws the dashed route).
+4. **Pin popover** (tapping a pin in the single-day view): redesign. A pin/tack graphic fixes the popover to the marker's exact spot (popover anchored above the marker with a pointer or pushpin, not floating). Content uses simple icon rows (clock for time, map-pin for place, tag/category icon, wallet for cost; lucide-react icons) instead of plain text lines. Title and details clearly separated by typography: title in a different (display/serif or hand-lettered) font, bold, larger; labels in small upper-case; details in regular small text. Keep the existing actions (check-in stamp toggle, Google Maps link, edit if present). Mock data only; contrast at least 4.5:1; tap targets at least 40px.
+5. **Mobile scrolling**: scrolling/swiping up and down on a phone shows blank space below the bottom deck and the header scrolls away. The app shell must be exactly the viewport: use `100dvh` height with `overflow: hidden` on html/body/root for the workspace (no page scroll), header and deck fixed; the map's own gestures (pan/zoom) must still work; drawers keep their own inner scroll. Also set `overscroll-behavior: none`.
+
+Out of scope: language switcher, invite-link member names, richer desktop widgets, real data.
