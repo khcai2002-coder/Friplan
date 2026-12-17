@@ -1,3 +1,5 @@
+import { COUNTRY_PRESETS, DESTINATION_PRESETS, type Destination } from '../data/destinations.ts';
+
 export interface TicketCountryMeta {
   country: string;
   countryEn: string;
@@ -192,30 +194,49 @@ const CITY_AIRPORT_RULES: Array<{
   { keywords: ['悉尼', 'sydney'], cityEn: 'SYDNEY', airportCode: 'SYD' },
 ];
 
-export function getTicketCountryMeta(destination: string): TicketCountryMeta {
-  const cleaned = destination.trim();
-  const parts = cleaned
-    .split(/[·・,，/\s]+/)
-    .map((p) => p.trim())
-    .filter(Boolean);
+export function formatDestination({ country, city }: Destination): string {
+  return city.trim() ? `${country.trim()} · ${city.trim()}` : country.trim();
+}
 
-  const lower = cleaned.toLowerCase();
-  const matched = COUNTRY_WISH_RULES.find((rule) =>
-    rule.keywords.some((kw) => lower.includes(kw.toLowerCase()))
-  );
+const countryAliases = new Map([
+  ['香港', '中国香港'], ['澳门', '中国澳门'], ['台湾', '中国台湾'], ['印尼', '印度尼西亚'],
+  ['USA', '美国'], ['UK', '英国'], ['ENGLAND', '英国'], ['KOREA', '韩国'],
+]);
+
+export function splitDestination(destination: string): Destination {
+  const text = destination.trim();
+  const [label, ...rest] = text.split('·');
+  const name = countryAliases.get(label.trim().toUpperCase()) ?? label.trim();
+  const region = COUNTRY_PRESETS.find(p => p.country === name || p.countryEn === name.toUpperCase());
+  if (region || rest.length) return { country: region?.country ?? name, city: rest.join('·').trim() };
+
+  // Older trips accepted a bare city or a free-form country and place.
+  const lower = text.toLowerCase();
+  const preset = DESTINATION_PRESETS.find(p => p.city === text || p.aliases.includes(lower));
+  if (preset) return { country: preset.country, city: text };
+  const rule = COUNTRY_WISH_RULES.find(r => r.keywords.some(k => lower.includes(k)));
+  if (!rule) return { country: text, city: '' };
+  const prefix = [rule.country, rule.countryEn].find(n => lower.startsWith(n.toLowerCase()));
+  const city = prefix ? text.slice(prefix.length).replace(/^[・,，/\s]+/, '') : text;
+  return { country: rule.country, city };
+}
+
+export function getTicketCountryMeta(destination: string): TicketCountryMeta {
+  const { country, city } = splitDestination(destination);
+  const region = COUNTRY_PRESETS.find(p => p.country === country);
+  const matched = COUNTRY_WISH_RULES.find(r => r.country === country)
+    ?? (region && { ...region, wishSignature: '旅途愉快', isLatinScript: false });
+  const lower = (city || country).toLowerCase();
   const matchedCity = CITY_AIRPORT_RULES.find((rule) =>
     rule.keywords.some((kw) => lower.includes(kw.toLowerCase()))
   );
 
   if (matched) {
-    const cityPart = parts.length === 1
-      ? (matchedCity && cleaned !== matched.country ? cleaned : '')
-      : parts.find(p => p !== matched.country && p.toUpperCase() !== matched.countryEn) ?? '';
     return {
       country: matched.country,
       countryEn: matched.countryEn,
       countryCode: matched.countryCode,
-      city: cityPart,
+      city,
       cityEn: matchedCity?.cityEn ?? matched.countryEn,
       airportCode: matchedCity?.airportCode ?? `${matched.countryCode}X`,
       wishSignature: matched.wishSignature,
@@ -223,14 +244,13 @@ export function getTicketCountryMeta(destination: string): TicketCountryMeta {
     };
   }
 
-  const fallbackCountry = parts[0] || '旅程';
-  const fallbackCity = parts[1] || '';
+  const fallbackCountry = country || '旅程';
   return {
     country: fallbackCountry,
     countryEn: 'JOURNEY',
     countryCode: 'FP',
-    city: fallbackCity,
-    cityEn: matchedCity?.cityEn ?? (fallbackCity || fallbackCountry).toUpperCase(),
+    city,
+    cityEn: matchedCity?.cityEn ?? (city || fallbackCountry).toUpperCase(),
     airportCode: matchedCity?.airportCode ?? 'FRP',
     wishSignature: '旅途愉快',
     isLatinScript: false,

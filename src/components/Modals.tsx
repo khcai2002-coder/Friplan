@@ -1,3 +1,5 @@
+import { DestinationFields } from './DestinationFields';
+import { formatDestination } from '../utils/tripTicketMeta';
 import { validateTripDates } from '../utils/tripDates';
 import React, { useEffect, useState } from 'react';
 import {
@@ -85,7 +87,7 @@ export function CreateTripModal({
   }) => void;
 }) {
   const [title, setTitle] = useState('');
-  const [destination, setDestination] = useState('');
+  const [destination, setDestination] = useState({ country: '', city: '' });
   const [startDate, setStartDate] = useState('2027-03-10');
   const [endDate, setEndDate] = useState('2027-03-13');
   const [error, setError] = useState('');
@@ -104,14 +106,14 @@ export function CreateTripModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !destination.trim()) {
+    if (!title.trim() || !destination.country) {
       setError('请填写行程名称和目的地');
       return;
     }
     if (!dates.ok) return;
     onCreate({
       title: title.trim(),
-      destination: destination.trim(),
+      destination: formatDestination(destination),
       startDate,
       endDate,
       daysCount: dates.days,
@@ -138,22 +140,7 @@ export function CreateTripModal({
           />
         </div>
 
-        <div>
-          <label
-            htmlFor="new-trip-dest"
-            className="block text-xs font-semibold text-[#3B2E2A] mb-1.5"
-          >
-            目的地 *
-          </label>
-          <input
-            id="new-trip-dest"
-            type="text"
-            value={destination}
-            onChange={(e) => setDestination(e.target.value)}
-            placeholder="例如：泰国 · 清迈"
-            className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/20 text-sm text-[#3B2E2A] focus:outline-none focus:border-[#C85A32]"
-          />
-        </div>
+        <DestinationFields value={destination} onChange={setDestination} />
 
         <div className="space-y-1.5">
           <div className="grid grid-cols-2 gap-3">

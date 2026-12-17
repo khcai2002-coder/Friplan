@@ -80,15 +80,22 @@ export async function joinTrip(user: Pick<User, 'uid'>, token: string, displayNa
   return tripId;
 }
 
-export async function updateTripFields(tripId: string, fields: TripFields) {
+export async function updateTripFields(trip: Pick<Trip, 'id' | 'title' | 'inviteCode'>, fields: TripFields) {
   const { title, destination, startDate, endDate } = fields;
   const patch: TripFields = {};
-  if (title !== undefined) patch.title = title;
+  if (title !== undefined && title !== trip.title) patch.title = title;
   if (destination !== undefined) patch.destination = destination;
   if (startDate !== undefined || endDate !== undefined || fields.daysCount !== undefined) {
     Object.assign(patch, tripDates(startDate ?? '', endDate ?? ''));
   }
-  if (Object.keys(patch).length) await updateDoc(doc(db(), 'trips', tripId), patch);
+  if (!Object.keys(patch).length) return;
+  const store = db();
+  const batch = writeBatch(store);
+  batch.update(doc(store, 'trips', trip.id), patch);
+  if (patch.title !== undefined) {
+    batch.update(doc(store, 'invites', trip.inviteCode), { tripTitle: patch.title });
+  }
+  await batch.commit();
 }
 
 export function setTripLocked(tripId: string, locked: boolean) {

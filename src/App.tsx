@@ -314,7 +314,7 @@ export default function App() {
     if (isRealMode) {
       if (!canEdit) return;
       try {
-        await updateTripFields(activeTrip.id, patch);
+        await updateTripFields(activeTrip, patch);
         showToast('已更新旅行资料');
       } catch {
         showToast('更新行程失败，请稍后重试');

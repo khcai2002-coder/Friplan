@@ -46,6 +46,9 @@ service cloud.firestore {
     match /invites/{token} {
       allow get: if signedIn();
       allow create: if isOrganizerAfter(request.resource.data.tripId);
+      allow update: if isOrganizerAfter(resource.data.tripId)
+        && request.resource.data.tripTitle is string
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tripTitle']);
       allow delete: if isOrganizerAfter(resource.data.tripId);
     }
 

@@ -14,12 +14,14 @@ import {
 } from 'lucide-react';
 import type { Member } from '../../../types/trip';
 import { isRealMode } from '../../../firebase/config';
-import { DESTINATION_PRESETS } from '../../../data/mockTrips';
+import { DestinationFields } from '../../DestinationFields';
+import type { Destination } from '../../../data/destinations';
 import { validateTripDates } from '../../../utils/tripDates';
 import { canEditTimelineItem, canLockTrip } from '../../../utils/tripRules';
 import { buildInviteLink } from '../../../utils/invite';
 import {
   formatBoardingPassDate,
+  formatDestination,
   generateBarcodeBars,
   getTicketCountryMeta,
 } from '../../../utils/tripTicketMeta';
@@ -44,14 +46,14 @@ export function BoardingPassDrawer({
   // Boarding Pass inline trip meta editor states
   const [editingTripMeta, setEditingTripMeta] = useState(false);
   const [draftTitle, setDraftTitle] = useState(trip.title);
-  const [draftDestination, setDraftDestination] = useState(trip.destination);
+  const [draftDestination, setDraftDestination] = useState<Destination>();
   const [draftStartDate, setDraftStartDate] = useState(trip.startDate);
   const [draftEndDate, setDraftEndDate] = useState(trip.endDate);
   const [draftMembers, setDraftMembers] = useState<Member[]>(trip.members);
 
   useEffect(() => {
     setDraftTitle(trip.title);
-    setDraftDestination(trip.destination);
+    setDraftDestination(undefined);
     setDraftStartDate(trip.startDate);
     setDraftEndDate(trip.endDate);
     setDraftMembers(trip.members);
@@ -75,7 +77,6 @@ export function BoardingPassDrawer({
     ? buildInviteLink(new URL(import.meta.env.BASE_URL, location.href).href, trip.inviteCode)
     : `https://friplan.example/invite/${trip.inviteCode}`;
 
-  const previewDraftMeta = getTicketCountryMeta(draftDestination || trip.destination);
   const dates = validateTripDates(draftStartDate, draftEndDate);
 
   const handleSaveTripMetaForm = (e: React.FormEvent) => {
@@ -83,7 +84,7 @@ export function BoardingPassDrawer({
     if (!canEdit || !dates.ok) return;
     onUpdateTripMeta({
       title: draftTitle.trim() || trip.title,
-      destination: draftDestination.trim() || trip.destination,
+      destination: draftDestination ? formatDestination(draftDestination) : trip.destination,
       startDate: draftStartDate,
       endDate: draftEndDate,
       daysCount: dates.days,
@@ -164,11 +165,11 @@ export function BoardingPassDrawer({
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-[#3E2F25]">
-                  动态编辑旅行资料（更换目的地将同步切换国家名与水彩地图）
+                  保存后地图将显示目的地。未收录的城市会显示国家或地区全景。
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="space-y-3">
                 <div>
                   <label
                     htmlFor="trip-meta-title-input"
@@ -185,56 +186,7 @@ export function BoardingPassDrawer({
                     className="w-full h-9 px-2.5 rounded-lg bg-[#FCF8EE] border border-[#D8C4A4] text-xs font-semibold text-[#3E2F25] focus:outline-none focus:border-[#B85E47]"
                   />
                 </div>
-                <div>
-                  <label
-                    htmlFor="trip-meta-destination-input"
-                    className="block text-[10.5px] font-bold text-[#705C4E] mb-1"
-                  >
-                    目的地（自动联动国家 & 地图）
-                  </label>
-                  <input
-                    id="trip-meta-destination-input"
-                    data-testid="trip-meta-destination-input"
-                    type="text"
-                    value={draftDestination}
-                    onChange={(e) => setDraftDestination(e.target.value)}
-                    placeholder="如：日本 · 京都"
-                    className="w-full h-9 px-2.5 rounded-lg bg-[#FCF8EE] border border-[#D8C4A4] text-xs font-semibold text-[#3E2F25] focus:outline-none focus:border-[#B85E47]"
-                  />
-                </div>
-              </div>
-
-              {/* Quick Destination Presets */}
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[10.5px] text-[#7D6A5B]">快捷切换：</span>
-                  {DESTINATION_PRESETS.map((preset) => (
-                    <button
-                      key={preset.airportCode}
-                      type="button"
-                      data-testid={`dest-preset-${preset.airportCode}`}
-                      onClick={() => {
-                        setDraftDestination(preset.destination);
-                        if (
-                          draftTitle === trip.title &&
-                          !draftTitle.includes(preset.city)
-                        ) {
-                          setDraftTitle(`${preset.city}旅伴漫游`);
-                        }
-                      }}
-                      className={`px-2 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer ${
-                        draftDestination.includes(preset.city)
-                          ? 'bg-[#B85E47] text-[#FBF7EE] border-[#B85E47]'
-                          : 'bg-[#FCF8EE] text-[#49382C] border-[#D8C4A4] hover:border-[#B85E47]'
-                      }`}
-                    >
-                      {preset.destination} ({preset.airportCode})
-                    </button>
-                  ))}
-                </div>
-                <p className="font-mono text-[10.5px] text-[#5C7756] font-semibold">
-                  联动预览：{previewDraftMeta.country} · {previewDraftMeta.cityEn} ({previewDraftMeta.airportCode}) · 自动切换对应手绘水彩地图
-                </p>
+                <DestinationFields value={draftDestination ?? meta} onChange={setDraftDestination} />
               </div>
 
               {/* Start & End Date */}

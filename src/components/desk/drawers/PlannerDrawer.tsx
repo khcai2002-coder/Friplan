@@ -20,7 +20,7 @@ import {
   X,
 } from 'lucide-react';
 import type { ItineraryCategory } from '../../../types/trip';
-import { DESTINATION_PRESETS } from '../../../data/mockTrips';
+import { DESTINATION_PRESETS } from '../../../data/destinations';
 import {
   canEditTimelineItem,
   extractTextSegments,
