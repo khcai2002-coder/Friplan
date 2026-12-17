@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { GeoJSONSource, Map as LibreMap, Marker } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
+import { StampButton } from './StampButton';
 import { Check, Clock, ExternalLink, MapPin, Minus, Plus, RotateCcw, Search, Tag, Wallet, X } from 'lucide-react';
 import { DESTINATION_PRESETS, type DestinationPreset } from '../../data/mockTrips';
 import { getTicketCountryMeta } from '../../utils/tripTicketMeta';
@@ -263,7 +264,12 @@ export function LiveMap({
           <span aria-hidden className="absolute top-full left-1/2 -translate-x-1/2 border-x-[11px] border-x-transparent border-t-[16px] border-t-terracotta-dark" />
           <div className="overflow-y-auto overscroll-contain [overflow-wrap:anywhere] pb-2">
             <div className="flex items-center justify-between gap-2 border-b border-dashed border-espresso/30">
-              <h2 className="font-serif font-bold text-lg">{selected.title}</h2>
+              <h2 className="min-w-0 flex-1 font-serif font-bold text-lg">{selected.title}</h2>
+              <StampButton
+                completed={!!selected.completed}
+                disabled={trip.status === 'locked'}
+                onToggle={() => onToggleItemCompleted(selected.id)}
+              />
               <button className="grid size-11 shrink-0 place-items-center cursor-pointer" aria-label="关闭地点详情便签" onClick={() => onSelectItem(null)}><X size={18} /></button>
             </div>
             <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1.5 py-2 text-[13px] leading-5">
@@ -282,9 +288,6 @@ export function LiveMap({
             <p className="leading-5">{extractTextSegments(selected.description).map(s => s.url ? s.platform : s.text)}</p>
           </div>
           <div className="flex shrink-0 gap-2 items-center font-bold border-t border-dashed border-espresso/30">
-            <button className="min-h-11 min-w-11 text-[#405c3c] cursor-pointer" aria-pressed={!!selected.completed} disabled={trip.status === 'locked'} onClick={() => onToggleItemCompleted(selected.id)}>
-              {selected.completed ? '✓ 已盖章打卡' : '打卡盖章'}
-            </button>
             {canEditTimelineItem(role, trip.status) && <button className="size-11 shrink-0 cursor-pointer" onClick={() => onEditItem(selected)}>编辑</button>}
             <a className="inline-flex min-h-11 min-w-11 items-center gap-1 ml-auto text-[#983f2a]" target="_blank" rel="noopener noreferrer"
               href={`https://www.google.com/maps/search/?api=1&query=${selected.lat},${selected.lng}`}>打开 Google 地图 <ExternalLink size={13} /></a>

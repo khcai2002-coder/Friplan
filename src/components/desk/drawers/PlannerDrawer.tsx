@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
+import { StampButton } from '../StampButton';
 import {
   Calendar,
-  Check,
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
@@ -592,24 +592,6 @@ export function PlannerDrawer({
                       }`}
                     >
                       <div className="flex items-start gap-2.5">
-                        <button
-                          type="button"
-                          disabled={isLocked}
-                          onClick={() => onToggleItemCompleted(item.id)}
-                          aria-label={
-                            item.completed ? '取消打卡' : '盖绿色打卡印章'
-                          }
-                          className={`mt-0.5 w-5 h-5 rounded-md border flex items-center justify-center shrink-0 cursor-pointer ${
-                            item.completed
-                              ? 'bg-[#5C7756] border-[#5C7756] text-[#FBF7EE]'
-                              : 'bg-[#FBF7EE] border-[#49382C]/35 hover:border-[#5C7756]'
-                          }`}
-                        >
-                          {item.completed && (
-                            <Check className="w-3.5 h-3.5 stroke-[3]" />
-                          )}
-                        </button>
-
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-1.5">
                             <span className="font-mono text-xs font-bold text-[#B85E47] tabular-nums">
@@ -699,6 +681,11 @@ export function PlannerDrawer({
                             )}
                           </div>
                         </div>
+                        <StampButton
+                          completed={!!item.completed}
+                          disabled={isLocked}
+                          onToggle={() => onToggleItemCompleted(item.id)}
+                        />
                       </div>
                     </div>
                   );
