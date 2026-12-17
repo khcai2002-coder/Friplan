@@ -46,8 +46,8 @@ export interface ItineraryItem {
   description: string;
   costAmount: number;
   currency: string; // 3-letter ISO-style code: EUR, MYR, JPY, CNY
-  mapX: number; // 10-90 percentage on visual parchment map
-  mapY: number; // 12-88 percentage on visual parchment map
+  lat: number;
+  lng: number;
   category: ItineraryCategory;
   icon?: ItineraryIconKey;
   /** True when visited/checked-in (renders sage green rubber check-in stamp) */
@@ -80,8 +80,8 @@ export interface PollProposal {
   description: string;
   costAmount: number;
   currency: string;
-  mapX: number;
-  mapY: number;
+  lat: number;
+  lng: number;
   category: ItineraryCategory;
   icon?: ItineraryIconKey;
   proposerId: string;

@@ -175,8 +175,8 @@ export function applyPollVote(
         description: target.description,
         costAmount: target.costAmount,
         currency: target.currency,
-        mapX: target.mapX,
-        mapY: target.mapY,
+        lat: target.lat,
+        lng: target.lng,
         category: target.category,
         icon: target.icon,
         confirmed: true,
@@ -452,54 +452,28 @@ export function getMapDisplayItems(
   return anchors;
 }
 
-export interface MapCameraFocus {
-  /** Center X offset in percentage (-35..35) to shift focus toward viewport center */
-  offsetXPercent: number;
-  /** Center Y offset in percentage (-35..35) to shift focus toward viewport center */
-  offsetYPercent: number;
-  /** Target zoom multiplier (1.0..1.7) */
-  scale: number;
+/** Southwest and northeast corners in MapLibre's [longitude, latitude] order. */
+export function computeMapCameraFocus(
+  points: Pick<ItineraryItem, 'lat' | 'lng'>[]
+): [[number, number], [number, number]] | null {
+  if (!points.length) return null;
+  const lngs = points.map(p => p.lng);
+  const lats = points.map(p => p.lat);
+  return [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]];
 }
 
-/**
- * Computes a bounded smooth camera focus (pan offset + zoom scale) for a cluster of map coordinates.
- */
-export function computeMapCameraFocus(
-  points: Array<{ mapX: number; mapY: number }>,
-  isAllDays: boolean
-): MapCameraFocus {
-  if (isAllDays || points.length === 0) {
-    return { offsetXPercent: 0, offsetYPercent: 0, scale: 1 };
-  }
-
-  let minX = 100;
-  let maxX = 0;
-  let minY = 100;
-  let maxY = 0;
-  for (const p of points) {
-    minX = Math.min(minX, p.mapX);
-    maxX = Math.max(maxX, p.mapX);
-    minY = Math.min(minY, p.mapY);
-    maxY = Math.max(maxY, p.mapY);
-  }
-
-  const centerX = (minX + maxX) / 2;
-  const centerY = (minY + maxY) / 2;
-  const span = Math.max(maxX - minX, maxY - minY, 16);
-
-  const rawScale = span < 28 ? 1.55 : span < 45 ? 1.35 : 1.18;
-  const scale = Number(Math.max(1.05, Math.min(1.65, rawScale)).toFixed(2));
-
-  // Shift so (centerX, centerY) moves smoothly toward (50, 50), clamped to avoid empty edges
-  const maxShift = (scale - 1) * 44;
-  const offsetXPercent = Number(
-    Math.max(-maxShift, Math.min(maxShift, (50 - centerX) * 0.72)).toFixed(1)
-  );
-  const offsetYPercent = Number(
-    Math.max(-maxShift, Math.min(maxShift, (50 - centerY) * 0.72)).toFixed(1)
-  );
-
-  return { offsetXPercent, offsetYPercent, scale };
+/** Convert between WGS84 and the existing percentage-based SVG previews. */
+export function previewProjection(items: Pick<ItineraryItem, 'lat' | 'lng'>[]) {
+  const [[west, south], [east, north]] = computeMapCameraFocus(items) ?? [[0, 0], [0, 0]];
+  const midLat = (south + north) / 2, midLng = (west + east) / 2;
+  const dx = Math.max(east - west, 0.02) / 80;
+  const dy = Math.max(north - south, 0.02) / 72;
+  return {
+    x: (lng: number) => 50 + (lng - midLng) / dx,
+    y: (lat: number) => 50 - (lat - midLat) / dy,
+    lng: (x: number) => midLng + (x - 50) * dx,
+    lat: (y: number) => midLat - (y - 50) * dy,
+  };
 }
 
 /**

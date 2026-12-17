@@ -24,10 +24,10 @@ import { DeskHeader } from './desk/DeskHeader';
 import { BoardingPassCard } from './desk/BoardingPassCard';
 import { ReceiptBudgetCard } from './desk/ReceiptBudgetCard';
 import {
-  FoldedParchmentMap,
+  LiveMap,
   type MapSearchSelection,
   type PendingSearchPlace,
-} from './desk/FoldedParchmentMap';
+} from './desk/LiveMap';
 import { MemoPadCard } from './desk/MemoPadCard';
 import { SpiralPlannerCard } from './desk/SpiralPlannerCard';
 import {
@@ -54,8 +54,8 @@ export interface PollProposalPayload {
   currency: string;
   category: ItineraryItem['category'];
   icon?: ItineraryIconKey;
-  mapX?: number;
-  mapY?: number;
+  lat: number;
+  lng: number;
 }
 
 interface TravelDeskWorkspaceProps {
@@ -321,15 +321,15 @@ export function TravelDeskWorkspace({
 
       {/* ==================== DESKTOP FULL-BLEED MAP & 4-CORNER OBJECTS (lg+) ==================== */}
       <main
-        aria-label="桌面端手绘旅行规划桌面"
+        aria-label="桌面端旅行规划桌面"
         className="hidden lg:block flex-1 relative w-full overflow-hidden"
       >
-        {/* Full-Bleed Watercolor Map Canvas */}
+        {/* Full-Bleed Live Map Canvas */}
         <div
           data-testid="desktop-map-stage"
           className="absolute inset-0 z-10 w-full h-full"
         >
-          <FoldedParchmentMap
+          <LiveMap
             trip={trip}
             role={role}
             mapDayFilter={mapDayFilter}
@@ -392,13 +392,13 @@ export function TravelDeskWorkspace({
 
       {/* ==================== MOBILE FULL-BLEED MAP + BOTTOM 2-ROW STACKED OBJECTS (<lg) ==================== */}
       <main
-        aria-label="手机端手绘旅行规划地图"
+        aria-label="手机端旅行规划地图"
         data-testid="mobile-fullscreen-stage"
         className="lg:hidden flex-1 relative w-full overflow-hidden"
       >
-        {/* Full-Bleed Watercolor Map (~70%+ open view above bottom stacked desk objects) */}
+        {/* Full-Bleed Live Map (~70%+ open view above bottom stacked desk objects) */}
         <div className="absolute inset-0 z-0">
-          <FoldedParchmentMap
+          <LiveMap
             trip={trip}
             role={role}
             mapDayFilter={mapDayFilter}

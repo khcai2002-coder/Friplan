@@ -10,6 +10,7 @@ import type { ItineraryItem } from '../types/trip';
 import {
   buildGoogleMapsDirectionsUrl,
   getTimelineProgress,
+  previewProjection,
   sortItineraryItems,
 } from '../utils/tripRules';
 import { DoodleCompass } from './NotebookDecor';
@@ -31,6 +32,7 @@ export function RouteMapCard({
 }: RouteMapCardProps) {
   const [offlineMode, setOfflineMode] = useState(false);
   const ordered = sortItineraryItems(items);
+  const preview = previewProjection(ordered);
   const progress = getTimelineProgress(ordered);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -204,10 +206,10 @@ export function RouteMapCard({
               {/* Per-segment route progress lines: solid terracotta for completed leg, dashed muted sand for upcoming */}
               {ordered.slice(0, -1).map((fromItem, idx) => {
                 const toItem = ordered[idx + 1];
-                const x1 = fromItem.mapX * 4;
-                const y1 = fromItem.mapY * 2.4;
-                const x2 = toItem.mapX * 4;
-                const y2 = toItem.mapY * 2.4;
+                const x1 = preview.x(fromItem.lng) * 4;
+                const y1 = preview.y(fromItem.lat) * 2.4;
+                const x2 = preview.x(toItem.lng) * 4;
+                const y2 = preview.y(toItem.lat) * 2.4;
                 const legCompleted = Boolean(fromItem.completed);
 
                 return (
@@ -254,8 +256,8 @@ export function RouteMapCard({
 
               {/* Numbered interactive pins reflecting visited / next / upcoming status */}
               {ordered.map((item, idx) => {
-                const cx = item.mapX * 4;
-                const cy = item.mapY * 2.4;
+                const cx = preview.x(item.lng) * 4;
+                const cy = preview.y(item.lat) * 2.4;
                 const isDone = Boolean(item.completed);
                 const isNext = item.id === progress.nextStopId;
                 const isFocused = focusedId === item.id;

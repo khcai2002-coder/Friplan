@@ -63,8 +63,8 @@ const sampleTrip: Trip = {
       description: '参考小红书攻略 https://www.xiaohongshu.com/explore/tram28 早上人少',
       costAmount: 18,
       currency: 'EUR',
-      mapX: 30,
-      mapY: 40,
+      lat: 38.7153,
+      lng: -9.1366,
       category: '交通',
       createdBy: '阿木',
     },
@@ -77,8 +77,8 @@ const sampleTrip: Trip = {
       description: '提前买好往返票',
       costAmount: 110,
       currency: 'MYR',
-      mapX: 55,
-      mapY: 50,
+      lat: 3.1343,
+      lng: 101.6865,
       category: '交通',
       createdBy: '小林',
     },
@@ -93,8 +93,8 @@ const sampleTrip: Trip = {
       description: '现烤肉桂蛋挞',
       costAmount: 24,
       currency: 'EUR',
-      mapX: 22,
-      mapY: 75,
+      lat: 38.6975,
+      lng: -9.2032,
       category: '餐饮',
       proposerId: 'u3',
       proposerName: '晓婷',
@@ -278,21 +278,14 @@ test('getMapDisplayItems returns primary/first stop per day in all-days mode and
   );
 });
 
-test('computeMapCameraFocus returns neutral camera for all-days and bounded zoom focus for a day cluster', () => {
-  const allCam = computeMapCameraFocus([{ mapX: 25, mapY: 30 }], true);
-  assert.equal(allCam.scale, 1);
-  assert.equal(allCam.offsetXPercent, 0);
-
-  const focusedCam = computeMapCameraFocus(
-    [
-      { mapX: 24, mapY: 28 },
-      { mapX: 34, mapY: 36 },
-    ],
-    false
-  );
-  assert.ok(focusedCam.scale > 1.2 && focusedCam.scale <= 1.65);
-  assert.ok(focusedCam.offsetXPercent > 0);
-  assert.ok(focusedCam.offsetYPercent > 0);
+test('computeMapCameraFocus bounds a single point or a cluster in longitude, latitude order', () => {
+  assert.equal(computeMapCameraFocus([]), null);
+  assert.deepEqual(computeMapCameraFocus([sampleTrip.items[0]]), [
+    [-9.1366, 38.7153], [-9.1366, 38.7153],
+  ]);
+  assert.deepEqual(computeMapCameraFocus(sampleTrip.items), [
+    [-9.1366, 3.1343], [101.6865, 38.7153],
+  ]);
 });
 
 test('calculateTripDaysInclusive computes inclusive trip duration safely', () => {

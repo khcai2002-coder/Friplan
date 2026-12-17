@@ -5,9 +5,17 @@ export interface PlaceSuggestion {
   cityKeyword: string;
   name: string;
   area: string;
-  mapX: number;
-  mapY: number;
+  lat?: number;
+  lng?: number;
   icon: ItineraryIconKey;
+}
+
+export function mockCityCenter(destination: string) {
+  if (/里斯本|lisbon|lisboa/i.test(destination)) return { lat: 38.7138, lng: -9.1394 };
+  if (/京都|kyoto/i.test(destination)) return { lat: 35.0116, lng: 135.7681 };
+  if (/槟城|penang/i.test(destination)) return { lat: 5.4163, lng: 100.3354 };
+  if (/巴黎|paris/i.test(destination)) return { lat: 48.8566, lng: 2.3522 };
+  if (/清迈|chiang mai/i.test(destination)) return { lat: 18.7883, lng: 98.9853 };
 }
 
 export const PLACE_SUGGESTIONS: PlaceSuggestion[] = [
@@ -17,8 +25,8 @@ export const PLACE_SUGGESTIONS: PlaceSuggestion[] = [
     cityKeyword: '里斯本',
     name: '贝伦塔 Torre de Belém',
     area: 'Belém 河岸区',
-    mapX: 16,
-    mapY: 74,
+    lat: 38.6916,
+    lng: -9.216,
     icon: 'camera',
   },
   {
@@ -26,8 +34,8 @@ export const PLACE_SUGGESTIONS: PlaceSuggestion[] = [
     cityKeyword: '里斯本',
     name: '热罗尼莫斯修道院 Mosteiro dos Jerónimos',
     area: 'Belém 老街',
-    mapX: 24,
-    mapY: 66,
+    lat: 38.6979,
+    lng: -9.2066,
     icon: 'ticket',
   },
   {
@@ -35,8 +43,8 @@ export const PLACE_SUGGESTIONS: PlaceSuggestion[] = [
     cityKeyword: '里斯本',
     name: 'Time Out Market 美食市集',
     area: 'Cais do Sodré',
-    mapX: 46,
-    mapY: 76,
+    lat: 38.7071,
+    lng: -9.146,
     icon: 'utensils',
   },
   {
@@ -44,8 +52,8 @@ export const PLACE_SUGGESTIONS: PlaceSuggestion[] = [
     cityKeyword: '里斯本',
     name: '粉色街道 Pink Street & 咖啡馆',
     area: 'Baixa-Chiado 街区',
-    mapX: 52,
-    mapY: 64,
+    lat: 38.7078,
+    lng: -9.1434,
     icon: 'coffee',
   },
   {
@@ -53,8 +61,8 @@ export const PLACE_SUGGESTIONS: PlaceSuggestion[] = [
     cityKeyword: '里斯本',
     name: '圣胡斯塔升降机 Elevador de Santa Justa',
     area: 'Baixa 老城中心',
-    mapX: 60,
-    mapY: 50,
+    lat: 38.7121,
+    lng: -9.1394,
     icon: 'camera',
   },
   {
@@ -62,8 +70,8 @@ export const PLACE_SUGGESTIONS: PlaceSuggestion[] = [
     cityKeyword: '里斯本',
     name: '圣若热城堡 Castelo de São Jorge',
     area: 'Alfama 山顶',
-    mapX: 74,
-    mapY: 42,
+    lat: 38.7139,
+    lng: -9.1335,
     icon: 'ticket',
   },
   {
@@ -71,8 +79,8 @@ export const PLACE_SUGGESTIONS: PlaceSuggestion[] = [
     cityKeyword: '里斯本',
     name: '里斯本国际机场 Humberto Delgado',
     area: '空港航站楼',
-    mapX: 84,
-    mapY: 22,
+    lat: 38.7684,
+    lng: -9.1286,
     icon: 'plane',
   },
   {
@@ -80,8 +88,8 @@ export const PLACE_SUGGESTIONS: PlaceSuggestion[] = [
     cityKeyword: '里斯本',
     name: 'Manteigaria 蛋挞店',
     area: 'Chiado 百年街角',
-    mapX: 48,
-    mapY: 60,
+    lat: 38.7107,
+    lng: -9.1434,
     icon: 'coffee',
   },
   {
@@ -89,8 +97,8 @@ export const PLACE_SUGGESTIONS: PlaceSuggestion[] = [
     cityKeyword: '里斯本',
     name: '辛特拉佩纳宫 Palácio da Pena',
     area: 'Sintra 彩色山城',
-    mapX: 22,
-    mapY: 36,
+    lat: 38.7876,
+    lng: -9.3906,
     icon: 'camera',
   },
   // Kyoto landmarks
@@ -99,8 +107,8 @@ export const PLACE_SUGGESTIONS: PlaceSuggestion[] = [
     cityKeyword: '京都',
     name: '清水寺与二年坂石板路',
     area: '东山区',
-    mapX: 74,
-    mapY: 54,
+    lat: 34.9949,
+    lng: 135.785,
     icon: 'camera',
   },
   {
@@ -108,8 +116,8 @@ export const PLACE_SUGGESTIONS: PlaceSuggestion[] = [
     cityKeyword: '京都',
     name: '锦市场手信与抹茶小吃街',
     area: '中京区',
-    mapX: 52,
-    mapY: 48,
+    lat: 35.005,
+    lng: 135.7649,
     icon: 'utensils',
   },
   {
@@ -117,8 +125,8 @@ export const PLACE_SUGGESTIONS: PlaceSuggestion[] = [
     cityKeyword: '京都',
     name: '伏见稻荷大社千本鸟居',
     area: '伏见区',
-    mapX: 68,
-    mapY: 78,
+    lat: 34.9671,
+    lng: 135.7727,
     icon: 'camera',
   },
   {
@@ -126,8 +134,8 @@ export const PLACE_SUGGESTIONS: PlaceSuggestion[] = [
     cityKeyword: '京都',
     name: '京都站新干线与手信街',
     area: '下京区',
-    mapX: 48,
-    mapY: 72,
+    lat: 34.9855,
+    lng: 135.7588,
     icon: 'train',
   },
   {
@@ -135,8 +143,8 @@ export const PLACE_SUGGESTIONS: PlaceSuggestion[] = [
     cityKeyword: '京都',
     name: '岚山渡月桥与竹林小径',
     area: '右京区',
-    mapX: 24,
-    mapY: 44,
+    lat: 35.0135,
+    lng: 135.6778,
     icon: 'compass',
   },
   // Penang landmarks
@@ -145,8 +153,8 @@ export const PLACE_SUGGESTIONS: PlaceSuggestion[] = [
     cityKeyword: '槟城',
     name: '升旗山缆车观景台',
     area: 'Air Itam 山顶',
-    mapX: 26,
-    mapY: 32,
+    lat: 5.4243,
+    lng: 100.2698,
     icon: 'camera',
   },
   {
@@ -154,8 +162,8 @@ export const PLACE_SUGGESTIONS: PlaceSuggestion[] = [
     cityKeyword: '槟城',
     name: '汕头街夜市四大天王小吃',
     area: 'George Town 老城',
-    mapX: 58,
-    mapY: 52,
+    lat: 5.4163,
+    lng: 100.3327,
     icon: 'utensils',
   },
   {
@@ -163,8 +171,8 @@ export const PLACE_SUGGESTIONS: PlaceSuggestion[] = [
     cityKeyword: '槟城',
     name: '姓周桥海边木屋日落',
     area: 'Weld Quay 海岸',
-    mapX: 78,
-    mapY: 64,
+    lat: 5.4125,
+    lng: 100.3404,
     icon: 'compass',
   },
   // Paris landmarks
@@ -173,8 +181,8 @@ export const PLACE_SUGGESTIONS: PlaceSuggestion[] = [
     cityKeyword: '巴黎',
     name: '卢浮宫与杜乐丽花园',
     area: '塞纳河右岸 1区',
-    mapX: 46,
-    mapY: 48,
+    lat: 48.8606,
+    lng: 2.3376,
     icon: 'camera',
   },
   {
@@ -182,8 +190,8 @@ export const PLACE_SUGGESTIONS: PlaceSuggestion[] = [
     cityKeyword: '巴黎',
     name: '花神咖啡馆 Café de Flore',
     area: '圣日耳曼左岸 6区',
-    mapX: 42,
-    mapY: 62,
+    lat: 48.8541,
+    lng: 2.3325,
     icon: 'coffee',
   },
   {
@@ -191,8 +199,8 @@ export const PLACE_SUGGESTIONS: PlaceSuggestion[] = [
     cityKeyword: '巴黎',
     name: '埃菲尔铁塔与战神广场草坪',
     area: '7区 塞纳河畔',
-    mapX: 26,
-    mapY: 58,
+    lat: 48.8584,
+    lng: 2.2945,
     icon: 'camera',
   },
   // General fallback places for any newly created trip
@@ -201,8 +209,6 @@ export const PLACE_SUGGESTIONS: PlaceSuggestion[] = [
     cityKeyword: '',
     name: '老城广场与手冲咖啡馆',
     area: '市中心步行区',
-    mapX: 48,
-    mapY: 50,
     icon: 'coffee',
   },
   {
@@ -210,8 +216,6 @@ export const PLACE_SUGGESTIONS: PlaceSuggestion[] = [
     cityKeyword: '',
     name: '当地特色夜市与伴手礼街',
     area: '河岸商圈',
-    mapX: 68,
-    mapY: 66,
     icon: 'shopping',
   },
   {
@@ -219,8 +223,6 @@ export const PLACE_SUGGESTIONS: PlaceSuggestion[] = [
     cityKeyword: '',
     name: '观景山丘日落步道',
     area: '城郊高地',
-    mapX: 28,
-    mapY: 34,
     icon: 'compass',
   },
   {
@@ -228,8 +230,6 @@ export const PLACE_SUGGESTIONS: PlaceSuggestion[] = [
     cityKeyword: '',
     name: '中心火车站 / 机场快线口',
     area: '交通枢纽',
-    mapX: 20,
-    mapY: 72,
     icon: 'train',
   },
 ];

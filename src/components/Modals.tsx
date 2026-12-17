@@ -12,6 +12,7 @@ import type { ItineraryIconKey, ItineraryItem, Trip } from '../types/trip';
 import {
   buildGoogleMapsSearchUrl,
   filterPlaceSuggestions,
+  mockCityCenter,
   type PlaceSuggestion,
 } from '../data/mockPlaces';
 import {
@@ -19,6 +20,7 @@ import {
   getDefaultIconForCategory,
   ITINERARY_ICON_OPTIONS,
 } from './ItineraryIcons';
+import { previewProjection } from '../utils/tripRules';
 import { StickerButton } from './NotebookDecor';
 
 function ModalBackdrop({
@@ -294,8 +296,8 @@ export function AddOrEditItemModal({
     currency: string;
     category: ItineraryItem['category'];
     icon?: ItineraryIconKey;
-    mapX?: number;
-    mapY?: number;
+    lat: number;
+    lng: number;
   }) => void;
 }) {
   const [submitMode, setSubmitMode] = useState<'direct' | 'poll'>(
@@ -309,8 +311,10 @@ export function AddOrEditItemModal({
     initialItem?.icon ??
       (initialItem ? getDefaultIconForCategory(initialItem.category) : 'camera')
   );
-  const [mapX, setMapX] = useState<number>(initialItem?.mapX ?? 52);
-  const [mapY, setMapY] = useState<number>(initialItem?.mapY ?? 52);
+  const center = mockCityCenter(destination);
+  const [lat, setLat] = useState(initialItem?.lat ?? center?.lat ?? existingItems[0]?.lat ?? 0);
+  const [lng, setLng] = useState(initialItem?.lng ?? center?.lng ?? existingItems[0]?.lng ?? 0);
+  const [preview, setPreview] = useState(() => previewProjection([...existingItems, { lat, lng }]));
   const [pinPlaced, setPinPlaced] = useState<boolean>(Boolean(initialItem));
   const [showSuggestions, setShowSuggestions] = useState<boolean>(false);
   const [costAmount, setCostAmount] = useState(
@@ -332,8 +336,10 @@ export function AddOrEditItemModal({
       setTitle(place.name);
     }
     setSelectedIcon(place.icon);
-    setMapX(place.mapX);
-    setMapY(place.mapY);
+    const point = { lat: place.lat ?? preview.lat(50), lng: place.lng ?? preview.lng(50) };
+    setLat(point.lat);
+    setLng(point.lng);
+    setPreview(previewProjection([...existingItems, point]));
     setPinPlaced(true);
     setShowSuggestions(false);
   };
@@ -343,8 +349,8 @@ export function AddOrEditItemModal({
     if (!rect.width || !rect.height) return;
     const rawX = ((e.clientX - rect.left) / rect.width) * 100;
     const rawY = ((e.clientY - rect.top) / rect.height) * 100;
-    setMapX(Math.round(Math.max(10, Math.min(90, rawX))));
-    setMapY(Math.round(Math.max(14, Math.min(86, rawY))));
+    setLng(preview.lng(Math.round(Math.max(10, Math.min(90, rawX)))));
+    setLat(preview.lat(Math.round(Math.max(14, Math.min(86, rawY)))));
     setPinPlaced(true);
   };
 
@@ -372,8 +378,8 @@ export function AddOrEditItemModal({
       currency: currency.trim().toUpperCase() || 'EUR',
       category: derivedCategory,
       icon: selectedIcon,
-      mapX,
-      mapY,
+      lat,
+      lng,
     };
 
     if (mode === 'add' && submitMode === 'poll') {
@@ -606,7 +612,7 @@ export function AddOrEditItemModal({
                 <span>点击下方手绘地图可直接调整落点</span>
               </span>
               <span className="font-mono text-[#6E5D57] tabular-nums">
-                {pinPlaced ? `已定标 (${mapX}, ${mapY})` : '默认中心落点'}
+                {pinPlaced ? `已定标 (${lat.toFixed(4)}, ${lng.toFixed(4)})` : '默认中心落点'}
               </span>
             </div>
             <svg
@@ -647,7 +653,7 @@ export function AddOrEditItemModal({
               {otherItems.length > 1 && (
                 <polyline
                   points={otherItems
-                    .map((it) => `${it.mapX * 4},${it.mapY * 1.8}`)
+                    .map((it) => `${preview.x(it.lng) * 4},${preview.y(it.lat) * 1.8}`)
                     .join(' ')}
                   fill="none"
                   stroke="#C8B69E"
@@ -658,7 +664,7 @@ export function AddOrEditItemModal({
               {otherItems.map((it, idx) => (
                 <g
                   key={it.id}
-                  transform={`translate(${it.mapX * 4}, ${it.mapY * 1.8})`}
+                  transform={`translate(${preview.x(it.lng) * 4}, ${preview.y(it.lat) * 1.8})`}
                   opacity="0.7"
                 >
                   <circle r="8" fill="#6E5D57" stroke="#FFFDF8" strokeWidth="1.5" />
@@ -676,7 +682,7 @@ export function AddOrEditItemModal({
               ))}
 
               {/* New / Edited stop live pin */}
-              <g transform={`translate(${mapX * 4}, ${mapY * 1.8})`}>
+              <g transform={`translate(${preview.x(lng) * 4}, ${preview.y(lat) * 1.8})`}>
                 <circle r="18" fill="#C85A32" opacity="0.22" />
                 <circle r="11" fill="#C85A32" stroke="#FFFDF8" strokeWidth="2.5" />
                 <text

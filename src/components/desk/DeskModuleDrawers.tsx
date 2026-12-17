@@ -56,7 +56,7 @@ import {
   getTicketCountryMeta,
 } from '../../utils/tripTicketMeta';
 import { resolveItineraryIcon } from '../ItineraryIcons';
-import type { PendingSearchPlace } from './FoldedParchmentMap';
+import type { PendingSearchPlace } from './LiveMap';
 import type {
   PollProposalPayload,
   TripMetaUpdatePayload,
@@ -453,8 +453,8 @@ export function DeskModuleDrawers({
           planNote.trim() || `从地图搜索加入 Day ${planDay} 行程计划。`,
         costAmount: parsedCost,
         currency: planCurrency,
-        mapX: pendingSearchPlace.mapX,
-        mapY: pendingSearchPlace.mapY,
+        lat: pendingSearchPlace.lat,
+        lng: pendingSearchPlace.lng,
         category: planCategory,
         icon: pendingSearchPlace.icon,
         confirmed: planConfirmed,
@@ -477,8 +477,8 @@ export function DeskModuleDrawers({
       currency: planCurrency,
       category: planCategory,
       icon: pendingSearchPlace.icon,
-      mapX: pendingSearchPlace.mapX,
-      mapY: pendingSearchPlace.mapY,
+      lat: pendingSearchPlace.lat,
+      lng: pendingSearchPlace.lng,
     });
     setPlannerMode('polls');
     onClearPendingSearchPlace?.();

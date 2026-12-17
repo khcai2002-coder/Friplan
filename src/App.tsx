@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import type {
-  ItineraryIconKey,
   ItineraryItem,
   Member,
   ScreenId,
@@ -17,9 +16,11 @@ import {
   sortItineraryItems,
   toggleMemoForMember,
 } from './utils/tripRules';
+import { mockCityCenter } from './data/mockPlaces';
 import { LoginTripListScreen } from './components/LoginTripListScreen';
 import {
   TravelDeskWorkspace,
+  type PollProposalPayload,
   type TripMetaUpdatePayload,
 } from './components/TravelDeskWorkspace';
 import { PureSharePreview } from './components/PureSharePreview';
@@ -31,7 +32,7 @@ import {
   LockConfirmModal,
 } from './components/Modals';
 
-const STORAGE_KEY = 'friplan_notebook_trips_v4';
+const STORAGE_KEY = 'friplan_notebook_trips_v5';
 
 function normalizeTripData(trip: Trip): Trip {
   return {
@@ -191,6 +192,7 @@ export default function App() {
     endDate: string;
     daysCount: number;
   }) => {
+    const center = mockCityCenter(input.destination);
     const newTrip: Trip = {
       id: `trip-${Date.now()}`,
       title: input.title,
@@ -227,7 +229,7 @@ export default function App() {
           mockEmail: 'xiaoting.demo@friplan.example',
         },
       ],
-      items: [
+      items: center ? [
         {
           id: `item-init-${Date.now()}`,
           day: 1,
@@ -237,12 +239,11 @@ export default function App() {
           description: '第一站集合碰头，顺便确认未来几天的慢节奏安排。',
           costAmount: 320,
           currency: 'CNY',
-          mapX: 48,
-          mapY: 46,
+          ...center,
           category: '餐饮',
           createdBy: currentMember.name,
         },
-      ],
+      ] : [],
       polls: [],
       memos: [
         {
@@ -309,19 +310,7 @@ export default function App() {
     showToast(payload.id ? '已更新日程详情' : `已添加「${payload.title}」至行程与预算`);
   };
 
-  const handleSubmitPollProposal = (proposal: {
-    title: string;
-    day: number;
-    time: string;
-    location: string;
-    description: string;
-    costAmount: number;
-    currency: string;
-    category: ItineraryItem['category'];
-    icon?: ItineraryIconKey;
-    mapX?: number;
-    mapY?: number;
-  }) => {
+  const handleSubmitPollProposal = (proposal: PollProposalPayload) => {
     updateActiveTrip((trip) => {
       if (trip.status === 'locked') return trip;
       return {
@@ -330,12 +319,6 @@ export default function App() {
           {
             id: `poll-${Date.now()}`,
             ...proposal,
-            mapX:
-              proposal.mapX ??
-              Math.round(22 + ((proposal.day * 21 + proposal.title.length * 7) % 60)),
-            mapY:
-              proposal.mapY ??
-              Math.round(24 + ((proposal.day * 15 + proposal.location.length * 5) % 56)),
             proposerId: currentMember.id,
             proposerName: currentMember.name,
             remainingHours: 23,
