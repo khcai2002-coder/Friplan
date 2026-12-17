@@ -279,7 +279,6 @@ export function LiveMap({
                 </div>
               ))}
             </dl>
-            {selected.bookingNote && <p className="mb-1 text-espresso-muted">{selected.bookingNote}</p>}
             <p className="leading-5">{extractTextSegments(selected.description).map(s => s.url ? s.platform : s.text)}</p>
           </div>
           <div className="flex shrink-0 gap-2 items-center font-bold border-t border-dashed border-espresso/30">

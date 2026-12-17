@@ -5,7 +5,6 @@ import type {
   Member,
   MemoItem,
   PollStatus,
-  PureShareTrip,
   TextSegment,
   Trip,
   TripStatus,
@@ -233,25 +232,6 @@ export function buildGoogleMapsDirectionsUrl(
     params.set('waypoints', waypoints);
   }
   return `https://www.google.com/maps/dir/?${params.toString()}`;
-}
-
-/**
- * Strictly sanitized read-only public itinerary view.
- */
-export function extractPureShareData(trip: Trip): PureShareTrip {
-  const sortedItems = sortItineraryItems(trip.items);
-  return {
-    id: trip.id,
-    title: trip.title,
-    destination: trip.destination,
-    startDate: trip.startDate,
-    endDate: trip.endDate,
-    daysCount: trip.daysCount,
-    status: trip.status,
-    coverImage: trip.coverImage,
-    items: sortedItems,
-    budgetSummary: aggregateBudgetByCurrency(sortedItems, 'all'),
-  };
 }
 
 export function canEditTimelineItem(role: UserRole, status: TripStatus): boolean {

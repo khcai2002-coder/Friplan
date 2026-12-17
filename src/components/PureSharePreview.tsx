@@ -1,16 +1,15 @@
 import React from 'react';
 import { ArrowLeft, Calendar, Coins, MapPin, ShieldCheck } from 'lucide-react';
-import type { PureShareTrip } from '../types/trip';
+import type { PublicShare } from '../utils/publicShare';
 import { formatCurrencyAmount } from '../utils/tripRules';
 import {
   DoodleCompass,
-  EditorialImage,
   StickerButton,
   WashiTape,
 } from './NotebookDecor';
 
 interface PureSharePreviewProps {
-  data: PureShareTrip;
+  data: PublicShare;
   onBack: () => void;
 }
 
@@ -25,13 +24,13 @@ export function PureSharePreview({ data, onBack }: PureSharePreviewProps) {
           <button
             type="button"
             onClick={onBack}
-            className="min-h-[40px] px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-[#3B2E2A] hover:bg-[#F5EDE0] inline-flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-[#3B2E2A] hover:bg-[#F5EDE0] inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4 text-[#C85A32]" />
+            <ArrowLeft className="w-4 h-4 text-[#A44421]" />
             <span>返回分享与锁定</span>
           </button>
 
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5A7D66] whitespace-nowrap">
+          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#355240] whitespace-nowrap">
             <ShieldCheck className="w-4 h-4" />
             <span>纯行程只读预览</span>
           </span>
@@ -47,32 +46,23 @@ export function PureSharePreview({ data, onBack }: PureSharePreviewProps) {
           </span>
         </div>
 
-        {/* Cover & Header */}
+        {/* Trip Header */}
         <section className="notebook-card-solid rounded-3xl p-4 sm:p-5 relative">
           <WashiTape position="top-left" />
           <WashiTape position="top-right" />
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
-            <div className="md:col-span-6 rounded-2xl overflow-hidden aspect-[16/10] bg-[#EFE3CE]">
-              <EditorialImage
-                src={data.coverImage}
-                alt={data.title}
-                className="w-full h-full"
-              />
-            </div>
-            <div className="md:col-span-6 space-y-2.5 px-1">
-              <p className="text-xs text-[#C85A32] font-semibold inline-flex items-center gap-1.5">
-                <DoodleCompass className="w-4 h-4" />
-                Friplan 旅伴纪 · 纯行程分享单
-              </p>
-              <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#3B2E2A] leading-tight [text-wrap:balance]">
-                {data.title}
-              </h1>
-              <p className="text-sm text-[#6E5D57]">{data.destination}</p>
-              <p className="text-xs text-[#6E5D57] inline-flex items-center gap-1.5 font-mono tabular-nums">
-                <Calendar className="w-3.5 h-3.5 text-[#D98A3C]" />
-                {data.startDate} ~ {data.endDate}（共 {data.daysCount} 天）
-              </p>
-            </div>
+          <div className="space-y-2.5 px-1">
+            <p className="text-xs text-[#A44421] font-semibold inline-flex items-center gap-1.5">
+              <DoodleCompass className="w-4 h-4" />
+              Friplan 旅伴纪 · 纯行程分享单
+            </p>
+            <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#3B2E2A] leading-tight [text-wrap:balance]">
+              {data.title}
+            </h1>
+            <p className="text-sm text-[#6E5D57]">{data.destination}</p>
+            <p className="text-xs text-[#6E5D57] inline-flex items-center gap-1.5 font-mono tabular-nums">
+              <Calendar className="w-3.5 h-3.5 text-[#D98A3C]" />
+              {data.startDate} ~ {data.endDate}（共 {data.daysCount} 天）
+            </p>
           </div>
         </section>
 
@@ -83,7 +73,7 @@ export function PureSharePreview({ data, onBack }: PureSharePreviewProps) {
         >
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div className="flex items-center gap-2">
-              <Coins className="w-5 h-5 text-[#C85A32]" />
+              <Coins className="w-5 h-5 text-[#A44421]" />
               <h2 className="font-serif text-lg font-bold text-[#3B2E2A]">
                 公开预算估算
               </h2>
@@ -98,9 +88,9 @@ export function PureSharePreview({ data, onBack }: PureSharePreviewProps) {
                 className="rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/12 px-4 py-3"
               >
                 <p className="text-xs text-[#6E5D57]">
-                  {group.currency}（{group.itemCount}项）
+                  {group.currency}
                 </p>
-                <p className="font-mono text-xl font-bold text-[#C85A32] mt-1 tabular-nums">
+                <p className="font-mono text-xl font-bold text-[#A44421] mt-1 tabular-nums">
                   {formatCurrencyAmount(group.currency, group.total)}
                 </p>
               </div>
@@ -121,11 +111,11 @@ export function PureSharePreview({ data, onBack }: PureSharePreviewProps) {
                 <ol className="space-y-3.5">
                   {dayItems.map((item, idx) => (
                     <li
-                      key={item.id}
+                      key={idx}
                       className="flex items-start justify-between gap-3 pb-3 border-b border-[#3B2E2A]/8 last:border-b-0 last:pb-0"
                     >
                       <div className="flex items-start gap-3 min-w-0">
-                        <span className="font-mono text-xs font-bold text-[#C85A32] bg-[#FAF5EB] border border-[#C85A32]/30 rounded-lg px-2 py-1 shrink-0 tabular-nums">
+                        <span className="font-mono text-xs font-bold text-[#A44421] bg-[#FAF5EB] border border-[#C85A32]/30 rounded-lg px-2 py-1 shrink-0 tabular-nums">
                           {item.time}
                         </span>
                         <div className="min-w-0">
@@ -153,7 +143,7 @@ export function PureSharePreview({ data, onBack }: PureSharePreviewProps) {
 
         <div className="text-center pt-2">
           <StickerButton variant="secondary" size="md" onClick={onBack}>
-            <ArrowLeft className="w-4 h-4 text-[#C85A32]" />
+            <ArrowLeft className="w-4 h-4 text-[#A44421]" />
             <span>退出只读预览，返回编辑手账</span>
           </StickerButton>
         </div>

@@ -1,3 +1,4 @@
+import { buildPublicShare } from './publicShare.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -10,7 +11,6 @@ import {
   canEditTimelineItem,
   canLockTrip,
   computeMapCameraFocus,
-  extractPureShareData,
   extractTextSegments,
   formatPublicMemoProgress,
   getMajorityThreshold,
@@ -160,8 +160,8 @@ test('applyPollVote blocks voting when trip is locked', () => {
   assert.equal(res.trip.polls[0].status, 'active');
 });
 
-test('extractPureShareData strips album links, memos, invite codes, and member emails', () => {
-  const pure = extractPureShareData(sampleTrip);
+test('buildPublicShare strips album links, memos, invite codes, and member emails', () => {
+  const pure = buildPublicShare(sampleTrip);
   const serialized = JSON.stringify(pure);
   assert.equal(serialized.includes('private-album'), false);
   assert.equal(serialized.includes('amu@friplan.demo'), false);
