@@ -1,9 +1,10 @@
-import { CITY_CENTERS } from './mockPlaces.ts';
+import { CITIES } from './cities.ts';
+export { DESTINATION_PRESETS } from './cities.ts';
 
 export type Destination = { country: string; city: string };
 
-function region(country: string, countryCode: string, countryEn: string, lat: number, lng: number, zoom = 5) {
-  return { country, countryCode, countryEn, lat, lng, zoom };
+function region(country: string, countryCode: string, countryEn: string, lat: number, lng: number, zoom = 5, ...aliases: string[]) {
+  return { country, countryCode, countryEn, lat, lng, zoom, aliases };
 }
 
 // The picker and the overview map share the same list.
@@ -11,7 +12,7 @@ export const COUNTRY_PRESETS = [
   region('马来西亚', 'MY', 'MALAYSIA', 4.2, 109.5, 4),
   region('泰国', 'TH', 'THAILAND', 15.1, 101),
   region('新加坡', 'SG', 'SINGAPORE', 1.35, 103.82, 6),
-  region('印度尼西亚', 'ID', 'INDONESIA', -2.5, 118, 4),
+  region('印度尼西亚', 'ID', 'INDONESIA', -2.5, 118, 4, '印尼'),
   region('越南', 'VN', 'VIETNAM', 16, 106.5),
   region('菲律宾', 'PH', 'PHILIPPINES', 12.4, 122),
   region('柬埔寨', 'KH', 'CAMBODIA', 12.6, 105),
@@ -20,7 +21,7 @@ export const COUNTRY_PRESETS = [
   region('文莱', 'BN', 'BRUNEI', 4.5, 114.7, 6),
   region('中国', 'CN', 'CHINA', 35, 104, 4),
   region('中国香港', 'HK', 'HONG KONG', 22.35, 114.15, 6),
-  region('中国澳门', 'MO', 'MACAO', 22.16, 113.55, 6),
+  region('中国澳门', 'MO', 'MACAO', 22.16, 113.55, 6, 'Macau'),
   region('中国台湾', 'TW', 'TAIWAN', 23.7, 121, 6),
   region('日本', 'JP', 'JAPAN', 36, 138),
   region('韩国', 'KR', 'SOUTH KOREA', 36.3, 127.8),
@@ -30,12 +31,12 @@ export const COUNTRY_PRESETS = [
   region('不丹', 'BT', 'BHUTAN', 27.5, 90.4, 6),
   region('斯里兰卡', 'LK', 'SRI LANKA', 7.8, 80.7, 6),
   region('马尔代夫', 'MV', 'MALDIVES', 3.2, 73.2),
-  region('阿联酋', 'AE', 'UNITED ARAB EMIRATES', 24, 54),
+  region('阿联酋', 'AE', 'UNITED ARAB EMIRATES', 24, 54, 5, 'UAE'),
   region('卡塔尔', 'QA', 'QATAR', 25.3, 51.2, 6),
   region('沙特阿拉伯', 'SA', 'SAUDI ARABIA', 24, 45),
   region('土耳其', 'TR', 'TURKEY', 39, 35),
   region('格鲁吉亚', 'GE', 'GEORGIA', 42.2, 43.5),
-  region('英国', 'GB', 'UNITED KINGDOM', 54.5, -3),
+  region('英国', 'GB', 'UNITED KINGDOM', 54.5, -3, 5, 'UK', 'England'),
   region('爱尔兰', 'IE', 'IRELAND', 53.3, -8),
   region('法国', 'FR', 'FRANCE', 46.6, 2.4),
   region('德国', 'DE', 'GERMANY', 51, 10),
@@ -57,7 +58,7 @@ export const COUNTRY_PRESETS = [
   region('瑞典', 'SE', 'SWEDEN', 62, 16, 4),
   region('芬兰', 'FI', 'FINLAND', 64, 26, 4),
   region('丹麦', 'DK', 'DENMARK', 56, 10),
-  region('美国', 'US', 'UNITED STATES', 39, -98, 4),
+  region('美国', 'US', 'UNITED STATES', 39, -98, 4, 'USA'),
   region('加拿大', 'CA', 'CANADA', 56, -106, 4),
   region('墨西哥', 'MX', 'MEXICO', 23.6, -102.5, 4),
   region('古巴', 'CU', 'CUBA', 21.5, -79),
@@ -72,15 +73,30 @@ export const COUNTRY_PRESETS = [
   region('斐济', 'FJ', 'FIJI', -17.8, 178.5, 6),
 ];
 
-export const DESTINATION_PRESETS = [
-  { country: '葡萄牙', city: '里斯本', aliases: ['lisbon', 'lisboa'], ...CITY_CENTERS.lisbon, zoom: 12, defaultCurrency: 'EUR' },
-  { country: '日本', city: '京都', aliases: ['kyoto'], ...CITY_CENTERS.kyoto, zoom: 12, defaultCurrency: 'JPY' },
-  { country: '马来西亚', city: '槟城', aliases: ['penang', '槟城乔治市'], ...CITY_CENTERS.penang, zoom: 13, defaultCurrency: 'MYR' },
-  { country: '法国', city: '巴黎', aliases: ['paris'], ...CITY_CENTERS.paris, zoom: 11, defaultCurrency: 'EUR' },
-];
+export type DestinationOption = typeof COUNTRY_PRESETS[number] | typeof CITIES[string][number];
+
+export function destinationNames(option: DestinationOption) {
+  return 'city' in option
+    ? [option.city, option.cityEn, ...option.aliases]
+    : [option.country, option.countryEn, option.countryCode, ...option.aliases];
+}
+
+export function filterDestinations<T extends DestinationOption>(options: T[], query: string) {
+  const term = query.trim().toLowerCase();
+  return options.filter(option => destinationNames(option).some(name => name.toLowerCase().includes(term)));
+}
+
+export function matchDestination<T extends DestinationOption>(options: T[], query: string) {
+  const term = query.trim().toLowerCase();
+  return options.find(option => destinationNames(option).some(name => name.toLowerCase() === term));
+}
+
+export function getCities(country: string) {
+  const region = matchDestination(COUNTRY_PRESETS, country);
+  return region ? CITIES[region.countryCode] : [];
+}
 
 export function getDestinationPreset({ country, city }: Destination) {
-  const place = city.trim().toLowerCase();
-  return DESTINATION_PRESETS.find(p => p.country === country && (p.city === place || p.aliases.includes(place)))
-    ?? COUNTRY_PRESETS.find(p => p.country === country);
+  const region = matchDestination(COUNTRY_PRESETS, country);
+  return region && (matchDestination(CITIES[region.countryCode], city) ?? region);
 }
