@@ -114,7 +114,7 @@ export function DeskObjects({ trip, currentMember, desktop, hidden, onOpen, onTo
   const objects = [
     {
       id: 'boarding', title: trip.title, label: '登机牌',
-      style: 'lg:top-6 lg:left-6 -rotate-1 lg:-rotate-2 rounded-xl bg-[#fcf8ee] border border-espresso/25 shadow-md pr-6 lg:pr-11',
+      style: 'lg:top-6 lg:left-6 -rotate-1 [--desk-tilt:-2deg] rounded-xl bg-[#fcf8ee] border border-espresso/25 shadow-md pr-6 lg:pr-11',
       detail: <>
         <svg aria-hidden="true" viewBox="0 0 16 60" preserveAspectRatio="none"
           className="absolute inset-y-2 right-1.5 h-[calc(100%-16px)] w-4 lg:w-8 border-l border-dashed border-espresso/40 pl-1 lg:pl-2">
@@ -132,7 +132,7 @@ export function DeskObjects({ trip, currentMember, desktop, hidden, onOpen, onTo
     },
     {
       id: 'receipt', title: 'Receipt', label: '预算',
-      style: 'lg:bottom-6 lg:left-6 receipt-paper rotate-1 lg:rotate-2',
+      style: 'lg:bottom-6 lg:left-6 receipt-paper rotate-1 [--desk-tilt:2deg]',
       detail: <>
         <span aria-hidden className="receipt-jagged-top absolute inset-x-0 -top-1.5" />
         {!desktop && <BudgetSummary trip={trip} />}
@@ -141,7 +141,7 @@ export function DeskObjects({ trip, currentMember, desktop, hidden, onOpen, onTo
     },
     {
       id: 'memo', title: 'Memo', label: '备忘录',
-      style: 'lg:top-6 lg:right-6 memo-sticky-paper memo-curled-corner rotate-1 lg:rotate-3 rounded-sm',
+      style: 'lg:top-6 lg:right-6 memo-sticky-paper memo-curled-corner rotate-1 [--desk-tilt:3deg] rounded-sm',
       detail: <>
         <Paperclip aria-hidden className="absolute -top-2 left-2 size-5 lg:size-7 -rotate-45" />
         <Check aria-hidden className="inline size-4 mr-1 text-[#385334]" />
@@ -150,7 +150,7 @@ export function DeskObjects({ trip, currentMember, desktop, hidden, onOpen, onTo
     },
     {
       id: 'planner', title: 'Planner', label: '日程',
-      style: 'lg:bottom-6 lg:right-6 planner-notebook planner-ruled-lines -rotate-1 lg:-rotate-2 rounded-r-xl pl-5',
+      style: 'lg:bottom-6 lg:right-6 planner-notebook planner-ruled-lines -rotate-1 [--desk-tilt:-2deg] rounded-r-xl pl-5',
       detail: <>
         <span aria-hidden className="absolute -left-1.5 inset-y-2 flex flex-col justify-between">
           {[0, 1, 2, 3, 4].map(i => (
@@ -168,7 +168,7 @@ export function DeskObjects({ trip, currentMember, desktop, hidden, onOpen, onTo
       data-deck-hidden={hidden}
       className={hidden ? 'hidden' : 'grid shrink-0 grid-cols-2 gap-3 px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] bg-cream-deep shadow-lg lg:absolute lg:inset-0 lg:pointer-events-none lg:bg-transparent'}>
       {objects.map(({ id, title, label, style, detail }) => desktop && id !== 'boarding' ? (
-        <div key={id} className={`absolute pointer-events-auto flex flex-col w-64 xl:w-68 px-3 pb-2 text-espresso
+        <div key={id} className={`desktop-desk-object absolute pointer-events-auto flex flex-col w-64 xl:w-68 px-3 pb-2 text-espresso
           ${id === 'receipt' ? 'max-h-[calc(100%-14rem)]' : 'max-h-[calc(50%-2.5rem)]'} ${style}`}>
           <button type="button" data-testid={`desk-object-${id}`} onClick={() => onOpen(id)}
             className="min-h-11 shrink-0 py-1 border-b border-dashed border-espresso/30 cursor-pointer hover:underline">
@@ -219,7 +219,7 @@ export function DeskObjects({ trip, currentMember, desktop, hidden, onOpen, onTo
         <button key={id} type="button" data-testid={`${desktop ? 'desk-object' : 'mobile-edge'}-${id}`}
           onClick={() => onOpen(id)}
           className={`relative pointer-events-auto min-h-11 min-w-0 cursor-pointer text-espresso px-2 py-1.5
-            lg:absolute lg:w-56 xl:w-64 lg:px-4 lg:py-4 lg:hover:-translate-y-1 transition-transform ${style}`}>
+            lg:absolute lg:w-56 xl:w-64 lg:px-4 lg:py-4 ${desktop ? 'desktop-desk-object' : 'transition-transform'} ${style}`}>
           <span className="flex flex-wrap justify-center items-baseline gap-x-1.5 font-serif font-bold text-[13px] lg:text-lg">
             <span lang={id === 'boarding' ? undefined : 'en'} className="truncate" title={title}>{title}</span>
             <span className={id === 'boarding' ? 'sr-only' : 'text-xs lg:text-sm'}>{label}</span>

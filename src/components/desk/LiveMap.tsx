@@ -285,7 +285,15 @@ export function LiveMap({
                 </div>
               ))}
             </dl>
-            <p className="leading-5">{extractTextSegments(selected.description).map(s => s.url ? s.platform : s.text)}</p>
+            <p className="leading-5">
+              {extractTextSegments(selected.description).map((segment, index) => segment.type === 'link' ? (
+                <a key={index} href={segment.url} target="_blank" rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center gap-1 rounded-full border border-[#A5C6CC] bg-[#E8F1F2] px-2.5 align-middle text-[#34595F] hover:underline">
+                  <ExternalLink className="size-3.5" />
+                  {segment.platform}
+                </a>
+              ) : segment.text)}
+            </p>
           </div>
           <div className="flex shrink-0 gap-2 items-center font-bold border-t border-dashed border-espresso/30">
             {canEditTimelineItem(role, trip.status) && <button className="size-11 shrink-0 cursor-pointer" onClick={() => onEditItem(selected)}>编辑</button>}

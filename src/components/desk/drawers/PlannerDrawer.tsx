@@ -674,10 +674,7 @@ export function PlannerDrawer({
                           {canEdit && (
                             <button
                               type="button"
-                              onClick={() => {
-                                onClose();
-                                onEditItem(item);
-                              }}
+                              onClick={() => onEditItem(item)}
                               className="min-h-11 px-2.5 rounded-lg bg-[#FBF7EE] border border-[#D8C4A4] text-[11px] font-semibold text-[#49382C] hover:border-[#B85E47] inline-flex items-center gap-1 cursor-pointer"
                             >
                               <Pencil className="w-3 h-3" />

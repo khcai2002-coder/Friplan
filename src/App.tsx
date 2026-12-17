@@ -529,6 +529,7 @@ export default function App() {
       {screen === 'P2' && (
         <TravelDeskWorkspace
           trip={activeTrip}
+          isEditingItem={itemModalState.open && itemModalState.mode === 'edit'}
           role={role}
           currentMember={currentMember}
           onBackToTrips={() => setScreen('P1')}
