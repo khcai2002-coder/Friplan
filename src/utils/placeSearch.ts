@@ -1,4 +1,4 @@
-import { PLACE_SUGGESTIONS, type PlaceSuggestion } from '../data/mockPlaces';
+import { PLACE_SUGGESTIONS, type PlaceSuggestion } from '../data/mockPlaces.ts';
 
 export const MIN_PLACE_SEARCH_LENGTH = 2;
 export const MAX_PLACE_SEARCH_RESULTS = 5;

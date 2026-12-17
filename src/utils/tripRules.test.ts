@@ -20,19 +20,19 @@ import {
   isMemoTickedByMember,
   isPublicMemoFullyDone,
   toggleMemoForMember,
-} from './tripRules';
+} from './tripRules.ts';
 import {
   isMobileKeyboardViewport,
   MAX_PLACE_SEARCH_RESULTS,
   searchPlaces,
-} from './placeSearch';
+} from './placeSearch.ts';
 import {
   formatBoardingPassDate,
   formatTicketDateRange,
   generateBarcodeBars,
   getTicketCountryMeta,
-} from './tripTicketMeta';
-import { PARCHMENT_MAPS, resolveParchmentMap } from '../data/mockTrips';
+} from './tripTicketMeta.ts';
+import { PARCHMENT_MAPS, resolveParchmentMap } from '../data/mockTrips.ts';
 import type { Trip } from '../types/trip';
 
 const sampleTrip: Trip = {
