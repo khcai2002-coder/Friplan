@@ -2,6 +2,12 @@
 
 Workflow: v3 | Flags: sensitive=yes, hard=no | Repo: none yet | UI prototype: https://github.com/khcai2002-coder/friplan-prototype @ `e807f8a` (branch `main`)
 
+## Rev 2.2 addendum (owner decisions, 2026-12-17/18, before m-04)
+
+- **待确认 (pending) stops**: m-04 stores each stop's `pending` flag and who added it (`addedBy`). Confirmed stops create no to-do. In m-06b a pending stop becomes a **public to-do owned by whoever added it**. Public to-dos can have one, several or all owners; everyone sees them, only owners can tick (enforced in Firestore rules).
+- **Search language**: search works with input in any language regardless of UI language. Known limit: Photon and Nominatim return local or English names, so Chinese input mainly finds Chinese-speaking regions.
+- **m-04 scope additions (owner feedback)**: map-search add-stop and planner "加景点" use one form (the planner one); a searchable list of all currencies; the old hand-drawn pin-picker is replaced by the real map; stops sync between members through Firestore.
+
 ## Rev 2.1 addendum (owner decisions, 2026-12-16 evening)
 
 - **Mobile bottom deck stays TWO rows** (owner design requirement, overrides the single-row dock below): four paper objects stacked in two rows at the bottom edge, as in the current AI Studio prototype. Tap targets at least 44px. Everything else about the dock (summaries, drawers open above it) is unchanged.
