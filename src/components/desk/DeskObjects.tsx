@@ -1,6 +1,9 @@
 import { Check, Paperclip, Plane } from 'lucide-react';
 import type { Member, Trip } from '../../types/trip';
-import { aggregateBudgetByCurrency, formatCurrencyAmount, isMemoTickedByMember } from '../../utils/tripRules';
+import {
+  aggregateBudgetByCurrency, aggregateReceiptByCategory, formatCurrencyAmount,
+  formatPublicMemoProgress, getMapDisplayItems, getPublicMemoDoneMembers, isMemoTickedByMember,
+} from '../../utils/tripRules';
 import { formatBoardingPassDate, generateBarcodeBars, getTicketCountryMeta } from '../../utils/tripTicketMeta';
 import type { DeskDrawerType } from './DeskModuleDrawers';
 
@@ -10,6 +13,8 @@ interface DeskObjectsProps {
   desktop: boolean;
   hidden: boolean;
   onOpen: (drawer: NonNullable<DeskDrawerType>) => void;
+  onToggleMemo: (memoId: string) => void;
+  onVote: (pollId: string, choice: 'yes' | 'no') => void;
 }
 
 function BudgetSummary({ trip }: { trip: Trip }) {
@@ -27,7 +32,82 @@ function BudgetSummary({ trip }: { trip: Trip }) {
   });
 }
 
-export function DeskObjects({ trip, currentMember, desktop, hidden, onOpen }: DeskObjectsProps) {
+const widgetScroll = 'overflow-y-auto overscroll-contain [scrollbar-width:thin] [scrollbar-color:#96724f_transparent]';
+
+function ReceiptPreview({ trip }: { trip: Trip }) {
+  const groups = aggregateBudgetByCurrency(trip.items);
+  if (!groups.length) return <>总计 0 · 人均 0</>;
+  return groups.map(({ items }) => {
+    const { currency, categories, total, perPerson } = aggregateReceiptByCategory(items, trip.members.length);
+    return (
+      <span key={currency} className="block py-2 tabular-nums text-sm">
+        {categories.map(row => (
+          <span key={row.category} className="flex justify-between gap-1 py-0.5">
+            <span>{row.label}</span>
+            <span>{formatCurrencyAmount(currency, row.amount)}</span>
+          </span>
+        ))}
+        <span className="flex justify-between border-t border-dashed border-espresso/40 mt-1 pt-1 font-bold text-base">
+          <span>总计</span>{formatCurrencyAmount(currency, total)}
+        </span>
+        <span className="flex justify-between font-semibold text-terracotta-dark">
+          <span>人均</span>{formatCurrencyAmount(currency, perPerson)}
+        </span>
+      </span>
+    );
+  });
+}
+
+function PlannerPreview({ trip, currentMember, onVote }: Pick<DeskObjectsProps, 'trip' | 'currentMember' | 'onVote'>) {
+  const anchors = getMapDisplayItems(trip.items, 'all');
+  const pending = trip.polls.filter(poll => poll.status === 'active');
+  return (
+    <>
+      <ol aria-label="每日行程" tabIndex={0}
+        className={`${widgetScroll} text-sm ${pending.length ? 'max-h-[round(down,12dvh,27px)]' : ''}`}>
+        {Array.from({ length: trip.daysCount }, (_, index) => {
+          const day = index + 1;
+          const stop = anchors.find(item => item.day === day);
+          return (
+            <li key={day} className="flex gap-2 leading-[27px]">
+              <span className="shrink-0 font-bold text-terracotta-dark">Day {day}</span>
+              <span className="truncate" title={stop?.title}>{stop?.title ?? '待安排'}</span>
+            </li>
+          );
+        })}
+      </ol>
+      {pending.length > 0 && (
+        <div className={`${widgetScroll} border-t border-dashed border-espresso/30 mt-1 text-sm`}>
+          {pending.map(poll => (
+            <fieldset key={poll.id} disabled={trip.status === 'locked'} className="min-w-0 mt-1">
+              <legend className="wrap-anywhere text-balance">
+                <span className="font-bold text-terracotta-dark">待投票 · D{poll.day} </span>{poll.title}
+              </legend>
+              <div className="flex gap-2 mt-1">
+                {(['yes', 'no'] as const).map(choice => {
+                  const yes = choice === 'yes';
+                  const votes = yes ? poll.yesVoterIds : poll.noVoterIds;
+                  return (
+                    <button key={choice} type="button" aria-pressed={votes.includes(currentMember.id)}
+                      onClick={() => onVote(poll.id, choice)}
+                      className={`flex-1 min-h-11 rounded-lg border font-bold cursor-pointer disabled:cursor-not-allowed
+                        aria-pressed:text-white hover:underline focus-visible:-outline-offset-2 ${yes
+                          ? 'bg-[#edf3e7] text-[#385334] border-sage aria-pressed:bg-[#385334]'
+                          : 'bg-cream text-terracotta-dark border-kraft aria-pressed:bg-terracotta-dark'}`}>
+                      {yes ? '赞成' : '反对'} {votes.length}
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+export function DeskObjects({ trip, currentMember, desktop, hidden, onOpen, onToggleMemo, onVote }: DeskObjectsProps) {
   const meta = getTicketCountryMeta(trip.destination);
   const memos = trip.memos.filter(m => m.scope === 'public');
   const done = memos.filter(m => isMemoTickedByMember(m, currentMember.id)).length;
@@ -55,7 +135,7 @@ export function DeskObjects({ trip, currentMember, desktop, hidden, onOpen }: De
       style: 'lg:bottom-6 lg:left-6 receipt-paper rotate-1 lg:rotate-2',
       detail: <>
         <span aria-hidden className="receipt-jagged-top absolute inset-x-0 -top-1.5" />
-        <BudgetSummary trip={trip} />
+        {!desktop && <BudgetSummary trip={trip} />}
         <span aria-hidden className="receipt-jagged-bottom absolute inset-x-0 -bottom-1.5" />
       </>,
     },
@@ -87,7 +167,55 @@ export function DeskObjects({ trip, currentMember, desktop, hidden, onOpen }: De
       data-testid={desktop ? 'desktop-objects' : 'mobile-bottom-object-stack'}
       data-deck-hidden={hidden}
       className={hidden ? 'hidden' : 'grid shrink-0 grid-cols-2 gap-3 px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] bg-cream-deep shadow-lg lg:absolute lg:inset-0 lg:pointer-events-none lg:bg-transparent'}>
-      {objects.map(({ id, title, label, style, detail }) => (
+      {objects.map(({ id, title, label, style, detail }) => desktop && id !== 'boarding' ? (
+        <div key={id} className={`absolute pointer-events-auto flex flex-col w-64 xl:w-68 px-3 pb-2 text-espresso
+          ${id === 'receipt' ? 'max-h-[calc(100%-14rem)]' : 'max-h-[calc(50%-2.5rem)]'} ${style}`}>
+          <button type="button" data-testid={`desk-object-${id}`} onClick={() => onOpen(id)}
+            className="min-h-11 shrink-0 py-1 border-b border-dashed border-espresso/30 cursor-pointer hover:underline">
+            <span className="flex items-baseline justify-center gap-1.5 font-serif font-bold text-lg">
+              <span lang="en">{title}</span><span className="text-sm">{label}</span>
+            </span>
+            <span className="flex items-center justify-center gap-3 text-sm font-semibold">
+              <span>{detail}</span>
+              <span className="text-xs text-[#654d3d]">点击展开{label}</span>
+            </span>
+          </button>
+          {id === 'receipt' && (
+            <div className={widgetScroll}>
+              <button type="button" onClick={() => onOpen(id)} className="w-full min-h-11 cursor-pointer divide-y divide-espresso/25 focus-visible:-outline-offset-2">
+                <ReceiptPreview trip={trip} />
+              </button>
+            </div>
+          )}
+          {id === 'memo' && (
+            <div className={`${widgetScroll} divide-y divide-espresso/15 text-sm`}>
+              {!memos.length && <p className="py-2 text-center">暂无公开待办</p>}
+              {memos.map(memo => {
+                const members = getPublicMemoDoneMembers(memo, trip.members);
+                return (
+                  <label key={memo.id} className="flex items-center gap-2 min-h-11 py-1 cursor-pointer hover:bg-white/30">
+                    <input type="checkbox" checked={isMemoTickedByMember(memo, currentMember.id)}
+                      disabled={trip.status === 'locked'} onChange={() => onToggleMemo(memo.id)}
+                      className="size-5 shrink-0 accent-[#385334] cursor-pointer disabled:cursor-not-allowed" />
+                    <span className="min-w-0 wrap-anywhere">
+                      <span className="block text-balance">{memo.text}</span>
+                      <span className="flex flex-wrap items-center gap-1 mt-0.5 text-xs font-semibold">
+                        {members.map(member => (
+                          <span key={member.id} title={member.name} aria-label={member.name} role="img"
+                            className="grid place-items-center rounded-full size-5 text-white bg-linear-to-b from-black/40 to-black/40"
+                            style={{ backgroundColor: member.avatarBg }}>{member.name.slice(0, 1)}</span>
+                        ))}
+                        {formatPublicMemoProgress(members.length, trip.members.length)}
+                      </span>
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          )}
+          {id === 'planner' && <PlannerPreview trip={trip} currentMember={currentMember} onVote={onVote} />}
+        </div>
+      ) : (
         <button key={id} type="button" data-testid={`${desktop ? 'desk-object' : 'mobile-edge'}-${id}`}
           onClick={() => onOpen(id)}
           className={`relative pointer-events-auto min-h-11 min-w-0 cursor-pointer text-espresso px-2 py-1.5

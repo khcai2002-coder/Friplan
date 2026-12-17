@@ -289,6 +289,8 @@ export function TravelDeskWorkspace({
         <DeskObjects
           trip={trip}
           currentMember={currentMember}
+          onToggleMemo={onToggleMemo}
+          onVote={onVote}
           desktop={desktop}
           hidden={!desktop && hideMobileDeck}
           onOpen={drawer => drawer === 'planner' ? openPlanner() : setActiveDrawer(drawer)}
