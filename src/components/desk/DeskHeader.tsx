@@ -1,5 +1,6 @@
 import React from 'react';
 import { Lock } from 'lucide-react';
+import { isRealMode } from '../../firebase/config';
 import type { Member, Trip, UserRole } from '../../types/trip';
 
 interface DeskHeaderProps {
@@ -89,6 +90,7 @@ export function DeskHeader({
   trip, role, currentMember, onBackToTrips, onToggleRole,
 }: DeskHeaderProps) {
   const identity = role === 'organizer' ? '发起人' : '同行朋友';
+  const MemberSummary = isRealMode ? 'div' : 'button';
   return (
     <header className="relative z-30 grid grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-cols-[1fr_2fr_1fr] items-center gap-2 h-15 lg:h-17 shrink-0 px-2 lg:px-6 bg-[#FAF5E8] border-b border-espresso/20 text-espresso">
       <button type="button" onClick={onBackToTrips} data-testid="header-brand-back"
@@ -110,9 +112,12 @@ export function DeskHeader({
         </div>
       </div>
 
-      <button type="button" onClick={onToggleRole} data-testid="header-role-switch"
-        aria-label={`当前身份：${currentMember.name}（${identity}），点击切换演示身份`}
-        className="flex flex-col items-end justify-center justify-self-end min-h-11 min-w-11 cursor-pointer">
+      <MemberSummary
+        {...(isRealMode ? { role: 'group' } : {
+          type: 'button' as const, onClick: onToggleRole, 'data-testid': 'header-role-switch',
+        })}
+        aria-label={`当前身份：${currentMember.name}（${identity}）${isRealMode ? '' : '，点击切换演示身份'}`}
+        className={`flex flex-col items-end justify-center justify-self-end min-h-11 min-w-11 ${isRealMode ? '' : 'cursor-pointer'}`}>
         <span className="flex -space-x-1.5">
           {trip.members.slice(0, 5).map(member => (
             <span key={member.id} title={member.name}
@@ -126,7 +131,7 @@ export function DeskHeader({
         <span className="inline-flex gap-1 items-center text-[11px] lg:text-xs mt-0.5">
           {trip.status === 'locked' ? <><Lock size={12} />已锁定归档</> : trip.countdownLabel}
         </span>
-      </button>
+      </MemberSummary>
     </header>
   );
 }

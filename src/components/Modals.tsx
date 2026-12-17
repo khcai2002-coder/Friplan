@@ -1,3 +1,6 @@
+import { DestinationFields } from './DestinationFields';
+import { formatDestination } from '../utils/tripTicketMeta';
+import { validateTripDates } from '../utils/tripDates';
 import React, { useEffect, useState } from 'react';
 import {
   Crosshair,
@@ -68,19 +71,12 @@ function ModalBackdrop({
   );
 }
 
-function calcDaysInclusive(startStr: string, endStr: string): number {
-  const [sy, sm, sd] = startStr.split('-').map(Number);
-  const [ey, em, ed] = endStr.split('-').map(Number);
-  if (!sy || !sm || !sd || !ey || !em || !ed) return 1;
-  const startUtc = Date.UTC(sy, sm - 1, sd);
-  const endUtc = Date.UTC(ey, em - 1, ed);
-  return Math.round((endUtc - startUtc) / 86400000) + 1;
-}
-
 export function CreateTripModal({
+  creating,
   onClose,
   onCreate,
 }: {
+  creating: boolean;
   onClose: () => void;
   onCreate: (input: {
     title: string;
@@ -91,18 +87,15 @@ export function CreateTripModal({
   }) => void;
 }) {
   const [title, setTitle] = useState('');
-  const [destination, setDestination] = useState('');
+  const [destination, setDestination] = useState({ country: '', city: '' });
   const [startDate, setStartDate] = useState('2027-03-10');
   const [endDate, setEndDate] = useState('2027-03-13');
   const [error, setError] = useState('');
 
-  const computedDays = calcDaysInclusive(startDate, endDate);
+  const dates = validateTripDates(startDate, endDate);
 
   const handleStartDateChange = (nextStart: string) => {
     setStartDate(nextStart);
-    if (nextStart && endDate && nextStart > endDate) {
-      setEndDate(nextStart);
-    }
     setError('');
   };
 
@@ -113,20 +106,17 @@ export function CreateTripModal({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || !destination.trim()) {
+    if (!title.trim() || !destination.country) {
       setError('请填写行程名称和目的地');
       return;
     }
-    if (!startDate || !endDate || computedDays < 1) {
-      setError('返回日期不能早于出发日期');
-      return;
-    }
+    if (!dates.ok) return;
     onCreate({
       title: title.trim(),
-      destination: destination.trim(),
+      destination: formatDestination(destination),
       startDate,
       endDate,
-      daysCount: Math.max(1, Math.min(30, computedDays)),
+      daysCount: dates.days,
     });
   };
 
@@ -150,22 +140,7 @@ export function CreateTripModal({
           />
         </div>
 
-        <div>
-          <label
-            htmlFor="new-trip-dest"
-            className="block text-xs font-semibold text-[#3B2E2A] mb-1.5"
-          >
-            目的地 *
-          </label>
-          <input
-            id="new-trip-dest"
-            type="text"
-            value={destination}
-            onChange={(e) => setDestination(e.target.value)}
-            placeholder="例如：泰国 · 清迈"
-            className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/20 text-sm text-[#3B2E2A] focus:outline-none focus:border-[#C85A32]"
-          />
-        </div>
+        <DestinationFields value={destination} onChange={setDestination} />
 
         <div className="space-y-1.5">
           <div className="grid grid-cols-2 gap-3">
@@ -194,7 +169,6 @@ export function CreateTripModal({
               <input
                 id="new-trip-end-date"
                 type="date"
-                min={startDate}
                 value={endDate}
                 onChange={(e) => handleEndDateChange(e.target.value)}
                 className="w-full min-h-[44px] px-3 rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/20 text-sm font-mono text-[#3B2E2A] focus:outline-none focus:border-[#C85A32]"
@@ -202,9 +176,11 @@ export function CreateTripModal({
             </div>
           </div>
 
-          {computedDays >= 1 && (
+          {dates.ok === false ? (
+            <p role="alert" className="text-xs text-[#8F3524]">{dates.error}</p>
+          ) : (
             <p className="text-[11px] text-[#6E5D57] font-mono tabular-nums">
-              将自动生成共 <strong className="text-[#C85A32]">{Math.min(30, computedDays)}</strong> 天行程（{startDate} ~ {endDate}）
+              将自动生成共 <strong className="text-[#C85A32]">{dates.days}</strong> 天行程（{startDate} ~ {endDate}）
             </p>
           )}
         </div>
@@ -212,8 +188,8 @@ export function CreateTripModal({
         {error && <p className="text-xs text-[#8F3524] font-medium">{error}</p>}
 
         <div className="pt-2 flex gap-2.5">
-          <StickerButton type="submit" variant="primary" size="md" className="flex-1">
-            创建并进入手账
+          <StickerButton type="submit" disabled={creating || !dates.ok} variant="primary" size="md" className="flex-1">
+            {creating ? '创建中…' : '创建并进入手账'}
           </StickerButton>
           <StickerButton
             type="button"

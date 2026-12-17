@@ -1,5 +1,5 @@
 # Manual preview deploy to GitHub Pages. Run from main with the branch to preview (default m-01).
-# The preview is public (the repo is public). Mock data only.
+# The preview is public (the repo is public). Mock data unless the repo Variables VITE_FIREBASE_* are set.
 name: Pages preview
 
 on:
@@ -33,6 +33,14 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npx vite build --base=/Friplan/
+        env:
+          # Firebase web config is public by design; set as repository Variables (not secrets).
+          VITE_FIREBASE_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ vars.VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ vars.VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist

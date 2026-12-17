@@ -1,60 +1,9 @@
 import type { Trip } from '../types/trip';
-import { CITY_CENTERS } from './mockPlaces';
 import lisbon from '../assets/images/cover_lisbon.jpg';
 import kyoto from '../assets/images/cover_kyoto.jpg';
 import penang from '../assets/images/cover_penang.jpg';
 
 export const COVER_IMAGES = { lisbon, kyoto, penang } as const;
-
-export interface DestinationPreset {
-  destination: string;
-  country: string;
-  city: string;
-  airportCode: string;
-  defaultCurrency: string;
-  lat: number;
-  lng: number;
-  zoom: number;
-}
-
-export const DESTINATION_PRESETS: DestinationPreset[] = [
-  {
-    destination: '葡萄牙 · 里斯本',
-    country: '葡萄牙',
-    city: '里斯本',
-    airportCode: 'LIS',
-    ...CITY_CENTERS.lisbon,
-    zoom: 12,
-    defaultCurrency: 'EUR',
-  },
-  {
-    destination: '日本 · 京都',
-    country: '日本',
-    city: '京都',
-    airportCode: 'KIX',
-    ...CITY_CENTERS.kyoto,
-    zoom: 12,
-    defaultCurrency: 'JPY',
-  },
-  {
-    destination: '马来西亚 · 槟城',
-    country: '马来西亚',
-    city: '槟城',
-    airportCode: 'PEN',
-    ...CITY_CENTERS.penang,
-    zoom: 13,
-    defaultCurrency: 'MYR',
-  },
-  {
-    destination: '法国 · 巴黎',
-    country: '法国',
-    city: '巴黎',
-    airportCode: 'CDG',
-    ...CITY_CENTERS.paris,
-    zoom: 11,
-    defaultCurrency: 'EUR',
-  },
-];
 
 export const INITIAL_TRIPS: Trip[] = [
   {

@@ -1,3 +1,4 @@
+import { validateTripDates } from './tripDates.ts';
 import type {
   CurrencyBudgetGroup,
   ItineraryCategory,
@@ -457,17 +458,11 @@ export function previewProjection(items: Pick<ItineraryItem, 'lat' | 'lng'>[]) {
 }
 
 /**
- * Calculates inclusive day count between ISO dates (YYYY-MM-DD), clamped to 1..30.
+ * Returns one day for invalid dates for compatibility with numeric callers.
  */
 export function calculateTripDaysInclusive(startDate: string, endDate: string): number {
-  const s = /^(\d{4})-(\d{2})-(\d{2})$/.exec(startDate.trim());
-  const e = /^(\d{4})-(\d{2})-(\d{2})$/.exec(endDate.trim());
-  if (!s || !e) return 1;
-  const startUtc = Date.UTC(Number(s[1]), Number(s[2]) - 1, Number(s[3]));
-  const endUtc = Date.UTC(Number(e[1]), Number(e[2]) - 1, Number(e[3]));
-  if (endUtc < startUtc) return 1;
-  const diffDays = Math.round((endUtc - startUtc) / 86400000) + 1;
-  return Math.max(1, Math.min(30, diffDays));
+  const result = validateTripDates(startDate, endDate);
+  return result.ok ? result.days : 1;
 }
 
 /**

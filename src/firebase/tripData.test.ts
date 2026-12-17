@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { docToTrip, generateInviteToken } from './tripData.ts';
+
+const fields = {
+  title: '春游', destination: '京都', startDate: '2028-02-29', endDate: '2028-03-01',
+  daysCount: 2, status: 'active',
+};
+const trip = { id: 't1', data: () => ({ ...fields, items: ['ignored'], organizerUid: 'u1' }) };
+const members = [
+  { id: 'u1', data: () => ({ displayName: 'Lin', role: 'organizer', avatarBg: '#C85A32' }) },
+  { id: 'u2', data: () => ({ displayName: 'Sam', role: 'friend', inviteToken: 'private' }) },
+];
+
+test('maps the trip and member documents into an empty workspace', () => {
+  assert.deepEqual(docToTrip(trip, members, 'token', new Date(2028, 1, 28, 23)), {
+    ...fields, id: 't1', countdownLabel: '还有 1 天出发', inviteCode: 'token',
+    coverImage: '', albumUrl: '', albumLabel: '', items: [], polls: [], memos: [],
+    members: [
+      { id: 'u1', name: 'Lin', role: 'organizer', avatarBg: '#C85A32', mockEmail: '' },
+      { id: 'u2', name: 'Sam', role: 'friend', avatarBg: '#5A7D66', mockEmail: '' },
+    ],
+  });
+});
+
+test('countdown includes both travel dates and respects an early lock', () => {
+  const label = (date: Date) => docToTrip(trip, [], '', date).countdownLabel;
+  assert.equal(label(new Date(2028, 1, 29)), '旅途中');
+  assert.equal(label(new Date(2028, 2, 1, 23)), '旅途中');
+  assert.equal(label(new Date(2028, 2, 2)), '旅程已结束');
+  const locked = { id: trip.id, data: () => ({ ...fields, status: 'locked' }) };
+  assert.equal(docToTrip(locked, [], '', new Date(2028, 1, 1)).countdownLabel, '旅程已结束');
+});
+
+test('invite tokens are long, URL-safe and distinct', () => {
+  const tokens = Array.from({ length: 100 }, generateInviteToken);
+  for (const token of tokens) assert.match(token, /^[A-Za-z0-9_-]{24,}$/);
+  assert.equal(new Set(tokens).size, tokens.length);
+});

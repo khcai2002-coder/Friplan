@@ -5,8 +5,8 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { StampButton } from './StampButton';
 import { Check, Clock, ExternalLink, MapPin, Minus, Plus, RotateCcw, Search, Tag, Wallet, X } from 'lucide-react';
-import { DESTINATION_PRESETS, type DestinationPreset } from '../../data/mockTrips';
-import { getTicketCountryMeta } from '../../utils/tripTicketMeta';
+import { getDestinationPreset } from '../../data/destinations';
+import { splitDestination } from '../../utils/tripTicketMeta';
 import type { ItineraryIconKey, ItineraryItem, Trip, UserRole } from '../../types/trip';
 import { MIN_PLACE_SEARCH_LENGTH, PLACE_SEARCH_DEBOUNCE_MS, searchPlaces } from '../../utils/placeSearch';
 import {
@@ -47,7 +47,7 @@ type Stop = Pick<ItineraryItem, 'lat' | 'lng'>;
 const position = ({ lng, lat }: Stop): [number, number] => [lng, lat];
 const NOTE_OFFSET = 35; // Sticker radius plus the triangular pointer
 
-function fitStops(map: LibreMap, stops: Stop[], desktop: boolean, preset?: DestinationPreset, selected?: ItineraryItem) {
+function fitStops(map: LibreMap, stops: Stop[], desktop: boolean, preset?: ReturnType<typeof getDestinationPreset>, selected?: ItineraryItem) {
   const { clientHeight: height, clientWidth: width } = map.getContainer();
   if (!height || !width) return;
   if (selected) {
@@ -135,12 +135,12 @@ export function LiveMap({
     [trip.polls, mapDayFilter]);
   const pins = useMemo(() => [...getMapDisplayItems(trip.items, mapDayFilter), ...candidates]
     .map(item => ({ item, element: document.createElement('div') })), [trip.items, mapDayFilter, candidates]);
-  const { country, city, airportCode } = getTicketCountryMeta(trip.destination);
-  const preset = DESTINATION_PRESETS.find(p => p.airportCode === airportCode || (!city && p.country === country));
+  const preset = getDestinationPreset(splitDestination(trip.destination));
+  const lastOverviewDestination = useRef(trip.destination);
   const focus = useMemo(() => {
     if (!overview) return [...stops, ...candidates];
-    // Editing the destination preserves the previous city's itinerary. Don't
-    // let distant pins pull the overview back when the new city has no stops.
+    if (preset && !('city' in preset)) return [];
+    // On reopening a trip, only fit stops if some are near its destination.
     if (preset && !stops.some(s => Math.abs(s.lat - preset.lat) < 1 && Math.abs(s.lng - preset.lng) < 1)) return [];
     return stops;
   }, [overview, stops, candidates, preset]);
@@ -164,8 +164,12 @@ export function LiveMap({
 
   useLayoutEffect(() => {
     if (!map) return;
+    // Saving can leave nearby stops from the previous city. Wait for the
+    // workspace to exit day view before applying the new destination.
+    const recenter = overview && preset && lastOverviewDestination.current !== trip.destination;
+    if (overview) lastOverviewDestination.current = trip.destination;
     const fit = () => {
-      fitStops(map, focus, desktop, preset, selected);
+      fitStops(map, recenter ? [] : focus, desktop, preset, selected);
       if (note.current && selected) {
         const available = map.project(position(selected)).y - NOTE_OFFSET - 68;
         note.current.style.maxHeight = Math.max(96, available) + 'px';
@@ -174,7 +178,7 @@ export function LiveMap({
     fit();
     map.on('resize', fit);
     return () => { map.off('resize', fit); };
-  }, [map, desktop, focus, selected, preset, trip.destination]);
+  }, [map, desktop, focus, selected, preset, trip.destination, overview]);
 
   useLayoutEffect(() => {
     if (!map || !selected) return;

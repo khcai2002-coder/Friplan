@@ -13,10 +13,15 @@ import {
   X,
 } from 'lucide-react';
 import type { Member } from '../../../types/trip';
-import { DESTINATION_PRESETS } from '../../../data/mockTrips';
-import { calculateTripDaysInclusive } from '../../../utils/tripRules';
+import { isRealMode } from '../../../firebase/config';
+import { DestinationFields } from '../../DestinationFields';
+import type { Destination } from '../../../data/destinations';
+import { validateTripDates } from '../../../utils/tripDates';
+import { canEditTimelineItem, canLockTrip } from '../../../utils/tripRules';
+import { buildInviteLink } from '../../../utils/invite';
 import {
   formatBoardingPassDate,
+  formatDestination,
   generateBarcodeBars,
   getTicketCountryMeta,
 } from '../../../utils/tripTicketMeta';
@@ -41,14 +46,14 @@ export function BoardingPassDrawer({
   // Boarding Pass inline trip meta editor states
   const [editingTripMeta, setEditingTripMeta] = useState(false);
   const [draftTitle, setDraftTitle] = useState(trip.title);
-  const [draftDestination, setDraftDestination] = useState(trip.destination);
+  const [draftDestination, setDraftDestination] = useState<Destination>();
   const [draftStartDate, setDraftStartDate] = useState(trip.startDate);
   const [draftEndDate, setDraftEndDate] = useState(trip.endDate);
   const [draftMembers, setDraftMembers] = useState<Member[]>(trip.members);
 
   useEffect(() => {
     setDraftTitle(trip.title);
-    setDraftDestination(trip.destination);
+    setDraftDestination(undefined);
     setDraftStartDate(trip.startDate);
     setDraftEndDate(trip.endDate);
     setDraftMembers(trip.members);
@@ -56,6 +61,7 @@ export function BoardingPassDrawer({
   }, [trip.id, trip.title, trip.destination, trip.startDate, trip.endDate, trip.members, activeDrawer]);
 
   const isLocked = trip.status === 'locked';
+  const canEdit = isRealMode ? canEditTimelineItem(role, trip.status) : !isLocked;
 
   const meta = getTicketCountryMeta(trip.destination);
   const startParts = formatBoardingPassDate(trip.startDate);
@@ -67,19 +73,21 @@ export function BoardingPassDrawer({
 
   if (!shell) return null;
   const { originAnim, closeButton } = shell;
+  const inviteLink = isRealMode
+    ? buildInviteLink(new URL(import.meta.env.BASE_URL, location.href).href, trip.inviteCode)
+    : `https://friplan.example/invite/${trip.inviteCode}`;
 
-  const previewDraftMeta = getTicketCountryMeta(draftDestination || trip.destination);
-  const computedDraftDays = calculateTripDaysInclusive(draftStartDate, draftEndDate);
+  const dates = validateTripDates(draftStartDate, draftEndDate);
 
   const handleSaveTripMetaForm = (e: React.FormEvent) => {
     e.preventDefault();
-    if (isLocked) return;
+    if (!canEdit || !dates.ok) return;
     onUpdateTripMeta({
       title: draftTitle.trim() || trip.title,
-      destination: draftDestination.trim() || trip.destination,
-      startDate: draftStartDate || trip.startDate,
-      endDate: draftEndDate || trip.endDate,
-      daysCount: computedDraftDays,
+      destination: draftDestination ? formatDestination(draftDestination) : trip.destination,
+      startDate: draftStartDate,
+      endDate: draftEndDate,
+      daysCount: dates.days,
       members: draftMembers.length > 0 ? draftMembers : trip.members,
     });
     setEditingTripMeta(false);
@@ -106,12 +114,12 @@ export function BoardingPassDrawer({
         <div className="p-5 space-y-4">
           {/* Route & Cover Photo */}
           <div className="flex items-start gap-3.5">
-            <img
+            {trip.coverImage && <img
               src={trip.coverImage}
               alt={trip.title}
               referrerPolicy="no-referrer"
               className="w-20 h-20 rounded-xl object-cover border-2 border-[#D8C4A4] shadow-xs shrink-0"
-            />
+            />}
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 text-[11px] font-mono text-[#7C6552]">
                 <span>FRIPLAN TRIP</span>
@@ -131,7 +139,7 @@ export function BoardingPassDrawer({
                 </span>
               </p>
             </div>
-            {!isLocked && (
+            {canEdit && (
               <button
                 type="button"
                 data-testid="boarding-edit-toggle"
@@ -149,7 +157,7 @@ export function BoardingPassDrawer({
           </div>
 
           {/* Inline Live Trip Info & Destination-Map Sync Editor */}
-          {editingTripMeta && !isLocked && (
+          {editingTripMeta && canEdit && (
             <form
               data-testid="boarding-edit-form"
               onSubmit={handleSaveTripMetaForm}
@@ -157,11 +165,11 @@ export function BoardingPassDrawer({
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-[#3E2F25]">
-                  动态编辑旅行资料（更换目的地将同步切换国家名与水彩地图）
+                  保存后地图将显示目的地。未收录的城市会显示国家或地区全景。
                 </span>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div className="space-y-3">
                 <div>
                   <label
                     htmlFor="trip-meta-title-input"
@@ -178,56 +186,7 @@ export function BoardingPassDrawer({
                     className="w-full h-9 px-2.5 rounded-lg bg-[#FCF8EE] border border-[#D8C4A4] text-xs font-semibold text-[#3E2F25] focus:outline-none focus:border-[#B85E47]"
                   />
                 </div>
-                <div>
-                  <label
-                    htmlFor="trip-meta-destination-input"
-                    className="block text-[10.5px] font-bold text-[#705C4E] mb-1"
-                  >
-                    目的地（自动联动国家 & 地图）
-                  </label>
-                  <input
-                    id="trip-meta-destination-input"
-                    data-testid="trip-meta-destination-input"
-                    type="text"
-                    value={draftDestination}
-                    onChange={(e) => setDraftDestination(e.target.value)}
-                    placeholder="如：日本 · 京都"
-                    className="w-full h-9 px-2.5 rounded-lg bg-[#FCF8EE] border border-[#D8C4A4] text-xs font-semibold text-[#3E2F25] focus:outline-none focus:border-[#B85E47]"
-                  />
-                </div>
-              </div>
-
-              {/* Quick Destination Presets */}
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[10.5px] text-[#7D6A5B]">快捷切换：</span>
-                  {DESTINATION_PRESETS.map((preset) => (
-                    <button
-                      key={preset.airportCode}
-                      type="button"
-                      data-testid={`dest-preset-${preset.airportCode}`}
-                      onClick={() => {
-                        setDraftDestination(preset.destination);
-                        if (
-                          draftTitle === trip.title &&
-                          !draftTitle.includes(preset.city)
-                        ) {
-                          setDraftTitle(`${preset.city}旅伴漫游`);
-                        }
-                      }}
-                      className={`px-2 py-1 rounded-lg text-[11px] font-semibold border cursor-pointer ${
-                        draftDestination.includes(preset.city)
-                          ? 'bg-[#B85E47] text-[#FBF7EE] border-[#B85E47]'
-                          : 'bg-[#FCF8EE] text-[#49382C] border-[#D8C4A4] hover:border-[#B85E47]'
-                      }`}
-                    >
-                      {preset.destination} ({preset.airportCode})
-                    </button>
-                  ))}
-                </div>
-                <p className="font-mono text-[10.5px] text-[#5C7756] font-semibold">
-                  联动预览：{previewDraftMeta.country} · {previewDraftMeta.cityEn} ({previewDraftMeta.airportCode}) · 自动切换对应手绘水彩地图
-                </p>
+                <DestinationFields value={draftDestination ?? meta} onChange={setDraftDestination} />
               </div>
 
               {/* Start & End Date */}
@@ -266,9 +225,13 @@ export function BoardingPassDrawer({
                 </div>
                 <div className="col-span-2 sm:col-span-1 h-9 rounded-lg bg-[#FCF8EE] border border-dashed border-[#D8C4A4] px-2.5 flex items-center justify-between text-xs font-mono font-bold text-[#B85E47]">
                   <span>天数</span>
-                  <span>{computedDraftDays} DAYS</span>
+                  <span>{dates.ok ? dates.days + ' DAYS' : '--'}</span>
                 </div>
               </div>
+
+              {dates.ok === false && (
+                <p role="alert" className="text-xs text-[#8F3524]">{dates.error}</p>
+              )}
 
               {/* Companion Roster Editor */}
               <div className="space-y-1.5">
@@ -288,7 +251,7 @@ export function BoardingPassDrawer({
                         {m.name.slice(0, 1)}
                       </span>
                       <span>{m.name}</span>
-                      {m.role !== 'organizer' && draftMembers.length > 1 && (
+                      {!isRealMode && m.role !== 'organizer' && draftMembers.length > 1 && (
                         <button
                           type="button"
                           aria-label={`移除旅伴 ${m.name}`}
@@ -305,22 +268,22 @@ export function BoardingPassDrawer({
                     </span>
                   ))}
                 </div>
-                <div className="rounded-xl border border-[#D8C4A4] bg-[#FCF8EE] p-3 text-xs text-[#49382C]">
-                  <p className="font-bold">邀请链接（示例）</p>
+                {(!isRealMode || (role === 'organizer' && trip.inviteCode)) && <div className="rounded-xl border border-[#D8C4A4] bg-[#FCF8EE] p-3 text-xs text-[#49382C]">
+                  <p className="font-bold">邀请链接{!isRealMode && '（示例）'}</p>
                   <div className="flex items-center gap-2 my-1">
-                    <span className="flex-1 break-all font-mono">
-                      https://friplan.example/invite/{trip.inviteCode}
+                    <span className="flex-1 min-w-0 break-all font-mono select-all">
+                      {inviteLink}
                     </span>
                     <button
                       type="button"
-                      onClick={onCopyInviteLink}
+                      onClick={() => onCopyInviteLink(inviteLink)}
                       className="min-h-11 px-3 rounded-lg bg-[#49382C] text-[#FBF7EE] font-bold cursor-pointer"
                     >
                       复制链接
                     </button>
                   </div>
                   <p>好友通过链接加入时自行填写昵称。</p>
-                </div>
+                </div>}
               </div>
 
               <div className="flex justify-end gap-2 pt-1">
@@ -333,6 +296,7 @@ export function BoardingPassDrawer({
                 </button>
                 <button
                   type="submit"
+                  disabled={!dates.ok}
                   data-testid="boarding-save-meta-btn"
                   className="h-9 px-4 rounded-xl bg-[#B85E47] hover:bg-[#A04E39] text-[#FBF7EE] text-xs font-bold cursor-pointer"
                 >
@@ -386,14 +350,14 @@ export function BoardingPassDrawer({
                 同行旅伴（当前视角：{currentMember.name} ·{' '}
                 {role === 'organizer' ? '发起人' : '同行朋友'}）
               </span>
-              <button
+              {!isRealMode && <button
                 type="button"
                 data-testid="boarding-role-switch"
                 onClick={onToggleRole}
                 className="min-h-[32px] px-2.5 rounded-lg bg-[#F5EDDC] border border-[#D8C4A4] text-[11px] font-semibold text-[#49382C] hover:border-[#B85E47] hover:text-[#B85E47] cursor-pointer"
               >
                 切换体验身份
-              </button>
+              </button>}
             </div>
             <div className="flex flex-wrap gap-2">
               {trip.members.map((m) => (
@@ -435,15 +399,15 @@ export function BoardingPassDrawer({
               <span>返回行程列表</span>
             </button>
 
-            <button
+            {!isRealMode && <button
               type="button"
               data-testid="boarding-copy-invite"
-              onClick={onCopyInviteLink}
+              onClick={() => onCopyInviteLink(inviteLink)}
               className="min-h-[42px] px-3 rounded-xl bg-[#B85E47] text-[#FBF7EE] hover:bg-[#A04E39] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <UserPlus className="w-3.5 h-3.5" />
               <span>邀请好友 ({trip.inviteCode})</span>
-            </button>
+            </button>}
 
             <button
               type="button"
@@ -481,7 +445,7 @@ export function BoardingPassDrawer({
               <span>外链团队云相册</span>
             </button>
 
-            {role === 'organizer' && !isLocked ? (
+            {canLockTrip(role, trip.status) ? (
               <button
                 type="button"
                 data-testid="boarding-lock-trip"
@@ -532,9 +496,9 @@ export function BoardingPassDrawer({
             ))}
           </svg>
 
-          <span className="font-mono text-[10px] font-bold tracking-widest text-[#B85E47]">
+          {!isRealMode && <span className="font-mono text-[10px] font-bold tracking-widest text-[#B85E47]">
             {trip.inviteCode}
-          </span>
+          </span>}
         </div>
       </div>
     </div>
