@@ -14,7 +14,7 @@ import {
 } from 'lucide-react';
 import type { Member } from '../../../types/trip';
 import { DESTINATION_PRESETS } from '../../../data/mockTrips';
-import { calculateTripDaysInclusive } from '../../../utils/tripRules';
+import { validateTripDates } from '../../../utils/tripDates';
 import {
   formatBoardingPassDate,
   generateBarcodeBars,
@@ -69,17 +69,17 @@ export function BoardingPassDrawer({
   const { originAnim, closeButton } = shell;
 
   const previewDraftMeta = getTicketCountryMeta(draftDestination || trip.destination);
-  const computedDraftDays = calculateTripDaysInclusive(draftStartDate, draftEndDate);
+  const dates = validateTripDates(draftStartDate, draftEndDate);
 
   const handleSaveTripMetaForm = (e: React.FormEvent) => {
     e.preventDefault();
-    if (isLocked) return;
+    if (isLocked || !dates.ok) return;
     onUpdateTripMeta({
       title: draftTitle.trim() || trip.title,
       destination: draftDestination.trim() || trip.destination,
-      startDate: draftStartDate || trip.startDate,
-      endDate: draftEndDate || trip.endDate,
-      daysCount: computedDraftDays,
+      startDate: draftStartDate,
+      endDate: draftEndDate,
+      daysCount: dates.days,
       members: draftMembers.length > 0 ? draftMembers : trip.members,
     });
     setEditingTripMeta(false);
@@ -266,9 +266,13 @@ export function BoardingPassDrawer({
                 </div>
                 <div className="col-span-2 sm:col-span-1 h-9 rounded-lg bg-[#FCF8EE] border border-dashed border-[#D8C4A4] px-2.5 flex items-center justify-between text-xs font-mono font-bold text-[#B85E47]">
                   <span>天数</span>
-                  <span>{computedDraftDays} DAYS</span>
+                  <span>{dates.ok ? dates.days + ' DAYS' : '--'}</span>
                 </div>
               </div>
+
+              {dates.ok === false && (
+                <p role="alert" className="text-xs text-[#8F3524]">{dates.error}</p>
+              )}
 
               {/* Companion Roster Editor */}
               <div className="space-y-1.5">
@@ -333,6 +337,7 @@ export function BoardingPassDrawer({
                 </button>
                 <button
                   type="submit"
+                  disabled={!dates.ok}
                   data-testid="boarding-save-meta-btn"
                   className="h-9 px-4 rounded-xl bg-[#B85E47] hover:bg-[#A04E39] text-[#FBF7EE] text-xs font-bold cursor-pointer"
                 >
