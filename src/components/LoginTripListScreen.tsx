@@ -1,4 +1,6 @@
 import React, { useState } from 'react';
+import { useAuth } from '../firebase/AuthProvider';
+import { isRealMode } from '../firebase/config';
 import { COVER_IMAGES } from '../data/mockTrips';
 import {
   Link2,
@@ -19,6 +21,51 @@ import {
   StickerButton,
   WashiTape,
 } from './NotebookDecor';
+
+function LoginForm() {
+  const { signInWithGoogle, signInWithEmail, signUpWithEmail, busy, error, clearError } = useAuth();
+  const [register, setRegister] = useState(false);
+  const field = 'block mt-1 w-full min-h-11 px-3 rounded-xl bg-[#FFFDF8] border border-[#3B2E2A]/20';
+
+  return (
+    <form className="mt-6" onSubmit={event => {
+      event.preventDefault();
+      const data = new FormData(event.currentTarget);
+      const email = String(data.get('email'));
+      const password = String(data.get('password'));
+      if (register) void signUpWithEmail(email, password, String(data.get('displayName')));
+      else void signInWithEmail(email, password);
+    }}>
+      <fieldset disabled={busy} className="space-y-3 text-sm text-[#3B2E2A] disabled:opacity-60">
+        <StickerButton type="button" variant="primary" size="lg" className="w-full" onClick={signInWithGoogle}>
+          使用 Google 账号登录
+        </StickerButton>
+        {register && (
+          <label className="block">显示名称
+            <input className={field} name="displayName" autoComplete="nickname" required pattern=".*\S.*" title="请输入显示名称" />
+          </label>
+        )}
+        <label className="block">邮箱
+          <input className={field} name="email" type="email" autoComplete="username" required />
+        </label>
+        <label className="block">密码（至少 6 个字符）
+          <input className={field} name="password" type="password" minLength={6} required
+            autoComplete={register ? 'new-password' : 'current-password'} />
+        </label>
+        {error && <p role="alert" className="text-red-800">{error}</p>}
+        <StickerButton type="submit" variant="amber" size="lg" className="w-full">
+          {busy ? '处理中…' : register ? '注册并登录' : '邮箱密码登录'}
+        </StickerButton>
+        <button type="button" className="w-full min-h-11 underline" onClick={() => {
+          clearError();
+          setRegister(!register);
+        }}>
+          {register ? '已有账号？去登录' : '还没有账号？注册'}
+        </button>
+      </fieldset>
+    </form>
+  );
+}
 
 interface LoginTripListScreenProps {
   isLoggedIn: boolean;
@@ -49,7 +96,8 @@ export function LoginTripListScreen({
   const activeTrips = trips.filter((t) => t.status === 'active');
   const lockedTrips = trips.filter((t) => t.status === 'locked');
 
-  if (!isLoggedIn) {
+  const { user, signOut, busy, error } = useAuth();
+  if (isRealMode ? !user : !isLoggedIn) {
     return (
       <main className="min-h-screen flex items-center justify-center px-4 py-10">
         <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
@@ -102,6 +150,7 @@ export function LoginTripListScreen({
                 <br />
                 慢悠悠规划下一趟旅程
               </h1>
+              {isRealMode ? <LoginForm /> : <>
               <p className="mt-2.5 text-sm text-[#6E5D57] leading-relaxed">
                 熟人邀请制协作手账，无需手机号短信验证，也不开放陌生人注册。点击下方任意方式即可进入离线演示数据体验完整流程。
               </p>
@@ -181,6 +230,7 @@ export function LoginTripListScreen({
                 <span>纯本地演示原型 · 零真实个人隐私数据</span>
                 <span>熟人邀请制手账</span>
               </div>
+              </>}
             </div>
           </div>
         </div>
@@ -206,13 +256,15 @@ export function LoginTripListScreen({
 
         <button
           type="button"
-          onClick={onLogout}
+          onClick={isRealMode ? signOut : onLogout}
+          disabled={busy}
           className="min-h-11 px-3 py-1.5 rounded-xl text-xs font-medium text-[#6E5D57] hover:text-[#3B2E2A] hover:bg-[#F5EDE0] inline-flex items-center gap-1.5 cursor-pointer"
         >
           <LogOut className="w-3.5 h-3.5" />
-          <span>返回登录页</span>
+          <span>{isRealMode ? '退出登录' : '返回登录页'}</span>
         </button>
       </header>
+      {error && <p role="alert" className="mt-3 text-sm text-red-800">{error}</p>}
 
       {/* Role Switcher & Quick Action Bar */}
       <section

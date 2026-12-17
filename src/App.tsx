@@ -18,6 +18,7 @@ import {
 } from './utils/tripRules';
 import { mockCityCenter } from './data/mockPlaces';
 import { LoginTripListScreen } from './components/LoginTripListScreen';
+import { isRealMode } from './firebase/config';
 import {
   TravelDeskWorkspace,
   type PollProposalPayload,
@@ -88,6 +89,7 @@ function loadInitialTrips(): Trip[] {
 
 export default function App() {
   const autostart =
+    !isRealMode &&
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('autostart') === '1';
 
