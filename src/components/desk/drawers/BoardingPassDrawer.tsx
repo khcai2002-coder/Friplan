@@ -16,6 +16,7 @@ import type { Member } from '../../../types/trip';
 import { isRealMode } from '../../../firebase/config';
 import { DESTINATION_PRESETS } from '../../../data/mockTrips';
 import { validateTripDates } from '../../../utils/tripDates';
+import { canEditTimelineItem, canLockTrip } from '../../../utils/tripRules';
 import { buildInviteLink } from '../../../utils/invite';
 import {
   formatBoardingPassDate,
@@ -58,6 +59,7 @@ export function BoardingPassDrawer({
   }, [trip.id, trip.title, trip.destination, trip.startDate, trip.endDate, trip.members, activeDrawer]);
 
   const isLocked = trip.status === 'locked';
+  const canEdit = isRealMode ? canEditTimelineItem(role, trip.status) : !isLocked;
 
   const meta = getTicketCountryMeta(trip.destination);
   const startParts = formatBoardingPassDate(trip.startDate);
@@ -78,7 +80,7 @@ export function BoardingPassDrawer({
 
   const handleSaveTripMetaForm = (e: React.FormEvent) => {
     e.preventDefault();
-    if (isLocked || !dates.ok) return;
+    if (!canEdit || !dates.ok) return;
     onUpdateTripMeta({
       title: draftTitle.trim() || trip.title,
       destination: draftDestination.trim() || trip.destination,
@@ -136,7 +138,7 @@ export function BoardingPassDrawer({
                 </span>
               </p>
             </div>
-            {!isLocked && (
+            {canEdit && (
               <button
                 type="button"
                 data-testid="boarding-edit-toggle"
@@ -154,7 +156,7 @@ export function BoardingPassDrawer({
           </div>
 
           {/* Inline Live Trip Info & Destination-Map Sync Editor */}
-          {editingTripMeta && !isLocked && (
+          {editingTripMeta && canEdit && (
             <form
               data-testid="boarding-edit-form"
               onSubmit={handleSaveTripMetaForm}
@@ -491,7 +493,7 @@ export function BoardingPassDrawer({
               <span>外链团队云相册</span>
             </button>
 
-            {role === 'organizer' && !isLocked ? (
+            {canLockTrip(role, trip.status) ? (
               <button
                 type="button"
                 data-testid="boarding-lock-trip"

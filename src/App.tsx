@@ -12,6 +12,8 @@ import {
 } from './data/mockTrips';
 import {
   applyPollVote,
+  canEditTimelineItem,
+  canLockTrip,
   sortItineraryItems,
   toggleMemoForMember,
 } from './utils/tripRules';
@@ -170,12 +172,15 @@ export default function App() {
   }, [toast]);
 
   const activeTrip = trips.find(t => t.id === activeTripId) ?? trips[0];
-  const currentMember = activeTrip?.members.find(m => isRealMode ? m.id === uid : m.role === demoRole)
-    ?? activeTrip?.members[0];
+  const currentMember = isRealMode
+    ? activeTrip?.members.find(m => m.id === uid)
+    : activeTrip?.members.find(m => m.role === demoRole) ?? activeTrip?.members[0];
   const role = isRealMode ? currentMember?.role : demoRole;
   // Never open a different trip while waiting for the new trip's first snapshot.
-  const screen = isRealMode && (activeTrip?.id !== activeTripId || currentMember?.id !== uid)
+  const screen = isRealMode && (activeTrip?.id !== activeTripId || !currentMember)
     ? 'P1' : requestedScreen;
+  const canEdit = screen === 'P2' && role && canEditTimelineItem(role, activeTrip.status);
+  const canLock = screen === 'P2' && role && canLockTrip(role, activeTrip.status);
 
   const updateActiveTrip = (updater: (trip: Trip) => Trip) => {
     setTrips((prev) =>
@@ -234,6 +239,7 @@ export default function App() {
       }
       return;
     }
+    if (!currentMember) return;
     const center = mockCityCenter(input.destination);
     const newTrip: Trip = {
       id: `trip-${Date.now()}`,
@@ -306,7 +312,7 @@ export default function App() {
 
   const handleUpdateTripMeta = async (patch: TripMetaUpdatePayload) => {
     if (isRealMode) {
-      if (role !== 'organizer' || activeTrip.status === 'locked') return;
+      if (!canEdit) return;
       try {
         await updateTripFields(activeTrip.id, patch);
         showToast('已更新旅行资料');
@@ -334,6 +340,7 @@ export default function App() {
   const handleSaveDirectItem = (
     payload: Omit<ItineraryItem, 'id' | 'createdBy'> & { id?: string }
   ) => {
+    if (!currentMember || (isRealMode && payload.id && !canEdit)) return;
     updateActiveTrip((trip) => {
       if (trip.status === 'locked') return trip;
       if (payload.id) {
@@ -363,6 +370,7 @@ export default function App() {
   };
 
   const handleSubmitPollProposal = (proposal: PollProposalPayload) => {
+    if (!currentMember) return;
     updateActiveTrip((trip) => {
       if (trip.status === 'locked') return trip;
       return {
@@ -431,6 +439,7 @@ export default function App() {
   };
 
   const handleVote = (pollId: string, choice: 'yes' | 'no') => {
+    if (!currentMember) return;
     const result = applyPollVote(activeTrip, pollId, currentMember.id, choice);
     updateActiveTrip(() => result.trip);
     if (result.autoAdopted && result.adoptedTitle) {
@@ -443,6 +452,7 @@ export default function App() {
   };
 
   const handleAddComment = (pollId: string, content: string) => {
+    if (!currentMember) return;
     updateActiveTrip((trip) => {
       if (trip.status === 'locked') return trip;
       return {
@@ -469,6 +479,7 @@ export default function App() {
   };
 
   const handleToggleMemo = (memoId: string) => {
+    if (!currentMember) return;
     updateActiveTrip((trip) => {
       if (trip.status === 'locked') return trip;
       return {
@@ -486,6 +497,7 @@ export default function App() {
     assigneeId?: string,
     reminderTime?: string
   ) => {
+    if (!currentMember) return;
     updateActiveTrip((trip) => {
       if (trip.status === 'locked') return trip;
       return {
@@ -528,7 +540,7 @@ export default function App() {
 
   const handleConfirmLockTrip = async () => {
     if (isRealMode) {
-      if (role !== 'organizer') return;
+      if (!canLock) return;
       setShowLockConfirm(false);
       try {
         await setTripLocked(activeTrip.id, true);
@@ -600,7 +612,7 @@ export default function App() {
         />
       )}
 
-      {screen === 'P2' && (
+      {screen === 'P2' && currentMember && role && (
         <TravelDeskWorkspace
           trip={activeTrip}
           isEditingItem={itemModalState.open && itemModalState.mode === 'edit'}
@@ -688,7 +700,7 @@ export default function App() {
         />
       )}
 
-      {screen === 'P2' && showLockConfirm && (
+      {canLock && showLockConfirm && (
         <LockConfirmModal
           tripTitle={activeTrip.title}
           onClose={() => setShowLockConfirm(false)}
@@ -696,7 +708,7 @@ export default function App() {
         />
       )}
 
-      {screen === 'P2' && itemModalState.open && (
+      {screen === 'P2' && itemModalState.open && (itemModalState.mode === 'add' || canEdit) && (
         <AddOrEditItemModal
           mode={itemModalState.mode}
           daysCount={activeTrip.daysCount}

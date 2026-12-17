@@ -1,0 +1,58 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isMember(tripId) {
+      return signedIn()
+        && exists(/databases/$(database)/documents/trips/$(tripId)/members/$(request.auth.uid));
+    }
+
+    // The first invite and organizer membership are written with the trip.
+    function isOrganizerAfter(tripId) {
+      return signedIn() && tripId is string && tripId.matches('^[^/]+$')
+        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.organizerUid == request.auth.uid;
+    }
+
+    function inviteMatches(tripId, token) {
+      return token is string && token.matches('^[^/]+$')
+        && get(/databases/$(database)/documents/invites/$(token)).data.tripId == tripId;
+    }
+
+    match /trips/{tripId} {
+      allow read: if isMember(tripId);
+      allow create: if signedIn() && request.resource.data.organizerUid == request.auth.uid;
+      allow update: if signedIn() && resource.data.organizerUid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'title', 'destination', 'startDate', 'endDate', 'daysCount', 'status'
+        ]);
+
+      match /members/{uid} {
+        allow read: if isMember(tripId);
+        allow create: if signedIn() && uid == request.auth.uid && (
+          (request.resource.data.role == 'organizer'
+            && !exists(/databases/$(database)/documents/trips/$(tripId))
+            && isOrganizerAfter(tripId))
+          || (request.resource.data.role == 'friend'
+            && inviteMatches(tripId, request.resource.data.inviteToken))
+        );
+        allow update: if signedIn() && uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName']);
+      }
+    }
+
+    match /invites/{token} {
+      allow get: if signedIn();
+      allow create: if isOrganizerAfter(request.resource.data.tripId);
+      allow delete: if isOrganizerAfter(resource.data.tripId);
+    }
+
+    match /users/{uid}/trips/{tripId} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // All operations without an explicit allow are denied.
+  }
+}

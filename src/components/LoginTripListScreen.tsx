@@ -90,7 +90,7 @@ function InviteLinkForm() {
 
 interface LoginTripListScreenProps {
   isLoggedIn: boolean;
-  role: UserRole;
+  role: UserRole | undefined;
   trips: Trip[];
   onLogin: (method: 'google' | 'email') => void;
   onLogout: () => void;
