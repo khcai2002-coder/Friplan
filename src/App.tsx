@@ -1,3 +1,4 @@
+import { buildPublicShare } from './utils/publicShare';
 import React, { useEffect, useMemo, useState } from 'react';
 import type {
   ItineraryItem,
@@ -12,7 +13,6 @@ import {
 } from './data/mockTrips';
 import {
   applyPollVote,
-  extractPureShareData,
   sortItineraryItems,
   toggleMemoForMember,
 } from './utils/tripRules';
@@ -521,7 +521,7 @@ export default function App() {
 
       {screen === 'PURE_SHARE' && (
         <PureSharePreview
-          data={extractPureShareData(activeTrip)}
+          data={buildPublicShare(activeTrip)}
           onBack={() => setScreen('P2')}
         />
       )}
@@ -529,6 +529,7 @@ export default function App() {
       {screen === 'P2' && (
         <TravelDeskWorkspace
           trip={activeTrip}
+          isEditingItem={itemModalState.open && itemModalState.mode === 'edit'}
           role={role}
           currentMember={currentMember}
           onBackToTrips={() => setScreen('P1')}

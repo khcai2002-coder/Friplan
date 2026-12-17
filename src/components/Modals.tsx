@@ -45,6 +45,9 @@ function ModalBackdrop({
       role="dialog"
       aria-modal="true"
       aria-label={title}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) onClose();
+      }}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#2B1F1B]/45 backdrop-blur-[2px] p-0 sm:p-4"
     >
       <div className="w-full sm:max-w-lg bg-[#FFFDF8] border-t-2 sm:border-2 border-[#3B2E2A]/20 rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[88vh] flex flex-col overflow-hidden">
@@ -500,7 +503,10 @@ export function AddOrEditItemModal({
             aria-label="选择类型与时间轴图标标记"
             className="grid grid-cols-3 gap-1.5"
           >
-            {ITINERARY_ICON_OPTIONS.map((opt) => {
+            {/* Ticket and compass both mean 活动. Preserve existing ticket icons. */}
+            {ITINERARY_ICON_OPTIONS.filter(
+              (opt) => opt.key !== (initialItem?.icon === 'ticket' ? 'compass' : 'ticket')
+            ).map((opt) => {
               const OptIcon = opt.Icon;
               const active = selectedIcon === opt.key;
               return (
@@ -509,9 +515,9 @@ export function AddOrEditItemModal({
                   type="button"
                   onClick={() => setSelectedIcon(opt.key)}
                   aria-pressed={active}
-                  className={`min-h-[38px] px-2.5 py-1.5 rounded-xl border flex items-center justify-center gap-1.5 text-xs font-medium cursor-pointer transition-colors ${
+                  className={`min-h-11 px-2.5 py-1.5 rounded-xl border flex items-center justify-center gap-1.5 text-xs font-medium cursor-pointer transition-colors ${
                     active
-                      ? 'bg-[#FCEEE8] border-[#C85A32] text-[#C85A32] shadow-2xs'
+                      ? 'bg-[#FCEEE8] border-[#C85A32] text-[#963F24] shadow-2xs'
                       : 'bg-[#FAF5EB] border-[#3B2E2A]/15 text-[#6E5D57] hover:border-[#C85A32]/45'
                   }`}
                 >

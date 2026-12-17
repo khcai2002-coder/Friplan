@@ -122,7 +122,6 @@ export const INITIAL_TRIPS: Trip[] = [
         icon: 'plane',
         completed: true,
         confirmed: true,
-        bookingNote: '4人往返机票已出票 · 含20kg行李',
         createdBy: '小林',
       },
       {
@@ -141,7 +140,6 @@ export const INITIAL_TRIPS: Trip[] = [
         icon: 'bed',
         completed: true,
         confirmed: true,
-        bookingNote: '4晚连住已确认 · 含双早与露台视野',
         createdBy: '小林',
       },
       {
@@ -161,7 +159,6 @@ export const INITIAL_TRIPS: Trip[] = [
         completed: false,
         confirmed: true,
         isDayPrimary: true,
-        bookingNote: '4人已预订 · 步行5分钟 · 预算 EUR 120 / 人',
         createdBy: '晓婷',
       },
       {
@@ -180,7 +177,6 @@ export const INITIAL_TRIPS: Trip[] = [
         icon: 'shopping',
         completed: false,
         confirmed: true,
-        bookingNote: '免费开放广场 · 顺路挑罐头与软木手信',
         createdBy: '浩子',
       },
       {
@@ -200,7 +196,6 @@ export const INITIAL_TRIPS: Trip[] = [
         completed: false,
         confirmed: true,
         isDayPrimary: true,
-        bookingNote: '24小时交通卡通用 · 建议早班错峰',
         createdBy: '小林',
       },
       {
@@ -219,7 +214,6 @@ export const INITIAL_TRIPS: Trip[] = [
         icon: 'camera',
         completed: false,
         confirmed: true,
-        bookingNote: '联票含热罗尼莫斯修道院与蛋挞老店',
         createdBy: '阿木',
       },
       {
@@ -239,7 +233,6 @@ export const INITIAL_TRIPS: Trip[] = [
         completed: false,
         confirmed: true,
         isDayPrimary: true,
-        bookingNote: '露台位晒太阳超舒服',
         createdBy: '晓婷',
       },
       {
@@ -258,7 +251,6 @@ export const INITIAL_TRIPS: Trip[] = [
         icon: 'compass',
         completed: false,
         confirmed: false,
-        bookingNote: '暂定备选 · 出发前看风速最终确认',
         createdBy: '浩子',
       },
     ],

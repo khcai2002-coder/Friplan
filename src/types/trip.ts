@@ -56,7 +56,6 @@ export interface ItineraryItem {
   confirmed?: boolean;
   /** When true, represents this Day in the "All Days" map overview */
   isDayPrimary?: boolean;
-  bookingNote?: string;
   createdBy: string;
   fromPollId?: string;
 }
@@ -126,19 +125,6 @@ export interface Trip {
   memos: MemoItem[];
   /** Per-day freeform journal notes inside the spiral Planner notebook */
   dailyNotes?: Record<number, string>;
-}
-
-export interface PureShareTrip {
-  id: string;
-  title: string;
-  destination: string;
-  startDate: string;
-  endDate: string;
-  daysCount: number;
-  status: TripStatus;
-  coverImage: string;
-  items: ItineraryItem[];
-  budgetSummary: CurrencyBudgetGroup[];
 }
 
 export interface CurrencyBudgetGroup {

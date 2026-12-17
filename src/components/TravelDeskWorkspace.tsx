@@ -44,6 +44,7 @@ export interface PollProposalPayload {
 
 interface TravelDeskWorkspaceProps {
   trip: Trip;
+  isEditingItem: boolean;
   role: UserRole;
   currentMember: Member;
   onBackToTrips: () => void;
@@ -78,6 +79,7 @@ interface TravelDeskWorkspaceProps {
 
 export function TravelDeskWorkspace({
   trip,
+  isEditingItem,
   role,
   currentMember,
   onBackToTrips,
@@ -289,14 +291,17 @@ export function TravelDeskWorkspace({
         <DeskObjects
           trip={trip}
           currentMember={currentMember}
+          onToggleMemo={onToggleMemo}
+          onVote={onVote}
           desktop={desktop}
           hidden={!desktop && hideMobileDeck}
           onOpen={drawer => drawer === 'planner' ? openPlanner() : setActiveDrawer(drawer)}
         />
       </main>
 
+      {/* Hide the drawer during edits, retaining its day and leaving map edits on the map. */}
       <DeskModuleDrawers
-        activeDrawer={activeDrawer}
+        activeDrawer={isEditingItem ? null : activeDrawer}
         plannerInitialMode={plannerInitialMode}
         pendingSearchPlace={pendingSearchPlace}
         onClearPendingSearchPlace={() => setPendingSearchPlace(null)}
@@ -317,7 +322,10 @@ export function TravelDeskWorkspace({
         onOpenAddItem={onOpenAddItem}
         onSaveDirectItem={onSaveDirectItem}
         onSubmitPollProposal={onSubmitPollProposal}
-        onEditItem={onEditItem}
+        onEditItem={item => {
+          setPlannerInitialMode('schedule');
+          onEditItem(item);
+        }}
         onToggleItemCompleted={onToggleItemCompleted}
         onSetDayPrimaryItem={onSetDayPrimaryItem}
         onUpdateDailyNote={onUpdateDailyNote}
