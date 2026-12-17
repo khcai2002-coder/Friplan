@@ -1,0 +1,651 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import type {
+  ItineraryItem,
+  Member,
+  ScreenId,
+  Trip,
+  UserRole,
+} from './types/trip';
+import {
+  COVER_IMAGES,
+  INITIAL_TRIPS,
+} from './data/mockTrips';
+import {
+  applyPollVote,
+  extractPureShareData,
+  sortItineraryItems,
+  toggleMemoForMember,
+} from './utils/tripRules';
+import { mockCityCenter } from './data/mockPlaces';
+import { LoginTripListScreen } from './components/LoginTripListScreen';
+import {
+  TravelDeskWorkspace,
+  type PollProposalPayload,
+  type TripMetaUpdatePayload,
+} from './components/TravelDeskWorkspace';
+import { PureSharePreview } from './components/PureSharePreview';
+import {
+  AddOrEditItemModal,
+  AlbumNoticeModal,
+  CreateTripModal,
+  InviteJoinModal,
+  LockConfirmModal,
+} from './components/Modals';
+
+const STORAGE_KEY = 'friplan_notebook_trips_v5';
+
+function normalizeTripData(trip: Trip): Trip {
+  return {
+    ...trip,
+    items: trip.items ?? [],
+    polls: trip.polls ?? [],
+    memos: (trip.memos ?? []).map((memo) => {
+      const legacy = memo as typeof memo & {
+        completedById?: string;
+        completedByName?: string;
+      };
+      if (memo.scope === 'public') {
+        const doneBy = Array.isArray(memo.doneBy)
+          ? memo.doneBy
+          : legacy.completed && legacy.completedById
+            ? [legacy.completedById]
+            : [];
+        return {
+          id: memo.id,
+          text: memo.text,
+          scope: 'public' as const,
+          doneBy,
+          assigneeId: memo.assigneeId,
+          reminderTime: memo.reminderTime,
+        };
+      }
+      return {
+        id: memo.id,
+        text: memo.text,
+        scope: 'private' as const,
+        completed: Boolean(memo.completed),
+        ownerId: memo.ownerId,
+        assigneeId: memo.assigneeId,
+        reminderTime: memo.reminderTime,
+      };
+    }),
+  };
+}
+
+function loadInitialTrips(): Trip[] {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return INITIAL_TRIPS;
+    const parsed = JSON.parse(raw) as Trip[];
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      return parsed.map(normalizeTripData);
+    }
+  } catch {
+    // Ignore storage errors in restricted environments
+  }
+  return INITIAL_TRIPS;
+}
+
+export default function App() {
+  const autostart =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('autostart') === '1';
+
+  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(autostart);
+  const [role, setRole] = useState<UserRole>('organizer');
+  const [trips, setTrips] = useState<Trip[]>(loadInitialTrips);
+  const [activeTripId, setActiveTripId] = useState<string>(INITIAL_TRIPS[0].id);
+  const [screen, setScreen] = useState<ScreenId>(autostart ? 'P2' : 'P1');
+
+  // Modals
+  const [showCreateTrip, setShowCreateTrip] = useState(false);
+  const [showInviteJoin, setShowInviteJoin] = useState(false);
+  const [showAlbumNotice, setShowAlbumNotice] = useState(false);
+  const [showLockConfirm, setShowLockConfirm] = useState(false);
+  const [itemModalState, setItemModalState] = useState<{
+    open: boolean;
+    mode: 'add' | 'edit';
+    defaultSubmit: 'direct' | 'poll';
+    editingItem: ItineraryItem | null;
+  }>({
+    open: false,
+    mode: 'add',
+    defaultSubmit: 'direct',
+    editingItem: null,
+  });
+
+  // Toast feedback
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(trips));
+    } catch {
+      // Ignore quota errors
+    }
+  }, [trips]);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+  };
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), 3200);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  const activeTrip = useMemo(
+    () => trips.find((t) => t.id === activeTripId) ?? trips[0],
+    [trips, activeTripId]
+  );
+
+  // Current acting member based on switched demo role
+  const currentMember: Member = useMemo(() => {
+    if (role === 'organizer') {
+      return (
+        activeTrip.members.find((m) => m.role === 'organizer') ??
+        activeTrip.members[0]
+      );
+    }
+    return (
+      activeTrip.members.find((m) => m.role === 'friend') ??
+      activeTrip.members[0]
+    );
+  }, [activeTrip, role]);
+
+  const updateActiveTrip = (updater: (trip: Trip) => Trip) => {
+    setTrips((prev) =>
+      prev.map((t) => (t.id === activeTrip.id ? updater(t) : t))
+    );
+  };
+
+  const copyTextSafely = async (text: string, successMessage: string) => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+      }
+    } catch {
+      // Fallback gracefully inside sandboxed iframe
+    }
+    showToast(successMessage);
+  };
+
+  const handleLogin = (method: 'google' | 'email') => {
+    setIsLoggedIn(true);
+    showToast(
+      method === 'google'
+        ? '已使用演示 Google 账号登录 Friplan 旅伴纪'
+        : '已使用受邀邮箱进入演示手账'
+    );
+  };
+
+  const handleSelectTrip = (tripId: string) => {
+    setActiveTripId(tripId);
+    setScreen('P2');
+  };
+
+  const handleCreateTrip = (input: {
+    title: string;
+    destination: string;
+    startDate: string;
+    endDate: string;
+    daysCount: number;
+  }) => {
+    const center = mockCityCenter(input.destination);
+    const newTrip: Trip = {
+      id: `trip-${Date.now()}`,
+      title: input.title,
+      destination: input.destination,
+      startDate: input.startDate,
+      endDate: input.endDate,
+      daysCount: input.daysCount,
+      countdownLabel: '新行程筹备中',
+      status: 'active',
+      coverImage: COVER_IMAGES.kyoto,
+      albumUrl: 'https://drive.example.com/friplan/new-trip-album',
+      albumLabel: `${input.title} · 团队网盘相册（外链）`,
+      inviteCode: `FRI-${Math.floor(1000 + Math.random() * 9000)}`,
+      members: [
+        {
+          id: 'm-xiaolin',
+          name: '小林',
+          role: 'organizer',
+          avatarBg: '#C85A32',
+          mockEmail: 'xiaolin.demo@friplan.example',
+        },
+        {
+          id: 'm-amu',
+          name: '阿木',
+          role: 'friend',
+          avatarBg: '#D98A3C',
+          mockEmail: 'amu.demo@friplan.example',
+        },
+        {
+          id: 'm-xiaoting',
+          name: '晓婷',
+          role: 'friend',
+          avatarBg: '#5A7D66',
+          mockEmail: 'xiaoting.demo@friplan.example',
+        },
+      ],
+      items: center ? [
+        {
+          id: `item-init-${Date.now()}`,
+          day: 1,
+          time: '10:00',
+          title: `${input.destination} 集合出发与首日早午餐`,
+          location: `${input.destination} 老城中心`,
+          description: '第一站集合碰头，顺便确认未来几天的慢节奏安排。',
+          costAmount: 320,
+          currency: 'CNY',
+          ...center,
+          category: '餐饮',
+          createdBy: currentMember.name,
+        },
+      ] : [],
+      polls: [],
+      memos: [
+        {
+          id: `memo-init-${Date.now()}`,
+          text: '确认机票与住宿入住时间',
+          scope: 'public',
+          doneBy: [],
+        },
+      ],
+    };
+
+    setTrips((prev) => [newTrip, ...prev]);
+    setActiveTripId(newTrip.id);
+    setShowCreateTrip(false);
+    setScreen('P2');
+    showToast(`已创建新行程「${newTrip.title}」`);
+  };
+
+  const handleUpdateTripMeta = (patch: TripMetaUpdatePayload) => {
+    updateActiveTrip((trip) => {
+      if (trip.status === 'locked') return trip;
+      const nextDest = patch.destination.trim() || trip.destination;
+      return {
+        ...trip,
+        title: patch.title.trim() || trip.title,
+        destination: nextDest,
+        startDate: patch.startDate || trip.startDate,
+        endDate: patch.endDate || trip.endDate,
+        daysCount: Math.max(1, patch.daysCount),
+        members: patch.members.length > 0 ? patch.members : trip.members,
+      };
+    });
+    showToast(`已更新旅行资料并同步「${patch.destination}」手绘地图`);
+  };
+
+  const handleSaveDirectItem = (
+    payload: Omit<ItineraryItem, 'id' | 'createdBy'> & { id?: string }
+  ) => {
+    updateActiveTrip((trip) => {
+      if (trip.status === 'locked') return trip;
+      if (payload.id) {
+        return {
+          ...trip,
+          items: sortItineraryItems(
+            trip.items.map((it) =>
+              it.id === payload.id
+                ? { ...it, ...payload, id: it.id, createdBy: it.createdBy }
+                : it
+            )
+          ),
+        };
+      }
+      const newItem: ItineraryItem = {
+        ...payload,
+        id: `item-${Date.now()}`,
+        createdBy: currentMember.name,
+      };
+      return {
+        ...trip,
+        items: sortItineraryItems([...trip.items, newItem]),
+      };
+    });
+    setItemModalState((s) => ({ ...s, open: false }));
+    showToast(payload.id ? '已更新日程详情' : `已添加「${payload.title}」至行程与预算`);
+  };
+
+  const handleSubmitPollProposal = (proposal: PollProposalPayload) => {
+    updateActiveTrip((trip) => {
+      if (trip.status === 'locked') return trip;
+      return {
+        ...trip,
+        polls: [
+          {
+            id: `poll-${Date.now()}`,
+            ...proposal,
+            proposerId: currentMember.id,
+            proposerName: currentMember.name,
+            remainingHours: 23,
+            remainingMinutes: 59,
+            yesVoterIds: [currentMember.id],
+            noVoterIds: [],
+            status: 'active',
+            comments: [],
+          },
+          ...trip.polls,
+        ],
+      };
+    });
+    setItemModalState((s) => ({ ...s, open: false }));
+    showToast(`已发起 24 小时投票「${proposal.title}」，可在计划本「投票」标签查看`);
+  };
+
+  const handleToggleItemCompleted = (itemId: string) => {
+    if (activeTrip.status === 'locked') return;
+    const target = activeTrip.items.find((it) => it.id === itemId);
+    if (!target) return;
+    const nextDone = !target.completed;
+    updateActiveTrip((trip) => ({
+      ...trip,
+      items: trip.items.map((it) =>
+        it.id === itemId ? { ...it, completed: nextDone } : it
+      ),
+    }));
+    showToast(
+      nextDone
+        ? `已打卡「${target.title}」，地图已盖上绿色印章`
+        : `已取消「${target.title}」打卡标记`
+    );
+  };
+
+  const handleSetDayPrimaryItem = (day: number, itemId: string) => {
+    if (activeTrip.status === 'locked') return;
+    const target = activeTrip.items.find((it) => it.id === itemId);
+    if (!target) return;
+    updateActiveTrip((trip) => ({
+      ...trip,
+      items: trip.items.map((it) =>
+        it.day === day ? { ...it, isDayPrimary: it.id === itemId } : it
+      ),
+    }));
+    showToast(`已将「${target.title}」设为 Day ${day} 全览地图主位置`);
+  };
+
+  const handleUpdateDailyNote = (day: number, note: string) => {
+    if (activeTrip.status === 'locked') return;
+    updateActiveTrip((trip) => ({
+      ...trip,
+      dailyNotes: {
+        ...(trip.dailyNotes ?? {}),
+        [day]: note,
+      },
+    }));
+  };
+
+  const handleVote = (pollId: string, choice: 'yes' | 'no') => {
+    const result = applyPollVote(activeTrip, pollId, currentMember.id, choice);
+    updateActiveTrip(() => result.trip);
+    if (result.autoAdopted && result.adoptedTitle) {
+      showToast(
+        `已过半数赞成！「${result.adoptedTitle}」已自动采纳并加入地图与预算小票`
+      );
+    } else {
+      showToast(choice === 'yes' ? '已投出赞成票' : '已投出反对票');
+    }
+  };
+
+  const handleAddComment = (pollId: string, content: string) => {
+    updateActiveTrip((trip) => {
+      if (trip.status === 'locked') return trip;
+      return {
+        ...trip,
+        polls: trip.polls.map((poll) =>
+          poll.id === pollId
+            ? {
+                ...poll,
+                comments: [
+                  ...poll.comments,
+                  {
+                    id: `cmt-${Date.now()}`,
+                    authorId: currentMember.id,
+                    authorName: currentMember.name,
+                    content,
+                    createdAt: '刚刚',
+                  },
+                ],
+              }
+            : poll
+        ),
+      };
+    });
+  };
+
+  const handleToggleMemo = (memoId: string) => {
+    updateActiveTrip((trip) => {
+      if (trip.status === 'locked') return trip;
+      return {
+        ...trip,
+        memos: trip.memos.map((m) =>
+          m.id === memoId ? toggleMemoForMember(m, currentMember.id) : m
+        ),
+      };
+    });
+  };
+
+  const handleAddMemo = (
+    scope: 'public' | 'private',
+    text: string,
+    assigneeId?: string,
+    reminderTime?: string
+  ) => {
+    updateActiveTrip((trip) => {
+      if (trip.status === 'locked') return trip;
+      return {
+        ...trip,
+        memos: [
+          scope === 'public'
+            ? {
+                id: `memo-${Date.now()}`,
+                text,
+                scope: 'public',
+                doneBy: [],
+                assigneeId: assigneeId ?? currentMember.id,
+                reminderTime: reminderTime?.trim() || undefined,
+              }
+            : {
+                id: `memo-${Date.now()}`,
+                text,
+                scope: 'private',
+                completed: false,
+                ownerId: currentMember.id,
+                assigneeId: currentMember.id,
+                reminderTime: reminderTime?.trim() || undefined,
+              },
+          ...trip.memos,
+        ],
+      };
+    });
+    showToast(scope === 'public' ? '已贴上公开便利贴' : '已保存私密便利贴（仅自己可见）');
+  };
+
+  const handleDeletePrivateMemo = (memoId: string) => {
+    updateActiveTrip((trip) => {
+      if (trip.status === 'locked') return trip;
+      return {
+        ...trip,
+        memos: trip.memos.filter((m) => m.id !== memoId),
+      };
+    });
+  };
+
+  const handleConfirmLockTrip = () => {
+    updateActiveTrip((trip) => ({
+      ...trip,
+      status: 'locked',
+      countdownLabel: '旅程已结束',
+    }));
+    setShowLockConfirm(false);
+    showToast('行程已锁定为只读历史记录，所有编辑与投票已关闭');
+  };
+
+  const handleToggleRole = () => {
+    const next: UserRole = role === 'organizer' ? 'friend' : 'organizer';
+    setRole(next);
+    const nextMember =
+      next === 'organizer'
+        ? activeTrip.members.find((m) => m.role === 'organizer') ?? activeTrip.members[0]
+        : activeTrip.members.find((m) => m.role === 'friend') ?? activeTrip.members[0];
+    showToast(
+      `已切换身份：${next === 'organizer' ? '发起人' : '同行朋友'}（${nextMember.name}）`
+    );
+  };
+
+  return (
+    <div className={`text-[#3B2E2A] ${screen === 'P2' ? 'desk-workspace' : 'min-h-screen'}`}>
+      {screen === 'P1' && (
+        <LoginTripListScreen
+          isLoggedIn={isLoggedIn}
+          role={role}
+          trips={trips}
+          onLogin={handleLogin}
+          onLogout={() => setIsLoggedIn(false)}
+          onChangeRole={(nextRole) => {
+            setRole(nextRole);
+            showToast(
+              nextRole === 'organizer'
+                ? '已切换体验身份：发起人（小林）'
+                : '已切换体验身份：同行朋友（阿木）'
+            );
+          }}
+          onSelectTrip={handleSelectTrip}
+          onOpenCreateTrip={() => setShowCreateTrip(true)}
+          onOpenInviteJoin={() => setShowInviteJoin(true)}
+        />
+      )}
+
+      {screen === 'PURE_SHARE' && (
+        <PureSharePreview
+          data={extractPureShareData(activeTrip)}
+          onBack={() => setScreen('P2')}
+        />
+      )}
+
+      {screen === 'P2' && (
+        <TravelDeskWorkspace
+          trip={activeTrip}
+          role={role}
+          currentMember={currentMember}
+          onBackToTrips={() => setScreen('P1')}
+          onToggleRole={handleToggleRole}
+          onCopyInviteLink={() =>
+            copyTextSafely(
+              `https://friplan.example/invite/${activeTrip.inviteCode}`,
+              `已复制邀请链接（邀请码 ${activeTrip.inviteCode}）`
+            )
+          }
+          onOpenAlbumNotice={() => setShowAlbumNotice(true)}
+          onRequestLockTrip={() => setShowLockConfirm(true)}
+          onOpenPureSharePreview={() => setScreen('PURE_SHARE')}
+          onCopyPureShareLink={() =>
+            copyTextSafely(
+              `https://friplan.example/share/pure/${activeTrip.id}`,
+              '已生成并复制纯行程只读分享链接（不含隐私数据）'
+            )
+          }
+          onUpdateTripMeta={handleUpdateTripMeta}
+          onOpenAddItem={() =>
+            setItemModalState({
+              open: true,
+              mode: 'add',
+              defaultSubmit: 'direct',
+              editingItem: null,
+            })
+          }
+          onSaveDirectItem={handleSaveDirectItem}
+          onSubmitPollProposal={handleSubmitPollProposal}
+          onEditItem={(item) =>
+            setItemModalState({
+              open: true,
+              mode: 'edit',
+              defaultSubmit: 'direct',
+              editingItem: item,
+            })
+          }
+          onToggleItemCompleted={handleToggleItemCompleted}
+          onSetDayPrimaryItem={handleSetDayPrimaryItem}
+          onUpdateDailyNote={handleUpdateDailyNote}
+          onOpenNewPoll={() =>
+            setItemModalState({
+              open: true,
+              mode: 'add',
+              defaultSubmit: 'poll',
+              editingItem: null,
+            })
+          }
+          onVote={handleVote}
+          onAddComment={handleAddComment}
+          onToggleMemo={handleToggleMemo}
+          onAddMemo={handleAddMemo}
+          onDeletePrivateMemo={handleDeletePrivateMemo}
+        />
+      )}
+
+      {/* Modals */}
+      {showCreateTrip && (
+        <CreateTripModal
+          onClose={() => setShowCreateTrip(false)}
+          onCreate={handleCreateTrip}
+        />
+      )}
+
+      {showInviteJoin && (
+        <InviteJoinModal
+          onClose={() => setShowInviteJoin(false)}
+          onConfirmJoin={() => {
+            setRole('friend');
+            setActiveTripId(INITIAL_TRIPS[0].id);
+            setShowInviteJoin(false);
+            setScreen('P2');
+            showToast('已通过熟人邀请加入「葡萄牙里斯本之旅」（同行朋友身份）');
+          }}
+        />
+      )}
+
+      {showAlbumNotice && (
+        <AlbumNoticeModal
+          trip={activeTrip}
+          onClose={() => setShowAlbumNotice(false)}
+        />
+      )}
+
+      {showLockConfirm && (
+        <LockConfirmModal
+          tripTitle={activeTrip.title}
+          onClose={() => setShowLockConfirm(false)}
+          onConfirm={handleConfirmLockTrip}
+        />
+      )}
+
+      {itemModalState.open && (
+        <AddOrEditItemModal
+          mode={itemModalState.mode}
+          daysCount={activeTrip.daysCount}
+          destination={activeTrip.destination}
+          existingItems={activeTrip.items}
+          initialItem={itemModalState.editingItem}
+          defaultSubmissionMode={itemModalState.defaultSubmit}
+          onClose={() => setItemModalState((s) => ({ ...s, open: false }))}
+          onSaveDirect={handleSaveDirectItem}
+          onSubmitPoll={handleSubmitPollProposal}
+        />
+      )}
+
+      {/* Accessible Non-Blocking Toast Banner */}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="pointer-events-none fixed bottom-5 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] sm:max-w-md px-4 py-2.5 rounded-2xl bg-[#3B2E2A] text-[#FFFDF8] text-xs sm:text-sm font-medium shadow-xl border-2 border-[#FFFDF8] text-center"
+        >
+          {toast}
+        </div>
+      )}
+    </div>
+  );
+}
