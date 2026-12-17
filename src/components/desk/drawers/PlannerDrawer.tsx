@@ -6,6 +6,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
+  ExternalLink,
+  MapPin,
   MessageCircle,
   NotebookPen,
   Pencil,
@@ -21,6 +23,7 @@ import type { ItineraryCategory } from '../../../types/trip';
 import { DESTINATION_PRESETS } from '../../../data/mockTrips';
 import {
   canEditTimelineItem,
+  extractTextSegments,
   formatCurrencyAmount,
   getMajorityThreshold,
   sortItineraryItems,
@@ -254,7 +257,7 @@ export function PlannerDrawer({
             type="button"
             data-testid="planner-tab-schedule"
             onClick={() => setPlannerMode('schedule')}
-            className={`min-h-[36px] px-3.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+            className={`min-h-11 px-3.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
               plannerMode === 'schedule'
                 ? 'bg-[#49382C] text-[#FBF7EE]'
                 : 'text-[#705C4E]'
@@ -267,7 +270,7 @@ export function PlannerDrawer({
             type="button"
             data-testid="planner-tab-polls"
             onClick={() => setPlannerMode('polls')}
-            className={`min-h-[36px] px-3.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
+            className={`min-h-11 px-3.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
               plannerMode === 'polls'
                 ? 'bg-[#B85E47] text-[#FBF7EE]'
                 : 'text-[#705C4E]'
@@ -284,18 +287,18 @@ export function PlannerDrawer({
         </div>
 
         {plannerMode === 'schedule' ? (
-          <div className="flex items-center gap-1.5">
+          <div className="ml-auto flex items-center gap-1.5">
             <button
               type="button"
               data-testid="notebook-prev-day"
               disabled={notebookDay <= 1}
               onClick={() => handleFlipDay(notebookDay - 1)}
-              className="min-h-[34px] px-2.5 rounded-lg bg-[#F5EDDC] border border-[#D8C4A4] text-xs font-bold text-[#49382C] disabled:opacity-40 inline-flex items-center gap-0.5 cursor-pointer"
+              className="min-h-11 px-2.5 rounded-lg bg-[#F5EDDC] border border-[#D8C4A4] text-xs font-bold text-[#49382C] disabled:opacity-40 inline-flex items-center gap-0.5 cursor-pointer"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
               <span>上一页</span>
             </button>
-            <span className="font-mono text-xs font-bold text-[#B85E47] px-2 tabular-nums">
+            <span className="font-mono text-xs font-bold text-terracotta-dark px-2 tabular-nums">
               Day {notebookDay} / {availableDays.length}
             </span>
             <button
@@ -303,7 +306,7 @@ export function PlannerDrawer({
               data-testid="notebook-next-day"
               disabled={notebookDay >= availableDays.length}
               onClick={() => handleFlipDay(notebookDay + 1)}
-              className="min-h-[34px] px-2.5 rounded-lg bg-[#F5EDDC] border border-[#D8C4A4] text-xs font-bold text-[#49382C] disabled:opacity-40 inline-flex items-center gap-0.5 cursor-pointer"
+              className="min-h-11 px-2.5 rounded-lg bg-[#F5EDDC] border border-[#D8C4A4] text-xs font-bold text-[#49382C] disabled:opacity-40 inline-flex items-center gap-0.5 cursor-pointer"
             >
               <span>下一页</span>
               <ChevronRight className="w-3.5 h-3.5" />
@@ -525,7 +528,7 @@ export function PlannerDrawer({
               </div>
             )}
 
-            {/* Day Page Header + Quick Day Tabs */}
+            {/* Day page header */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Calendar className="w-4 h-4 text-[#B85E47]" />
@@ -535,163 +538,159 @@ export function PlannerDrawer({
                 </h3>
               </div>
 
-              <div className="flex flex-wrap items-center gap-1.5">
-                {availableDays.map((d) => (
-                  <button
-                    key={d}
-                    type="button"
-                    onClick={() => handleFlipDay(d)}
-                    className={`px-2.5 py-1 rounded-md font-mono text-[11px] font-bold cursor-pointer shrink-0 ${
-                      notebookDay === d
-                        ? 'bg-[#B85E47] text-[#FBF7EE]'
-                        : 'bg-[#F5EDDC] text-[#705C4E] border border-[#D8C4A4]'
-                    }`}
-                  >
-                    D{d}
-                  </button>
-                ))}
-                {!isLocked && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      onClose();
-                      onOpenAddItem();
-                    }}
-                    className="min-h-[30px] px-2.5 rounded-lg bg-[#49382C] text-[#FBF7EE] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
-                  >
-                    <Plus className="w-3 h-3 shrink-0" />
-                    <span>加景点</span>
-                  </button>
-                )}
-              </div>
+              {!isLocked && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onOpenAddItem();
+                  }}
+                  className="min-h-11 px-2.5 rounded-lg bg-[#49382C] text-[#FBF7EE] text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                >
+                  <Plus className="size-3.5" />
+                  <span>加景点</span>
+                </button>
+              )}
             </div>
 
-            {/* Day Items List with "Set as Day's Map Primary Anchor" Toggle */}
-            <div className="space-y-2.5">
-              {dayScheduleItems.length === 0 ? (
-                <div className="rounded-xl bg-[#F5EDDC]/80 border border-dashed border-[#D8C4A4] p-5 text-center text-xs text-[#7C6552]">
-                  Day {notebookDay} 还没有安排具体站点，点击右上角「加景点」即可落点到地图。
-                </div>
-              ) : (
-                dayScheduleItems.map((item) => {
-                  const iconOpt = resolveItineraryIcon(
-                    item.category,
-                    item.icon
-                  );
-                  const IconComp = iconOpt.Icon;
+            {/* Daily timeline */}
+            {dayScheduleItems.length === 0 ? (
+              <div className="rounded-xl bg-[#F5EDDC]/80 border border-dashed border-[#D8C4A4] p-5 text-center text-xs text-[#705C4E]">
+                Day {notebookDay} 还没有安排具体站点。{!isLocked && '点击右上角「加景点」即可落点到地图。'}
+              </div>
+            ) : (
+              <ol className="-mx-2 sm:mx-0">
+                {dayScheduleItems.map((item) => {
+                  const { Icon, colorClass } = resolveItineraryIcon(item.category, item.icon);
                   const isPrimary = item.id === primaryDayItemId;
+                  const segments = extractTextSegments(item.description);
+                  const note = segments
+                    .filter((segment) => segment.type === 'text')
+                    .map((segment) => segment.text)
+                    .join(' ')
+                    .trim();
+                  const links = segments.filter((segment) => segment.type === 'link');
+
                   return (
-                    <div
-                      key={item.id}
-                      className={`rounded-xl border p-3 bg-[#FBF7EE]/95 transition-colors ${
-                        item.completed
-                          ? 'border-[#A9B99A] bg-[#F2F6EE]/90'
-                          : item.confirmed === false
-                            ? 'border-dashed border-[#B85E47]/45 bg-[#FBF7EE]/80'
-                            : 'border-[#D8C4A4]'
-                      }`}
-                    >
-                      <div className="flex items-start gap-2.5">
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-mono text-xs font-bold text-[#B85E47] tabular-nums">
-                              {item.time}
+                    <li key={item.id} className="group flex gap-2 sm:gap-3">
+                      <time className="mt-6 w-10 shrink-0 text-right font-mono text-xs font-bold text-terracotta-dark sm:w-14 sm:text-sm">
+                        {item.time}
+                      </time>
+                      <div aria-hidden="true" className="relative w-3 shrink-0">
+                        <span className="absolute left-1/2 top-8 h-full -translate-x-1/2 border-l-2 border-[#D8C4A4] group-last:hidden" />
+                        <span className={`absolute top-8 -translate-y-1/2 size-3 rounded-full border-2 border-[#FBF7EE] ring-1 ${
+                          item.completed ? 'bg-[#386340] ring-[#386340]' : 'bg-[#B85E47] ring-[#B85E47]'
+                        }`} />
+                      </div>
+
+                      <article
+                        className={`mb-3 min-w-0 flex-1 rounded-xl border p-2.5 shadow-xs group-last:mb-0 [overflow-wrap:anywhere] ${
+                          item.completed
+                            ? 'border-[#A9B99A] bg-[#F2F6EE]'
+                            : item.confirmed === false
+                              ? 'border-dashed border-[#B85E47] bg-[#FBF7EE]'
+                              : 'border-[#D8C4A4] bg-[#FBF7EE]'
+                        }`}
+                      >
+                        <div className="flex items-start gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onFocusMapItem(item.id, item.day);
+                              onClose();
+                            }}
+                            className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-sm font-bold text-[#49382C] hover:text-terracotta-dark cursor-pointer sm:text-base"
+                          >
+                            <span className={`grid size-10 shrink-0 place-items-center rounded-xl border ${colorClass}`}>
+                              <Icon className="size-5" />
+                              <span className="sr-only">{item.category}</span>
                             </span>
-                            <span
-                              className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-semibold border ${iconOpt.colorClass}`}
+                            <span>{item.title}</span>
+                          </button>
+                          <StampButton
+                            completed={!!item.completed}
+                            disabled={isLocked}
+                            onToggle={() => onToggleItemCompleted(item.id)}
+                          />
+                        </div>
+
+                        <p className="mt-1 flex items-start gap-1 text-xs leading-5 text-[#705C4E]">
+                          <MapPin className="mt-0.5 size-3.5 shrink-0" />
+                          <span>{item.location}</span>
+                          {item.confirmed === false && (
+                            <span className="shrink-0 rounded bg-[#FAECE7] px-1.5 font-semibold text-terracotta-dark">
+                              待确认
+                            </span>
+                          )}
+                        </p>
+                        {note && (
+                          <p className="mt-1 line-clamp-2 text-xs leading-5 text-[#5E4A3D]">{note}</p>
+                        )}
+
+                        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs font-semibold">
+                          <span className="rounded-md bg-[#F5EDDC] px-2 py-1 text-[#49382C]">
+                            估算 <span className="font-mono">{formatCurrencyAmount(item.currency, item.costAmount)}</span>
+                          </span>
+                          {links.map(({ url, platform }, index) => (
+                            <a
+                              key={index}
+                              href={url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex min-h-11 items-center gap-1 rounded-full border border-[#A5C6CC] bg-[#E8F1F2] px-2.5 text-[#34595F] hover:underline"
                             >
-                              <IconComp className="w-2.5 h-2.5" />
-                              <span>{item.category}</span>
+                              <ExternalLink className="size-3.5" />
+                              {platform}
+                            </a>
+                          ))}
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-2 mt-2">
+                          <button
+                            type="button"
+                            data-testid={`set-day-primary-${item.id}`}
+                            disabled={isLocked}
+                            onClick={() =>
+                              onSetDayPrimaryItem(item.day, item.id)
+                            }
+                            className={`min-h-11 px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                              isPrimary
+                                ? 'bg-[#FAECE7] text-terracotta-dark border border-[#B85E47]/40'
+                                : 'bg-[#F5EDDC] text-[#705C4E] border border-[#D8C4A4] hover:border-[#B85E47] hover:text-terracotta-dark'
+                            }`}
+                          >
+                            <Star
+                              className={`w-3 h-3 ${
+                                isPrimary ? 'fill-[#B85E47]' : ''
+                              }`}
+                            />
+                            <span>
+                              {isPrimary
+                                ? '当前为全览地图该日主位置'
+                                : '设为当天地图主位置'}
                             </span>
+                          </button>
+
+                          {canEdit && (
                             <button
                               type="button"
                               onClick={() => {
-                                onFocusMapItem(item.id, item.day);
                                 onClose();
+                                onEditItem(item);
                               }}
-                              className={`text-sm font-bold text-left hover:text-[#B85E47] cursor-pointer ${
-                                item.completed
-                                  ? 'line-through text-[#5A6D55]'
-                                  : 'text-[#49382C]'
-                              }`}
+                              className="min-h-11 px-2.5 rounded-lg bg-[#FBF7EE] border border-[#D8C4A4] text-[11px] font-semibold text-[#49382C] hover:border-[#B85E47] inline-flex items-center gap-1 cursor-pointer"
                             >
-                              {item.title}
+                              <Pencil className="w-3 h-3" />
+                              <span>编辑</span>
                             </button>
-                            {item.confirmed === false && (
-                              <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-[#FAECE7] text-[#B85E47]">
-                                待确认
-                              </span>
-                            )}
-                          </div>
-
-                          <p className="text-xs text-[#705C4E] mt-1">
-                            {item.location} · 估算{' '}
-                            <span className="font-mono font-semibold text-[#49382C]">
-                              {formatCurrencyAmount(
-                                item.currency,
-                                item.costAmount
-                              )}
-                            </span>
-                          </p>
-
-                          {item.description && (
-                            <p className="text-xs text-[#5E4A3D] mt-1 leading-relaxed break-words [overflow-wrap:anywhere]">
-                              {item.description}
-                            </p>
                           )}
-
-                          <div className="flex flex-wrap items-center gap-2 mt-2">
-                            <button
-                              type="button"
-                              data-testid={`set-day-primary-${item.id}`}
-                              disabled={isLocked}
-                              onClick={() =>
-                                onSetDayPrimaryItem(item.day, item.id)
-                              }
-                              className={`min-h-[28px] px-2.5 rounded-lg text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer transition-colors ${
-                                isPrimary
-                                  ? 'bg-[#FAECE7] text-[#B85E47] border border-[#B85E47]/40'
-                                  : 'bg-[#F5EDDC] text-[#705C4E] border border-[#D8C4A4] hover:border-[#B85E47] hover:text-[#B85E47]'
-                              }`}
-                            >
-                              <Star
-                                className={`w-3 h-3 ${
-                                  isPrimary ? 'fill-[#B85E47]' : ''
-                                }`}
-                              />
-                              <span>
-                                {isPrimary
-                                  ? '当前为全览地图该日主位置'
-                                  : '设为当天地图主位置'}
-                              </span>
-                            </button>
-
-                            {canEdit && (
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  onClose();
-                                  onEditItem(item);
-                                }}
-                                className="min-h-[28px] px-2.5 rounded-lg bg-[#FBF7EE] border border-[#D8C4A4] text-[11px] font-semibold text-[#49382C] hover:border-[#B85E47] inline-flex items-center gap-1 cursor-pointer"
-                              >
-                                <Pencil className="w-3 h-3" />
-                                <span>编辑</span>
-                              </button>
-                            )}
-                          </div>
                         </div>
-                        <StampButton
-                          completed={!!item.completed}
-                          disabled={isLocked}
-                          onToggle={() => onToggleItemCompleted(item.id)}
-                        />
-                      </div>
-                    </div>
+                      </article>
+                    </li>
                   );
-                })
-              )}
-            </div>
+                })}
+              </ol>
+            )}
 
             {/* Freeform Daily Journal Note */}
             <div className="rounded-xl bg-[#FAF3E3] border border-[#D8C4A4] p-3.5 space-y-2">
