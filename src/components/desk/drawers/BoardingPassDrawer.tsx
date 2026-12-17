@@ -13,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Member } from '../../../types/trip';
+import { isRealMode } from '../../../firebase/config';
 import { DESTINATION_PRESETS } from '../../../data/mockTrips';
 import { validateTripDates } from '../../../utils/tripDates';
 import {
@@ -106,12 +107,12 @@ export function BoardingPassDrawer({
         <div className="p-5 space-y-4">
           {/* Route & Cover Photo */}
           <div className="flex items-start gap-3.5">
-            <img
+            {trip.coverImage && <img
               src={trip.coverImage}
               alt={trip.title}
               referrerPolicy="no-referrer"
               className="w-20 h-20 rounded-xl object-cover border-2 border-[#D8C4A4] shadow-xs shrink-0"
-            />
+            />}
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-2 text-[11px] font-mono text-[#7C6552]">
                 <span>FRIPLAN TRIP</span>
@@ -292,7 +293,7 @@ export function BoardingPassDrawer({
                         {m.name.slice(0, 1)}
                       </span>
                       <span>{m.name}</span>
-                      {m.role !== 'organizer' && draftMembers.length > 1 && (
+                      {!isRealMode && m.role !== 'organizer' && draftMembers.length > 1 && (
                         <button
                           type="button"
                           aria-label={`移除旅伴 ${m.name}`}
@@ -309,7 +310,7 @@ export function BoardingPassDrawer({
                     </span>
                   ))}
                 </div>
-                <div className="rounded-xl border border-[#D8C4A4] bg-[#FCF8EE] p-3 text-xs text-[#49382C]">
+                {!isRealMode && <div className="rounded-xl border border-[#D8C4A4] bg-[#FCF8EE] p-3 text-xs text-[#49382C]">
                   <p className="font-bold">邀请链接（示例）</p>
                   <div className="flex items-center gap-2 my-1">
                     <span className="flex-1 break-all font-mono">
@@ -324,7 +325,7 @@ export function BoardingPassDrawer({
                     </button>
                   </div>
                   <p>好友通过链接加入时自行填写昵称。</p>
-                </div>
+                </div>}
               </div>
 
               <div className="flex justify-end gap-2 pt-1">
@@ -391,14 +392,14 @@ export function BoardingPassDrawer({
                 同行旅伴（当前视角：{currentMember.name} ·{' '}
                 {role === 'organizer' ? '发起人' : '同行朋友'}）
               </span>
-              <button
+              {!isRealMode && <button
                 type="button"
                 data-testid="boarding-role-switch"
                 onClick={onToggleRole}
                 className="min-h-[32px] px-2.5 rounded-lg bg-[#F5EDDC] border border-[#D8C4A4] text-[11px] font-semibold text-[#49382C] hover:border-[#B85E47] hover:text-[#B85E47] cursor-pointer"
               >
                 切换体验身份
-              </button>
+              </button>}
             </div>
             <div className="flex flex-wrap gap-2">
               {trip.members.map((m) => (
@@ -440,7 +441,7 @@ export function BoardingPassDrawer({
               <span>返回行程列表</span>
             </button>
 
-            <button
+            {!isRealMode && <button
               type="button"
               data-testid="boarding-copy-invite"
               onClick={onCopyInviteLink}
@@ -448,7 +449,7 @@ export function BoardingPassDrawer({
             >
               <UserPlus className="w-3.5 h-3.5" />
               <span>邀请好友 ({trip.inviteCode})</span>
-            </button>
+            </button>}
 
             <button
               type="button"
@@ -537,9 +538,9 @@ export function BoardingPassDrawer({
             ))}
           </svg>
 
-          <span className="font-mono text-[10px] font-bold tracking-widest text-[#B85E47]">
+          {!isRealMode && <span className="font-mono text-[10px] font-bold tracking-widest text-[#B85E47]">
             {trip.inviteCode}
-          </span>
+          </span>}
         </div>
       </div>
     </div>

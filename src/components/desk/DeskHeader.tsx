@@ -1,5 +1,6 @@
 import React from 'react';
 import { Lock } from 'lucide-react';
+import { isRealMode } from '../../firebase/config';
 import type { Member, Trip, UserRole } from '../../types/trip';
 
 interface DeskHeaderProps {
@@ -110,8 +111,8 @@ export function DeskHeader({
         </div>
       </div>
 
-      <button type="button" onClick={onToggleRole} data-testid="header-role-switch"
-        aria-label={`当前身份：${currentMember.name}（${identity}），点击切换演示身份`}
+      <button type="button" disabled={isRealMode} onClick={onToggleRole} data-testid={isRealMode ? undefined : 'header-role-switch'}
+        aria-label={`当前身份：${currentMember.name}（${identity}）${isRealMode ? '' : '，点击切换演示身份'}`}
         className="flex flex-col items-end justify-center justify-self-end min-h-11 min-w-11 cursor-pointer">
         <span className="flex -space-x-1.5">
           {trip.members.slice(0, 5).map(member => (

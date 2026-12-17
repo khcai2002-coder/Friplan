@@ -249,7 +249,7 @@ export function LoginTripListScreen({
               Friplan 旅伴纪
             </h1>
             <p className="text-xs text-[#6E5D57] mt-1">
-              我的结伴旅行手账 · 本地已缓存
+              我的结伴旅行手账{!isRealMode && ' · 本地已缓存'}
             </p>
           </div>
         </div>
@@ -271,7 +271,7 @@ export function LoginTripListScreen({
         aria-label="身份切换与行程操作"
         className="mt-5 notebook-card rounded-2xl p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4"
       >
-        <div className="flex flex-wrap items-center gap-2.5">
+        {!isRealMode && <div className="flex flex-wrap items-center gap-2.5">
           <span className="text-xs font-semibold text-[#6E5D57]">
             当前体验身份：
           </span>
@@ -310,17 +310,17 @@ export function LoginTripListScreen({
               ? '可编辑行程明细、锁定历史记录'
               : '可添加/发起投票、协作备忘，无法锁定或改他人日程'}
           </p>
-        </div>
+        </div>}
 
         <div className="flex flex-wrap items-center gap-2.5">
           <StickerButton variant="primary" size="md" onClick={onOpenCreateTrip}>
             <Plus className="w-4 h-4" />
             <span>新建行程</span>
           </StickerButton>
-          <StickerButton variant="secondary" size="md" onClick={onOpenInviteJoin}>
+          {!isRealMode && <StickerButton variant="secondary" size="md" onClick={onOpenInviteJoin}>
             <Link2 className="w-4 h-4 text-[#C85A32]" />
             <span>通过邀请链接加入</span>
-          </StickerButton>
+          </StickerButton>}
         </div>
       </section>
 

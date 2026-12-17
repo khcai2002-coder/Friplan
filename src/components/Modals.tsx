@@ -70,9 +70,11 @@ function ModalBackdrop({
 }
 
 export function CreateTripModal({
+  creating,
   onClose,
   onCreate,
 }: {
+  creating: boolean;
   onClose: () => void;
   onCreate: (input: {
     title: string;
@@ -199,8 +201,8 @@ export function CreateTripModal({
         {error && <p className="text-xs text-[#8F3524] font-medium">{error}</p>}
 
         <div className="pt-2 flex gap-2.5">
-          <StickerButton type="submit" disabled={!dates.ok} variant="primary" size="md" className="flex-1">
-            创建并进入手账
+          <StickerButton type="submit" disabled={creating || !dates.ok} variant="primary" size="md" className="flex-1">
+            {creating ? '创建中…' : '创建并进入手账'}
           </StickerButton>
           <StickerButton
             type="button"

@@ -1,8 +1,7 @@
 import { buildPublicShare } from './utils/publicShare';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import type {
   ItineraryItem,
-  Member,
   ScreenId,
   Trip,
   UserRole,
@@ -19,6 +18,8 @@ import {
 import { mockCityCenter } from './data/mockPlaces';
 import { LoginTripListScreen } from './components/LoginTripListScreen';
 import { isRealMode } from './firebase/config';
+import { useAuth } from './firebase/AuthProvider';
+import { createTrip, setTripLocked, subscribeMyTrips, updateTripFields } from './firebase/trips';
 import {
   TravelDeskWorkspace,
   type PollProposalPayload,
@@ -74,6 +75,7 @@ function normalizeTripData(trip: Trip): Trip {
 }
 
 function loadInitialTrips(): Trip[] {
+  if (isRealMode) return [];
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return INITIAL_TRIPS;
@@ -88,19 +90,22 @@ function loadInitialTrips(): Trip[] {
 }
 
 export default function App() {
+  const { user } = useAuth();
+  const uid = user?.uid;
   const autostart =
     !isRealMode &&
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('autostart') === '1';
 
   const [isLoggedIn, setIsLoggedIn] = useState<boolean>(autostart);
-  const [role, setRole] = useState<UserRole>('organizer');
+  const [demoRole, setRole] = useState<UserRole>('organizer');
   const [trips, setTrips] = useState<Trip[]>(loadInitialTrips);
-  const [activeTripId, setActiveTripId] = useState<string>(INITIAL_TRIPS[0].id);
-  const [screen, setScreen] = useState<ScreenId>(autostart ? 'P2' : 'P1');
+  const [activeTripId, setActiveTripId] = useState(isRealMode ? '' : INITIAL_TRIPS[0].id);
+  const [requestedScreen, setScreen] = useState<ScreenId>(autostart ? 'P2' : 'P1');
 
   // Modals
   const [showCreateTrip, setShowCreateTrip] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [showInviteJoin, setShowInviteJoin] = useState(false);
   const [showAlbumNotice, setShowAlbumNotice] = useState(false);
   const [showLockConfirm, setShowLockConfirm] = useState(false);
@@ -120,6 +125,23 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!isRealMode || !uid) return;
+    return subscribeMyTrips(uid, incoming => {
+      setTrips(previous => {
+        // Desk contents stay local across trip and member snapshots.
+        const local = new Map(previous.map(trip => [trip.id, trip]));
+        return incoming.map(trip => {
+          const old = local.get(trip.id);
+          if (!old) return trip;
+          const { items, polls, memos, dailyNotes } = old;
+          return { ...trip, items, polls, memos, dailyNotes };
+        });
+      });
+    }, () => setToast('无法读取行程，请稍后重试'));
+  }, [uid]);
+
+  useEffect(() => {
+    if (isRealMode) return;
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(trips));
     } catch {
@@ -137,24 +159,13 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  const activeTrip = useMemo(
-    () => trips.find((t) => t.id === activeTripId) ?? trips[0],
-    [trips, activeTripId]
-  );
-
-  // Current acting member based on switched demo role
-  const currentMember: Member = useMemo(() => {
-    if (role === 'organizer') {
-      return (
-        activeTrip.members.find((m) => m.role === 'organizer') ??
-        activeTrip.members[0]
-      );
-    }
-    return (
-      activeTrip.members.find((m) => m.role === 'friend') ??
-      activeTrip.members[0]
-    );
-  }, [activeTrip, role]);
+  const activeTrip = trips.find(t => t.id === activeTripId) ?? trips[0];
+  const currentMember = activeTrip?.members.find(m => isRealMode ? m.id === uid : m.role === demoRole)
+    ?? activeTrip?.members[0];
+  const role = isRealMode ? currentMember?.role : demoRole;
+  // Never open a different trip while waiting for the new trip's first snapshot.
+  const screen = isRealMode && (activeTrip?.id !== activeTripId || currentMember?.id !== uid)
+    ? 'P1' : requestedScreen;
 
   const updateActiveTrip = (updater: (trip: Trip) => Trip) => {
     setTrips((prev) =>
@@ -183,17 +194,38 @@ export default function App() {
   };
 
   const handleSelectTrip = (tripId: string) => {
+    // The previous trip may have disappeared while a dialog was open.
+    if (isRealMode) {
+      setShowLockConfirm(false);
+      setShowAlbumNotice(false);
+      setItemModalState(state => ({ ...state, open: false, editingItem: null }));
+    }
     setActiveTripId(tripId);
     setScreen('P2');
   };
 
-  const handleCreateTrip = (input: {
+  const handleCreateTrip = async (input: {
     title: string;
     destination: string;
     startDate: string;
     endDate: string;
     daysCount: number;
   }) => {
+    if (isRealMode) {
+      if (!user || creating) return;
+      setCreating(true);
+      try {
+        const id = await createTrip(user, input);
+        setShowCreateTrip(false);
+        handleSelectTrip(id);
+        showToast(`已创建新行程「${input.title}」`);
+      } catch {
+        showToast('创建行程失败，请稍后重试');
+      } finally {
+        setCreating(false);
+      }
+      return;
+    }
     const center = mockCityCenter(input.destination);
     const newTrip: Trip = {
       id: `trip-${Date.now()}`,
@@ -264,7 +296,17 @@ export default function App() {
     showToast(`已创建新行程「${newTrip.title}」`);
   };
 
-  const handleUpdateTripMeta = (patch: TripMetaUpdatePayload) => {
+  const handleUpdateTripMeta = async (patch: TripMetaUpdatePayload) => {
+    if (isRealMode) {
+      if (role !== 'organizer' || activeTrip.status === 'locked') return;
+      try {
+        await updateTripFields(activeTrip.id, patch);
+        showToast('已更新旅行资料');
+      } catch {
+        showToast('更新行程失败，请稍后重试');
+      }
+      return;
+    }
     updateActiveTrip((trip) => {
       if (trip.status === 'locked') return trip;
       const nextDest = patch.destination.trim() || trip.destination;
@@ -476,7 +518,18 @@ export default function App() {
     });
   };
 
-  const handleConfirmLockTrip = () => {
+  const handleConfirmLockTrip = async () => {
+    if (isRealMode) {
+      if (role !== 'organizer') return;
+      setShowLockConfirm(false);
+      try {
+        await setTripLocked(activeTrip.id, true);
+        showToast('行程已锁定为只读历史记录');
+      } catch {
+        showToast('锁定行程失败，请稍后重试');
+      }
+      return;
+    }
     updateActiveTrip((trip) => ({
       ...trip,
       status: 'locked',
@@ -592,6 +645,7 @@ export default function App() {
       {/* Modals */}
       {showCreateTrip && (
         <CreateTripModal
+          creating={creating}
           onClose={() => setShowCreateTrip(false)}
           onCreate={handleCreateTrip}
         />
@@ -610,14 +664,14 @@ export default function App() {
         />
       )}
 
-      {showAlbumNotice && (
+      {screen === 'P2' && showAlbumNotice && (
         <AlbumNoticeModal
           trip={activeTrip}
           onClose={() => setShowAlbumNotice(false)}
         />
       )}
 
-      {showLockConfirm && (
+      {screen === 'P2' && showLockConfirm && (
         <LockConfirmModal
           tripTitle={activeTrip.title}
           onClose={() => setShowLockConfirm(false)}
@@ -625,7 +679,7 @@ export default function App() {
         />
       )}
 
-      {itemModalState.open && (
+      {screen === 'P2' && itemModalState.open && (
         <AddOrEditItemModal
           mode={itemModalState.mode}
           daysCount={activeTrip.daysCount}
