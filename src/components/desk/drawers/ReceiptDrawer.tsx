@@ -15,7 +15,7 @@ export function ReceiptDrawer({
   onOpenAddItem,
   onFocusMapItem,
 }: DrawerProps) {
-  // Receipt states
+  const [perPerson, setPerPerson] = useState(false);
   const [receiptCurrency, setReceiptCurrency] = useState<string | undefined>(
     undefined
   );
@@ -34,15 +34,19 @@ export function ReceiptDrawer({
 
   const receiptFilteredItems = useMemo(() => {
     const sorted = sortItineraryItems(trip.items);
+    const matching = sorted.filter((it) => it.currency.trim().toUpperCase() === receiptSummary.currency && it.costAmount > 0);
     return receiptDayFilter === 'all'
-      ? sorted
-      : sorted.filter((it) => it.day === receiptDayFilter);
-  }, [trip.items, receiptDayFilter]);
+      ? matching
+      : matching.filter((it) => it.day === receiptDayFilter);
+  }, [trip.items, receiptDayFilter, receiptSummary.currency]);
 
   if (!shell) return null;
   const { originAnim, closeButton } = shell;
 
   const isLocked = trip.status === 'locked';
+
+  const amountForView = (amount: number) =>
+    formatCurrencyAmount(receiptSummary.currency, perPerson ? amount / Math.max(1, trip.members.length) : amount);
 
   return shell.render(
     <div
@@ -66,11 +70,11 @@ export function ReceiptDrawer({
 
         {/* Day Filter + Currency Toggle */}
         <div className="px-5 py-2.5 bg-[#F5EDDC]/70 border-b border-dashed border-[#49382C]/16 flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-1 flex-wrap">
+          <div className="flex w-full items-center gap-1 overflow-x-auto [&>button]:shrink-0">
             <button
               type="button"
               onClick={() => setReceiptDayFilter('all')}
-              className={`min-h-[30px] px-2.5 rounded-full text-[11px] font-semibold cursor-pointer ${
+              className={`min-h-11 px-2.5 rounded-full text-[11px] font-semibold cursor-pointer ${
                 receiptDayFilter === 'all'
                   ? 'bg-[#49382C] text-[#FBF7EE]'
                   : 'bg-[#FBF7EE] text-[#705C4E] border border-[#D8C4A4]'
@@ -83,9 +87,9 @@ export function ReceiptDrawer({
                 key={d}
                 type="button"
                 onClick={() => setReceiptDayFilter(d)}
-                className={`min-h-[30px] px-2.5 rounded-full font-mono text-[11px] font-semibold cursor-pointer ${
+                className={`size-11 px-2.5 rounded-full font-mono text-[11px] font-semibold cursor-pointer ${
                   receiptDayFilter === d
-                    ? 'bg-[#B85E47] text-[#FBF7EE]'
+                    ? 'bg-[#994933] text-[#FBF7EE]'
                     : 'bg-[#FBF7EE] text-[#705C4E] border border-[#D8C4A4]'
                 }`}
               >
@@ -94,14 +98,28 @@ export function ReceiptDrawer({
             ))}
           </div>
 
+          <div role="group" aria-label="预算显示方式" className="flex gap-1">
+            {[false, true].map((individual) => (
+              <button
+                key={String(individual)}
+                type="button"
+                aria-pressed={perPerson === individual}
+                onClick={() => setPerPerson(individual)}
+                className="min-h-11 px-3 rounded-lg text-xs font-bold text-[#49382C] aria-pressed:bg-[#49382C] aria-pressed:text-white cursor-pointer"
+              >
+                {individual ? '人均' : '总价'}
+              </button>
+            ))}
+          </div>
           {receiptSummary.availableCurrencies.length > 1 && (
-            <div className="inline-flex rounded-lg border border-[#D8C4A4] bg-[#FBF7EE] p-0.5">
+            <div className="inline-flex max-w-full overflow-x-auto rounded-lg border border-[#D8C4A4] bg-[#FBF7EE] p-0.5">
               {receiptSummary.availableCurrencies.map((c) => (
                 <button
                   key={c.currency}
                   type="button"
+                  aria-pressed={receiptSummary.currency === c.currency}
                   onClick={() => setReceiptCurrency(c.currency)}
-                  className={`px-2 py-0.5 rounded-md font-mono text-[11px] font-bold cursor-pointer ${
+                  className={`min-h-11 min-w-11 px-2 rounded-md font-mono text-[11px] font-bold cursor-pointer ${
                     receiptSummary.currency === c.currency
                       ? 'bg-[#49382C] text-[#FBF7EE]'
                       : 'text-[#7C6552]'
@@ -128,13 +146,13 @@ export function ReceiptDrawer({
               >
                 <span className="inline-flex items-center gap-1.5">
                   <span className="font-semibold">{row.label}</span>
-                  <span className="font-mono text-[10px] text-[#8A7462]">
+                  <span className="font-mono text-[11px] text-[#705C4E]">
                     ×{row.itemCount}
                   </span>
                 </span>
                 <span className="flex-1 mx-2 border-b border-dotted border-[#49382C]/22" />
                 <span className="font-mono font-bold tabular-nums">
-                  {formatCurrencyAmount(receiptSummary.currency, row.amount)}
+                  {amountForView(row.amount)}
                 </span>
               </div>
             ))}
@@ -144,23 +162,10 @@ export function ReceiptDrawer({
           <div className="rounded-xl bg-[#F5EDDC] border border-[#D8C4A4] p-3.5 space-y-2">
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-xs font-bold text-[#49382C]">
-                总计预算 TOTAL
+                {perPerson ? '人均预算' : '总价'}
               </span>
-              <span className="font-mono text-lg font-bold text-[#B85E47] tabular-nums">
-                {formatCurrencyAmount(
-                  receiptSummary.currency,
-                  receiptSummary.total
-                )}
-              </span>
-            </div>
-            <div className="flex items-baseline justify-between gap-2 text-xs text-[#705C4E]">
-              <span>人均预算（{trip.members.length} 人平摊）</span>
-              <span className="font-mono font-bold text-[#49382C] tabular-nums">
-                {formatCurrencyAmount(
-                  receiptSummary.currency,
-                  receiptSummary.perPerson
-                )}{' '}
-                / 人
+              <span className="font-mono text-lg font-bold text-[#994933] tabular-nums">
+                {formatCurrencyAmount(receiptSummary.currency, perPerson ? receiptSummary.perPerson : receiptSummary.total)}
               </span>
             </div>
             <div className="h-2 rounded-full bg-[#E5D7C0] overflow-hidden">
@@ -201,7 +206,7 @@ export function ReceiptDrawer({
                     </p>
                   </div>
                   <span className="font-mono text-xs font-bold text-[#49382C] tabular-nums shrink-0">
-                    {formatCurrencyAmount(it.currency, it.costAmount)}
+                    {amountForView(it.costAmount)}
                   </span>
                 </button>
               ))}
@@ -211,8 +216,8 @@ export function ReceiptDrawer({
 
         {/* Footer Action */}
         <div className="px-5 py-3 border-t border-dashed border-[#49382C]/18 flex items-center justify-between gap-2">
-          <span className="font-mono text-[10px] text-[#8A7462]">
-            点击明细可定位地图贴纸
+          <span className="font-mono text-[11px] text-[#705C4E]">
+            仅供估算，不作分账
           </span>
           {!isLocked && (
             <button
@@ -221,7 +226,7 @@ export function ReceiptDrawer({
                 onClose();
                 onOpenAddItem();
               }}
-              className="min-h-[38px] px-3.5 rounded-xl bg-[#B85E47] text-[#FBF7EE] hover:bg-[#A04E39] text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+              className="min-h-11 px-3.5 rounded-xl bg-[#994933] text-[#FBF7EE] hover:bg-[#A04E39] text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>记一笔开销</span>

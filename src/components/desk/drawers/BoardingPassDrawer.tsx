@@ -22,15 +22,6 @@ import {
 } from '../../../utils/tripTicketMeta';
 import type { DrawerProps } from '../DeskModuleDrawers';
 
-const MEMBER_AVATAR_COLORS = [
-  '#B85E47',
-  '#C98B4B',
-  '#5C7756',
-  '#6B584C',
-  '#4C6D73',
-  '#9B6B56',
-];
-
 export function BoardingPassDrawer({
   shell,
   activeDrawer,
@@ -54,7 +45,6 @@ export function BoardingPassDrawer({
   const [draftStartDate, setDraftStartDate] = useState(trip.startDate);
   const [draftEndDate, setDraftEndDate] = useState(trip.endDate);
   const [draftMembers, setDraftMembers] = useState<Member[]>(trip.members);
-  const [newMemberName, setNewMemberName] = useState('');
 
   useEffect(() => {
     setDraftTitle(trip.title);
@@ -62,7 +52,6 @@ export function BoardingPassDrawer({
     setDraftStartDate(trip.startDate);
     setDraftEndDate(trip.endDate);
     setDraftMembers(trip.members);
-    setNewMemberName('');
     setEditingTripMeta(false);
   }, [trip.id, trip.title, trip.destination, trip.startDate, trip.endDate, trip.members, activeDrawer]);
 
@@ -81,24 +70,6 @@ export function BoardingPassDrawer({
 
   const previewDraftMeta = getTicketCountryMeta(draftDestination || trip.destination);
   const computedDraftDays = calculateTripDaysInclusive(draftStartDate, draftEndDate);
-
-  const handleAddDraftMember = () => {
-    const cleaned = newMemberName.trim();
-    if (!cleaned) return;
-    const nextColor =
-      MEMBER_AVATAR_COLORS[draftMembers.length % MEMBER_AVATAR_COLORS.length];
-    setDraftMembers((prev) => [
-      ...prev,
-      {
-        id: `m-custom-${Date.now()}`,
-        name: cleaned,
-        role: 'friend',
-        avatarBg: nextColor,
-        mockEmail: `${cleaned.toLowerCase()}.demo@friplan.example`,
-      },
-    ]);
-    setNewMemberName('');
-  };
 
   const handleSaveTripMetaForm = (e: React.FormEvent) => {
     e.preventDefault();
@@ -334,28 +305,21 @@ export function BoardingPassDrawer({
                     </span>
                   ))}
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="text"
-                    data-testid="trip-meta-add-member-input"
-                    value={newMemberName}
-                    onChange={(e) => setNewMemberName(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault();
-                        handleAddDraftMember();
-                      }
-                    }}
-                    placeholder="输入新旅伴昵称..."
-                    className="flex-1 h-8 px-2.5 rounded-lg bg-[#FCF8EE] border border-[#D8C4A4] text-xs text-[#3E2F25]"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleAddDraftMember}
-                    className="h-8 px-2.5 rounded-lg bg-[#49382C] text-[#FBF7EE] text-[11px] font-bold cursor-pointer"
-                  >
-                    + 添加旅伴
-                  </button>
+                <div className="rounded-xl border border-[#D8C4A4] bg-[#FCF8EE] p-3 text-xs text-[#49382C]">
+                  <p className="font-bold">邀请链接（示例）</p>
+                  <div className="flex items-center gap-2 my-1">
+                    <span className="flex-1 break-all font-mono">
+                      https://friplan.example/invite/{trip.inviteCode}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={onCopyInviteLink}
+                      className="min-h-11 px-3 rounded-lg bg-[#49382C] text-[#FBF7EE] font-bold cursor-pointer"
+                    >
+                      复制链接
+                    </button>
+                  </div>
+                  <p>好友通过链接加入时自行填写昵称。</p>
                 </div>
               </div>
 
