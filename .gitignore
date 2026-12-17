@@ -1,0 +1,27 @@
+# workflow v3 project .gitignore (add project-specific lines below)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+!app/debug.keystore
+id_rsa*
+id_ed25519*
+credentials.json
+client_secret*.json
+service-account*.json
+local.properties
+.npmrc
+.netrc
+.logs/
+node_modules/
+build/
+dist/
+.gradle/
+.idea/
+.vscode/
+*.log

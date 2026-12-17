@@ -1,0 +1,41 @@
+# Basic web CI (workflow v3). Copied into a project as .github/workflows/ci.yml by the controller (docs/v3-controller.md, Setup).
+# Installs from package-lock.json, then runs the build and test scripts if they exist. Read-only token.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Secret scan (gitleaks)
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz | tar -xz gitleaks
+          ./gitleaks git --no-banner --redact --exit-code 1 .
+      # Node steps are skipped until the scaffold adds package-lock.json (m-01).
+      - uses: actions/setup-node@v5
+        if: hashFiles('package-lock.json') != ''
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+        if: hashFiles('package-lock.json') != ''
+      - run: npm run build --if-present
+        if: hashFiles('package-lock.json') != ''
+      - run: npm test --if-present
+        if: hashFiles('package-lock.json') != ''
