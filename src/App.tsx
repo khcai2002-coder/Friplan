@@ -526,7 +526,7 @@ export default function App() {
         />
       )}
 
-      {(screen === 'P2' || screen === 'P3' || screen === 'P4' || screen === 'P5') && (
+      {screen === 'P2' && (
         <TravelDeskWorkspace
           trip={activeTrip}
           role={role}
@@ -641,7 +641,7 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] sm:max-w-md px-4 py-2.5 rounded-2xl bg-[#3B2E2A] text-[#FFFDF8] text-xs sm:text-sm font-medium shadow-xl border-2 border-[#FFFDF8] text-center"
+          className="pointer-events-none fixed bottom-5 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] sm:max-w-md px-4 py-2.5 rounded-2xl bg-[#3B2E2A] text-[#FFFDF8] text-xs sm:text-sm font-medium shadow-xl border-2 border-[#FFFDF8] text-center"
         >
           {toast}
         </div>

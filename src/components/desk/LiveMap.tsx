@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { GeoJSONSource, Map as LibreMap, Marker } from 'maplibre-gl';
+import type { GeoJSONSource, Map as LibreMap, MapMouseEvent, Marker } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { Check, ExternalLink, Minus, Plus, RotateCcw, Search, X } from 'lucide-react';
@@ -47,26 +47,26 @@ function fitStops(map: LibreMap, stops: Stop[], desktop: boolean, selected?: Iti
   const bounds = computeMapCameraFocus(selected ? [selected] : stops);
   const { clientHeight: height, clientWidth: width } = map.getContainer();
   if (!bounds || !height || !width) return;
-  const bottom = selected ? Math.min(455, height - 145) : 250;
+  const bottom = selected ? 120 + Math.min(202, height * 0.32) : 120;
   map.fitBounds(bounds, {
     padding: {
       top: Math.min(104, height * 0.26), bottom: Math.min(bottom, height * 0.66),
-      left: desktop ? 360 : 38, right: desktop ? 400 : 90,
+      left: desktop ? 320 : 38, right: desktop ? 320 : 38,
     },
     absolutePadding: true, maxZoom: 15.5, duration: 0,
   });
 }
 
 // Keep crowded stickers tappable while their stems stay anchored at the real stops.
-function spaceStickers(map: LibreMap, markers: Marker[]) {
+function spaceStickers(map: LibreMap, markers: Marker[], desktop: boolean) {
   const used: { x: number; y: number }[] = [];
   const { clientHeight: height, clientWidth: width } = map.getContainer();
   const offsets = [[0, 0], [0, -56], [0, 56], [-60, 0], [60, 0], [-60, -56], [60, -56], [0, -112]];
   for (const marker of markers) {
     const { x, y } = map.project(marker.getLngLat());
     const [dx, dy] = offsets.find(([a, b]) =>
-      (!a || (x + a >= 32 && x + a <= width - 88)) &&
-      (!b || (y + b >= 100 && y + b < height - 244)) &&
+      (!a || (x + a >= (desktop ? 310 : 32) && x + a <= width - (desktop ? 310 : 32))) &&
+      (!b || (y + b >= 90 && y + b < height - 115)) &&
       used.every(p => Math.abs(p.x - x - a) >= 54 || Math.abs(p.y - y - b) >= 50)
     ) ?? offsets[0];
     used.push({ x: x + dx, y: y + dy });
@@ -83,21 +83,12 @@ export function LiveMap({
   onToggleItemCompleted, onEditItem, onOpenPollFromMap, onSelectSearchPlace, dimmed, variant,
 }: LiveMapProps) {
   const container = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
   const [engine, setEngine] = useState<Engine>();
   const map = engine?.map;
   const desktop = variant === 'desktop';
   const overview = mapDayFilter === 'all';
 
-  // Both responsive stages are mounted. Only the visible stage needs a WebGL context.
   useEffect(() => {
-    const observer = new ResizeObserver(([entry]) => setVisible(entry.contentRect.width > 0));
-    observer.observe(container.current!);
-    return () => observer.disconnect();
-  }, []);
-
-  useEffect(() => {
-    if (!visible) return;
     let disposed = false;
     let instance: LibreMap | undefined;
     void import('maplibre-gl').then(lib => {
@@ -106,7 +97,12 @@ export function LiveMap({
       instance = new lib.Map({
         container: container.current!,
         style: import.meta.env.BASE_URL + 'map-style/paper.json',
-        attributionControl: { compact: false }, trackResize: true,
+        attributionControl: {
+          compact: false,
+          // Match paper.json so credits stay visible even before the tile source loads.
+          customAttribution: 'OpenFreeMap © OpenMapTiles Data from OpenStreetMap',
+        },
+        trackResize: true,
         dragRotate: false, pitchWithRotate: false, maxPitch: 0,
       });
       instance.touchZoomRotate.disableRotation();
@@ -117,7 +113,7 @@ export function LiveMap({
       setEngine(undefined);
       instance?.remove();
     };
-  }, [visible]);
+  }, []);
 
   const stops = useMemo(() => sortItineraryItems(trip.items)
     .filter(item => overview || item.day === mapDayFilter), [trip.items, mapDayFilter, overview]);
@@ -149,6 +145,25 @@ export function LiveMap({
   }, [map, stops]);
 
   useEffect(() => {
+    if (!map || !overview) return;
+    const openRoute = ({ point: { x, y }, originalEvent }: MapMouseEvent) => {
+      if (originalEvent.target !== map.getCanvas() || !map.getLayer('day-routes')) return;
+      // Prefer a direct hit before widening the target around the dashed line.
+      for (const radius of [2, 10, 20]) {
+        const [route] = map.queryRenderedFeatures(
+          [[x - radius, y - radius], [x + radius, y + radius]], { layers: ['day-routes'] }
+        );
+        if (route) {
+          onChangeMapDayFilter(Number(route.properties.day));
+          break;
+        }
+      }
+    };
+    map.on('click', openRoute);
+    return () => { map.off('click', openRoute); };
+  }, [map, overview, onChangeMapDayFilter]);
+
+  useEffect(() => {
     if (!map) return;
     const fit = () => fitStops(map, focus, desktop, selected);
     fit();
@@ -161,14 +176,14 @@ export function LiveMap({
     const { map, Marker } = engine;
     const markers = pins.map(({ item, element }) =>
       new Marker({ element, className: 'pointer-events-none' }).setLngLat(position(item)).addTo(map));
-    const arrange = () => spaceStickers(map, markers);
+    const arrange = () => spaceStickers(map, markers, desktop);
     arrange();
     map.on('moveend', arrange);
     return () => {
       map.off('moveend', arrange);
       markers.forEach(marker => marker.remove());
     };
-  }, [engine, pins]);
+  }, [engine, pins, desktop]);
 
   return (
     <section aria-label="行程地图" className="relative w-full h-full overflow-hidden bg-[#f3e9d2] text-[#49382c]">
@@ -193,7 +208,7 @@ export function LiveMap({
             }}
             style={{ transform: 'var(--shift)' }}
             className={`map-sticker-pin relative pointer-events-auto grid place-items-center size-11 rounded-full cursor-pointer
-              ${active ? 'bg-[#9e452f] text-white' : colorClass} ${tentative ? 'opacity-65' : ''}`}>
+              ${active ? 'bg-[#9e452f] text-white' : colorClass} ${tentative ? 'border-dashed' : ''}`}>
             <Icon className="size-5" />
             <span className="absolute -bottom-1 -left-1 rounded-full px-1 bg-[#624435] text-white text-[11px] font-bold">
               {poll ? '投票' : overview ? 'D' + item.day : `D${item.day}·${idx + 1}`}
@@ -203,14 +218,20 @@ export function LiveMap({
         </>, element, item.id);
       })}
 
-      <div className="absolute top-3 left-1/2 -translate-x-1/2 flex gap-2 w-[calc(100%-24px)] max-w-[384px] z-10">
+      <div className="absolute top-3 left-1/2 -translate-x-1/2 flex gap-2 w-[calc(100%-24px)] max-w-[424px] z-10">
         {!overview && <button type="button" data-testid="map-back-all-days" onClick={() => onChangeMapDayFilter('all')}
           className="shrink-0 rounded-full h-11 bg-[#fffaf0] px-3 font-bold shadow-md text-xs cursor-pointer">
           ← 返回全部天数 · D{mapDayFilter}
         </button>}
         {map && onSelectSearchPlace && <MapSearch key={trip.id} map={map} trip={trip} onPick={onSelectSearchPlace} />}
+        <svg viewBox="0 0 44 44" role="img" aria-label="正北朝上"
+          className="size-11 shrink-0 rounded-full bg-[#fffaf0] shadow-md">
+          <circle cx="22" cy="22" r="19" fill="none" stroke="#96724f" strokeDasharray="2 3" />
+          <path d="M22 6 28 22 22 20 16 22Z" fill="#a53e28" />
+          <path d="M22 38 28 22 22 24 16 22Z" fill="currentColor" />
+        </svg>
       </div>
-      <div className="absolute top-[72px] right-3 lg:right-[330px] bg-[#fffaf0] rounded-xl shadow-md divide-y divide-[#49382c]/20 [&>button]:grid [&>button]:place-items-center [&>button]:size-11 [&>button]:cursor-pointer">
+      <div className="absolute bottom-10 left-1/2 -translate-x-1/2 flex bg-[#fffaf0] rounded-xl shadow-md divide-x divide-[#49382c]/20 [&>button]:grid [&>button]:place-items-center [&>button]:size-11 [&>button]:cursor-pointer">
         <button type="button" aria-label="放大地图" data-testid="map-zoom-in" onClick={() => map?.zoomIn()}><Plus size={19} /></button>
         <button type="button" aria-label="缩小地图" data-testid="map-zoom-out" onClick={() => map?.zoomOut()}><Minus size={19} /></button>
         <button type="button" aria-label="重置地图并显示全部地点" data-testid="map-zoom-reset"
@@ -218,7 +239,7 @@ export function LiveMap({
       </div>
       {selected && (
         <div role="dialog" aria-label={selected.title + ' 地点详情便签'}
-          className="absolute z-10 bottom-[220px] lg:bottom-10 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-[356px] max-h-[min(202px,32%)] overflow-auto rounded-xl shadow-xl bg-[#fffaf0] px-3 text-xs">
+          className="absolute z-10 bottom-24 left-1/2 -translate-x-1/2 w-[calc(100%-24px)] max-w-[356px] max-h-[min(202px,32%)] overflow-auto rounded-xl shadow-xl bg-[#fffaf0] px-3 text-xs">
           <div className="flex items-center justify-between gap-2">
             <strong className="font-serif text-base">{selected.title}</strong>
             <button className="grid size-11 shrink-0 place-items-center" aria-label="关闭地点详情便签" onClick={() => onSelectItem(null)}><X size={18} /></button>
@@ -236,8 +257,8 @@ export function LiveMap({
           </div>
         </div>
       )}
-      {desktop && !selected && <a className="absolute bottom-10 left-1/2 -translate-x-1/2 rounded-full bg-[#fffaf0] shadow-md px-4 py-3 text-sm"
-        href={buildGoogleMapsDirectionsUrl(stops, trip.destination)} target="_blank" rel="noopener noreferrer">Google Maps 路线</a>}
+      {desktop && !selected && <a className="absolute bottom-10 left-[calc(50%+80px)] rounded-full bg-[#fffaf0] shadow-md px-4 py-3 text-sm"
+        href={buildGoogleMapsDirectionsUrl(stops, trip.destination)} target="_blank" rel="noopener noreferrer">Google 地图路线</a>}
       {dimmed && <div aria-hidden className="absolute inset-0 bg-[#49382C]/22 pointer-events-none z-20" />}
     </section>
   );
@@ -257,7 +278,7 @@ function MapSearch({ map, trip, onPick }: { map: LibreMap; trip: Trip; onPick: N
       onSubmit={e => { e.preventDefault(); setTerm(query.trim()); }}
       onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setQuery(''); }}
       onKeyDown={e => { if (e.key === 'Escape') setQuery(''); }}>
-      <input aria-label="搜索地图地点" placeholder="搜索地点" value={query} className="pl-4 min-w-0 flex-1 rounded-full"
+      <input aria-label="搜索地图地点" placeholder="搜索地点" value={query} className="pl-4 min-w-0 flex-1 rounded-full text-base lg:text-sm placeholder:text-[#705C4E]"
         onChange={e => setQuery(e.target.value)} />
       <button className="size-11 grid place-items-center" aria-label="搜索地点"><Search size={17} /></button>
       {term.length >= MIN_PLACE_SEARCH_LENGTH && query.trim() === term && (

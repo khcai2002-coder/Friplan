@@ -1,7 +1,6 @@
 import React from 'react';
 import { Lock } from 'lucide-react';
 import type { Member, Trip, UserRole } from '../../types/trip';
-import { getTicketCountryMeta } from '../../utils/tripTicketMeta';
 
 interface DeskHeaderProps {
   trip: Trip;
@@ -86,160 +85,48 @@ function HandDrawnPaperPlane({ className = 'w-14 h-9' }: { className?: string })
   );
 }
 
-/**
- * Responsive Travel Desk Header matching the reference UI:
- * - Desktop: ~10% height (68px), Compass Logo + Brand + Subtitle + Paper Plane on left,
- *   Dynamic Trip Title in center, Member Avatars + Invite + Real-time Sync Status on right
- *   (No Search or Settings gear per user confirmation — Map Search lives above the map!).
- * - Mobile: Compact 56px strip with Compass Logo, Brand + short trip summary, Member Avatars, Sync status.
- */
 export function DeskHeader({
-  trip,
-  role,
-  currentMember,
-  onBackToTrips,
-  onToggleRole,
+  trip, role, currentMember, onBackToTrips, onToggleRole,
 }: DeskHeaderProps) {
-  const isLocked = trip.status === 'locked';
-  const meta = getTicketCountryMeta(trip.destination);
-  const mobileTripShort = `${meta.city || meta.country || trip.title} ${trip.daysCount}日`;
-
+  const identity = role === 'organizer' ? '发起人' : '同行朋友';
   return (
-    <header className="w-full shrink-0 bg-[#FAF5E8] border-b border-[#49382C]/14 z-30">
-      {/* ==================== DESKTOP HEADER (lg+) ==================== */}
-      <div className="hidden lg:grid grid-cols-[1fr_auto_1fr] items-center h-[68px] px-6 gap-4">
-        {/* Left: Compass Logo + Brand + Subtitle + Hand-Drawn Paper Plane */}
-        <div className="flex items-center gap-2.5 min-w-0">
-          <button
-            type="button"
-            data-testid="header-brand-back"
-            onClick={onBackToTrips}
-            title="返回全部行程票根列表"
-            className="inline-flex items-center gap-2.5 text-left group cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#B85E47]"
-          >
-            <VintageCompassLogo className="w-9 h-9 shrink-0" />
-            <div className="leading-tight">
-              <span className="block font-serif text-[21px] font-bold tracking-tight text-[#3E2F25] group-hover:text-[#B85E47] transition-colors">
-                Friplan 旅伴纪
-              </span>
-              <span className="block text-[11px] font-medium text-[#7B6756] tracking-wide">
-                旅行协作 · 旅伴纪
-              </span>
-            </div>
-          </button>
-          <HandDrawnPaperPlane className="w-14 h-9 shrink-0 -ml-0.5 mt-1 opacity-85" />
-        </div>
+    <header className="relative z-30 grid grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-cols-[1fr_2fr_1fr] items-center gap-2 h-15 lg:h-17 shrink-0 px-2 lg:px-6 bg-[#FAF5E8] border-b border-espresso/20 text-espresso">
+      <button type="button" onClick={onBackToTrips} data-testid="header-brand-back"
+        aria-label="返回全部行程列表" title="返回全部行程列表"
+        className="flex items-center justify-self-start justify-center min-h-11 min-w-11 gap-2 cursor-pointer">
+        <VintageCompassLogo />
+        <span className="hidden lg:block font-serif text-xl font-bold">Friplan 旅伴纪</span>
+        <HandDrawnPaperPlane className="hidden xl:block w-14 h-9" />
+      </button>
 
-        {/* Center: Dynamic Current Trip Name */}
-        <div className="text-center min-w-0 px-2">
-          <h1
-            data-testid="desktop-header-trip-title"
-            className="font-serif text-[20px] xl:text-[22px] font-bold text-[#3A2C22] tracking-wide truncate max-w-[440px]"
-          >
-            {trip.title}
-            <span className="mx-2 text-[#B89D7A]">·</span>
-            <span>{trip.daysCount}日旅伴计划</span>
-          </h1>
-        </div>
-
-        {/* Right: Member Avatars + Live Sync Status (Invite lives in expanded Boarding Pass) */}
-        <div className="flex flex-col items-end justify-center">
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              data-testid="header-role-switch"
-              onClick={onToggleRole}
-              title={`当前体验身份：${currentMember.name}（${role === 'organizer' ? '发起人' : '同行朋友'}），点击切换`}
-              aria-label={`当前身份：${currentMember.name}（${role === 'organizer' ? '发起人' : '同行朋友'}），点击切换演示身份`}
-              className="flex items-center -space-x-1.5 cursor-pointer hover:opacity-90 transition-opacity"
-            >
-              {trip.members.slice(0, 5).map((member) => {
-                const isActive = member.id === currentMember.id;
-                return (
-                  <span
-                    key={member.id}
-                    className={`w-7 h-7 rounded-full flex items-center justify-center text-[11px] font-bold text-[#FBF7EE] border-2 shadow-2xs ${
-                      isActive
-                        ? 'border-[#B85E47] ring-1 ring-[#B85E47]/40 z-10'
-                        : 'border-[#FAF5E8]'
-                    }`}
-                    style={{ backgroundColor: member.avatarBg }}
-                  >
-                    {member.name.slice(0, 1)}
-                  </span>
-                );
-              })}
-            </button>
-          </div>
-
-          <div className="mt-0.5 flex items-center gap-1.5 text-[11px] text-[#5C7756] font-medium">
-            {isLocked ? (
-              <span className="inline-flex items-center gap-1 text-[#705C4E]">
-                <Lock className="w-3 h-3" />
-                <span>已锁定归档 · 只读模式</span>
-              </span>
-            ) : (
-              <>
-                <span className="w-1.5 h-1.5 rounded-full bg-[#648E5E]" />
-                <span data-testid="desktop-header-sync-status">
-                  实时同步中 · {trip.members.length}人在线
-                </span>
-              </>
-            )}
-          </div>
+      <div className="min-w-0 lg:text-center">
+        <h1 className="flex items-baseline lg:justify-center gap-1.5 font-serif font-bold text-[15px] lg:text-xl">
+          <span className="truncate">{trip.title}</span>
+          <span className="shrink-0 text-sm">{trip.daysCount}日</span>
+        </h1>
+        <div className="flex lg:justify-center items-center gap-1.5 text-[11px] lg:text-xs text-[#405c3c]">
+          <span className="size-1.5 rounded-full bg-[#50784b]" />
+          <span>{trip.members.length}人在线 · 离线可用已同步</span>
         </div>
       </div>
 
-      {/* ==================== MOBILE COMPACT HEADER (<lg) ==================== */}
-      <div className="flex lg:hidden items-center justify-between h-[56px] px-3.5 gap-2">
-        <button
-          type="button"
-          data-testid="mobile-header-brand-back"
-          onClick={onBackToTrips}
-          aria-label="返回全部行程列表"
-          className="inline-flex items-center gap-2 min-w-0 text-left cursor-pointer"
-        >
-          <VintageCompassLogo className="w-8 h-8 shrink-0" />
-          <div className="min-w-0 leading-tight">
-            <span className="block font-serif text-[15px] font-bold text-[#3E2F25] truncate">
-              Friplan 旅伴纪
+      <button type="button" onClick={onToggleRole} data-testid="header-role-switch"
+        aria-label={`当前身份：${currentMember.name}（${identity}），点击切换演示身份`}
+        className="flex flex-col items-end justify-center justify-self-end min-h-11 min-w-11 cursor-pointer">
+        <span className="flex -space-x-1.5">
+          {trip.members.slice(0, 5).map(member => (
+            <span key={member.id} title={member.name}
+              className={`grid place-items-center size-6 lg:size-7 rounded-full text-[11px] font-bold text-white border-2
+                ${member.id === currentMember.id ? 'border-amber-200 z-10' : 'border-sand'}`}
+              style={{ backgroundColor: member.avatarBg, backgroundImage: 'linear-gradient(#311d1366, #311d1366)' }}>
+              {member.name.slice(0, 1)}
             </span>
-            <span
-              data-testid="mobile-header-summary"
-              className="block text-[11px] font-medium text-[#705C4E] truncate"
-            >
-              {mobileTripShort}
-            </span>
-          </div>
-        </button>
-
-        <div className="flex flex-col items-end shrink-0">
-          <button
-            type="button"
-            onClick={onToggleRole}
-            aria-label="切换体验身份"
-            className="flex items-center -space-x-1.5 cursor-pointer"
-          >
-            {trip.members.slice(0, 4).map((member) => (
-              <span
-                key={member.id}
-                className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-bold text-[#FBF7EE] border-2 ${
-                  member.id === currentMember.id
-                    ? 'border-[#B85E47] z-10'
-                    : 'border-[#FAF5E8]'
-                }`}
-                style={{ backgroundColor: member.avatarBg }}
-              >
-                {member.name.slice(0, 1)}
-              </span>
-            ))}
-          </button>
-          <span className="mt-0.5 inline-flex items-center gap-1 text-[10px] font-medium text-[#5C7756]">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#648E5E]" />
-            <span>{isLocked ? '已锁定' : '已同步'}</span>
-          </span>
-        </div>
-      </div>
+          ))}
+        </span>
+        <span className="inline-flex gap-1 items-center text-[11px] lg:text-xs mt-0.5">
+          {trip.status === 'locked' ? <><Lock size={12} />已锁定归档</> : trip.countdownLabel}
+        </span>
+      </button>
     </header>
   );
 }

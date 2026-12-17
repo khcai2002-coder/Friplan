@@ -207,7 +207,7 @@ export function LoginTripListScreen({
         <button
           type="button"
           onClick={onLogout}
-          className="min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-medium text-[#6E5D57] hover:text-[#3B2E2A] hover:bg-[#F5EDE0] inline-flex items-center gap-1.5 cursor-pointer"
+          className="min-h-11 px-3 py-1.5 rounded-xl text-xs font-medium text-[#6E5D57] hover:text-[#3B2E2A] hover:bg-[#F5EDE0] inline-flex items-center gap-1.5 cursor-pointer"
         >
           <LogOut className="w-3.5 h-3.5" />
           <span>返回登录页</span>
@@ -232,9 +232,9 @@ export function LoginTripListScreen({
               type="button"
               onClick={() => onChangeRole('organizer')}
               aria-pressed={role === 'organizer'}
-              className={`min-h-[36px] px-3.5 py-1 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-11 px-3.5 py-1 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 role === 'organizer'
-                  ? 'bg-[#C85A32] text-[#FFFDF8] shadow-sm'
+                  ? 'bg-terracotta-dark text-[#FFFDF8] shadow-sm'
                   : 'text-[#6E5D57] hover:text-[#3B2E2A]'
               }`}
             >
@@ -244,9 +244,9 @@ export function LoginTripListScreen({
               type="button"
               onClick={() => onChangeRole('friend')}
               aria-pressed={role === 'friend'}
-              className={`min-h-[36px] px-3.5 py-1 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`min-h-11 px-3.5 py-1 rounded-full text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 role === 'friend'
-                  ? 'bg-[#C85A32] text-[#FFFDF8] shadow-sm'
+                  ? 'bg-terracotta-dark text-[#FFFDF8] shadow-sm'
                   : 'text-[#6E5D57] hover:text-[#3B2E2A]'
               }`}
             >

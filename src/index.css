@@ -276,15 +276,16 @@
 
 /* Keep attribution clear of the phone deck and the desktop corner cards. */
 .live-map .maplibregl-ctrl-bottom-right {
-  bottom: 194px;
+  bottom: 4px;
   right: 50%;
   transform: translateX(50%);
   width: max-content;
   max-width: 100%;
   font-size: 11px;
 }
-@media (min-width: 64rem) {
-  .live-map .maplibregl-ctrl-bottom-right { bottom: 8px; }
+.live-map .maplibregl-ctrl-attrib {
+  background: #fffaf0;
+  color: #49382c;
 }
 
 /* Die-cut white border hand-drawn map sticker */

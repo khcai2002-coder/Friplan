@@ -1,6 +1,6 @@
 export type UserRole = 'organizer' | 'friend';
 
-export type ScreenId = 'P1' | 'P2' | 'P3' | 'P4' | 'P5' | 'PURE_SHARE';
+export type ScreenId = 'P1' | 'P2' | 'PURE_SHARE';
 
 export type TripStatus = 'active' | 'locked';
 
