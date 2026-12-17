@@ -19,7 +19,6 @@ import type {
   Trip,
   UserRole,
 } from '../../types/trip';
-import { resolveParchmentMap } from '../../data/mockTrips';
 import {
   MIN_PLACE_SEARCH_LENGTH,
   PLACE_SEARCH_DEBOUNCE_MS,
@@ -123,8 +122,6 @@ export function FoldedParchmentMap({
   dimmed = false,
   variant,
 }: FoldedParchmentMapProps) {
-  const mapSrc = resolveParchmentMap(trip.destination, trip.mapImage);
-
   // Map-top location search: 400ms debounced live suggestions (>= 2 chars, max 5 results) + Enter/submit
   const [searchQuery, setSearchQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
@@ -456,16 +453,6 @@ export function FoldedParchmentMap({
       }
     >
       <div className="relative w-full h-full parchment-map-fold">
-        {/* Authentic Hand-Drawn Watercolor Map Artwork (switches dynamically with destination) */}
-        <img
-          src={mapSrc}
-          data-testid="parchment-map-image"
-          alt={`${trip.title} 手绘水彩旅行地图`}
-          referrerPolicy="no-referrer"
-          draggable={false}
-          className="w-full h-full object-cover object-center pointer-events-none"
-        />
-
         {/* Gentle paper warmth & soft edge vignette */}
         <div
           aria-hidden="true"

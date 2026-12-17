@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { COVER_IMAGES } from '../data/mockTrips';
 import {
   Link2,
   LogOut,
@@ -59,7 +60,7 @@ export function LoginTripListScreen({
               <WashiTape position="top-right" />
               <div className="relative rounded-2xl overflow-hidden aspect-[16/10] bg-[#EFE3CE]">
                 <EditorialImage
-                  src="/src/assets/images/cover_lisbon_tram_1797360726103.jpg"
+                  src={COVER_IMAGES.lisbon}
                   alt="里斯本暖阳与黄色复古电车"
                   className="w-full h-full"
                 />

@@ -10,7 +10,6 @@ import type {
 import {
   COVER_IMAGES,
   INITIAL_TRIPS,
-  resolveParchmentMap,
 } from './data/mockTrips';
 import {
   applyPollVote,
@@ -37,16 +36,8 @@ const STORAGE_KEY = 'friplan_notebook_trips_v4';
 function normalizeTripData(trip: Trip): Trip {
   return {
     ...trip,
-    items: (trip.items ?? []).map((item) => {
-      const cleaned = { ...item } as ItineraryItem & { photo?: string };
-      delete cleaned.photo;
-      return cleaned;
-    }),
-    polls: (trip.polls ?? []).map((poll) => {
-      const cleaned = { ...poll } as typeof poll & { photo?: string };
-      delete cleaned.photo;
-      return cleaned;
-    }),
+    items: trip.items ?? [],
+    polls: trip.polls ?? [],
     memos: (trip.memos ?? []).map((memo) => {
       const legacy = memo as typeof memo & {
         completedById?: string;
@@ -210,7 +201,6 @@ export default function App() {
       countdownLabel: '新行程筹备中',
       status: 'active',
       coverImage: COVER_IMAGES.kyoto,
-      mapImage: resolveParchmentMap(input.destination),
       albumUrl: 'https://drive.example.com/friplan/new-trip-album',
       albumLabel: `${input.title} · 团队网盘相册（外链）`,
       inviteCode: `FRI-${Math.floor(1000 + Math.random() * 9000)}`,
@@ -283,7 +273,6 @@ export default function App() {
         endDate: patch.endDate || trip.endDate,
         daysCount: Math.max(1, patch.daysCount),
         members: patch.members.length > 0 ? patch.members : trip.members,
-        mapImage: resolveParchmentMap(nextDest),
       };
     });
     showToast(`已更新旅行资料并同步「${patch.destination}」手绘地图`);

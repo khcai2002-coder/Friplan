@@ -1,17 +1,9 @@
 import type { Trip } from '../types/trip';
+import lisbon from '../assets/images/cover_lisbon.jpg';
+import kyoto from '../assets/images/cover_kyoto.jpg';
+import penang from '../assets/images/cover_penang.jpg';
 
-export const COVER_IMAGES = {
-  lisbon: '/src/assets/images/cover_lisbon_tram_1797360726103.jpg',
-  kyoto: '/src/assets/images/cover_kyoto_autumn_1797360726629.jpg',
-  penang: '/src/assets/images/cover_penang_heritage_1797360727556.jpg',
-} as const;
-
-export const PARCHMENT_MAPS = {
-  lisbon: '/src/assets/images/map_parchment_lisbon_1797427968282.jpg',
-  kyoto: '/src/assets/images/map_parchment_kyoto_1797427968054.jpg',
-  penang: '/src/assets/images/map_parchment_penang_1797427970742.jpg',
-  generic: '/src/assets/images/map_parchment_generic_1797427969597.jpg',
-} as const;
+export const COVER_IMAGES = { lisbon, kyoto, penang } as const;
 
 export interface DestinationPreset {
   destination: string;
@@ -19,7 +11,6 @@ export interface DestinationPreset {
   city: string;
   airportCode: string;
   defaultCurrency: string;
-  mapImage: string;
 }
 
 export const DESTINATION_PRESETS: DestinationPreset[] = [
@@ -29,7 +20,6 @@ export const DESTINATION_PRESETS: DestinationPreset[] = [
     city: '里斯本',
     airportCode: 'LIS',
     defaultCurrency: 'EUR',
-    mapImage: PARCHMENT_MAPS.lisbon,
   },
   {
     destination: '日本 · 京都',
@@ -37,7 +27,6 @@ export const DESTINATION_PRESETS: DestinationPreset[] = [
     city: '京都',
     airportCode: 'KIX',
     defaultCurrency: 'JPY',
-    mapImage: PARCHMENT_MAPS.kyoto,
   },
   {
     destination: '马来西亚 · 槟城',
@@ -45,7 +34,6 @@ export const DESTINATION_PRESETS: DestinationPreset[] = [
     city: '槟城',
     airportCode: 'PEN',
     defaultCurrency: 'MYR',
-    mapImage: PARCHMENT_MAPS.penang,
   },
   {
     destination: '法国 · 巴黎',
@@ -53,36 +41,8 @@ export const DESTINATION_PRESETS: DestinationPreset[] = [
     city: '巴黎',
     airportCode: 'CDG',
     defaultCurrency: 'EUR',
-    mapImage: PARCHMENT_MAPS.generic,
   },
 ];
-
-export function resolveParchmentMap(destination: string, explicitMap?: string): string {
-  const lower = destination.toLowerCase();
-  if (lower.includes('里斯本') || lower.includes('葡萄牙') || lower.includes('lisbon')) {
-    return PARCHMENT_MAPS.lisbon;
-  }
-  if (
-    lower.includes('京都') ||
-    lower.includes('日本') ||
-    lower.includes('东京') ||
-    lower.includes('大阪') ||
-    lower.includes('kyoto') ||
-    lower.includes('japan')
-  ) {
-    return PARCHMENT_MAPS.kyoto;
-  }
-  if (
-    lower.includes('槟城') ||
-    lower.includes('马来西亚') ||
-    lower.includes('吉隆坡') ||
-    lower.includes('penang') ||
-    lower.includes('malaysia')
-  ) {
-    return PARCHMENT_MAPS.penang;
-  }
-  return explicitMap || PARCHMENT_MAPS.generic;
-}
 
 export const INITIAL_TRIPS: Trip[] = [
   {
@@ -95,7 +55,6 @@ export const INITIAL_TRIPS: Trip[] = [
     countdownLabel: '还有 12 天出发',
     status: 'active',
     coverImage: COVER_IMAGES.lisbon,
-    mapImage: PARCHMENT_MAPS.lisbon,
     albumUrl: 'https://drive.example.com/friplan/lisbon-2027-album',
     albumLabel: '里斯本4人共享云相册（外链）',
     inviteCode: 'FRI-LSB-2804',
@@ -469,7 +428,6 @@ export const INITIAL_TRIPS: Trip[] = [
     countdownLabel: '旅途中',
     status: 'active',
     coverImage: COVER_IMAGES.kyoto,
-    mapImage: PARCHMENT_MAPS.kyoto,
     albumUrl: 'https://drive.example.com/friplan/kyoto-autumn-album',
     albumLabel: '京都枫叶胶片共享相册（外链）',
     inviteCode: 'FRI-KYO-1126',
@@ -635,7 +593,6 @@ export const INITIAL_TRIPS: Trip[] = [
     countdownLabel: '旅程已结束',
     status: 'locked',
     coverImage: COVER_IMAGES.penang,
-    mapImage: PARCHMENT_MAPS.penang,
     albumUrl: 'https://drive.example.com/friplan/penang-2026-album',
     albumLabel: '槟城夏日胶片回忆相册（外链）',
     inviteCode: 'FRI-PNG-0818',

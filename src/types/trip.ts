@@ -117,7 +117,6 @@ export interface Trip {
   countdownLabel: string;
   status: TripStatus;
   coverImage: string;
-  mapImage?: string;
   albumUrl: string;
   albumLabel: string;
   inviteCode: string;

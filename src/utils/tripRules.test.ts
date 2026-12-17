@@ -32,7 +32,6 @@ import {
   generateBarcodeBars,
   getTicketCountryMeta,
 } from './tripTicketMeta.ts';
-import { PARCHMENT_MAPS, resolveParchmentMap } from '../data/mockTrips.ts';
 import type { Trip } from '../types/trip';
 
 const sampleTrip: Trip = {
@@ -302,19 +301,14 @@ test('calculateTripDaysInclusive computes inclusive trip duration safely', () =>
   assert.equal(calculateTripDaysInclusive('2027-06-18', '2027-06-12'), 1);
 });
 
-test('destination switching updates airportCode, cityEn, and watercolor parchment map', () => {
+test('destination switching updates airportCode and cityEn', () => {
   const lisbon = getTicketCountryMeta('葡萄牙 · 里斯本');
   assert.equal(lisbon.cityEn, 'LISBON');
   assert.equal(lisbon.airportCode, 'LIS');
-  assert.equal(resolveParchmentMap('葡萄牙 · 里斯本'), PARCHMENT_MAPS.lisbon);
 
   const kyoto = getTicketCountryMeta('日本 · 京都');
   assert.equal(kyoto.cityEn, 'KYOTO');
   assert.equal(kyoto.airportCode, 'KIX');
-  assert.equal(
-    resolveParchmentMap('日本 · 京都', PARCHMENT_MAPS.lisbon),
-    PARCHMENT_MAPS.kyoto
-  );
 
   const paris = getTicketCountryMeta('法国 · 巴黎');
   assert.equal(paris.cityEn, 'PARIS');
