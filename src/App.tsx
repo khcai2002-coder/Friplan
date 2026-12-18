@@ -13,6 +13,8 @@ import {
 } from './data/mockTrips';
 import {
   applyPollVote,
+  canDeleteTimelineItem,
+  canEditTripDetails,
   canEditTimelineItem,
   canLockTrip,
   sortItineraryItems,
@@ -183,7 +185,7 @@ export default function App() {
   // Never open a different trip while waiting for the new trip's first snapshot.
   const screen = isRealMode && (activeTrip?.id !== activeTripId || !currentMember)
     ? 'P1' : requestedScreen;
-  const canEdit = screen === 'P2' && role && canEditTimelineItem(role, activeTrip.status);
+  const canEdit = screen === 'P2' && role && canEditTripDetails(role, activeTrip.status);
   const canLock = screen === 'P2' && role && canLockTrip(role, activeTrip.status);
 
   const openTripId = isRealMode && screen !== 'P1' && !hash.startsWith('#/join') ? activeTripId : '';
@@ -206,7 +208,7 @@ export default function App() {
 
   const editingItem = activeTrip?.items.find(item => item.id === itemModalState.editingItem?.id);
   const canEditStop = role && editingItem &&
-    canEditTimelineItem(role, activeTrip.status, editingItem.addedBy, uid);
+    canEditTimelineItem(activeTrip.status);
 
   const updateActiveTrip = (updater: (trip: Trip) => Trip) => {
     setTrips((prev) =>
@@ -759,7 +761,7 @@ export default function App() {
           initialDay={itemModalState.initialDay}
           defaultSubmissionMode={itemModalState.defaultSubmit}
           onClose={() => setItemModalState((s) => ({ ...s, open: false }))}
-          onDeleteItem={isRealMode && editingItem && canEditStop ? () => {
+          onDeleteItem={isRealMode && editingItem && role && canDeleteTimelineItem(role, activeTrip.status, editingItem.addedBy, uid) ? () => {
             setItemModalState(s => ({ ...s, open: false }));
             deleteItem(activeTrip.id, editingItem.id)
               .then(() => showToast('已删除景点'))

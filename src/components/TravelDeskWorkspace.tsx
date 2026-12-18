@@ -251,9 +251,7 @@ export function TravelDeskWorkspace({
           data-testid={desktop ? 'desktop-map-stage' : 'mobile-fullscreen-stage'}
         >
           <LiveMap
-            memberId={currentMember.id}
             trip={trip}
-            role={role}
             mapDayFilter={mapDayFilter}
             onChangeMapDayFilter={handleChangeMapDayFilter}
             selectedItemId={selectedItemId}
