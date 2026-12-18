@@ -8,6 +8,7 @@ The [Firestore rules](../firestore.rules) enforce access even for requests made 
 - **Stops.** Only members can read `trips/{tripId}/items/{itemId}`. While active, members can add stops under their own UID and toggle `completed` on any stop. Only the adder or organizer can otherwise edit or delete a stop. The rules require the [stop fields](m-04.md#design-decisions) with their expected types and reject extra fields. Both `addedBy` and `createdAt` are immutable. Locked trips allow reads only for stops.
 - **Invites.** Anyone signed in can look up a known token. Only the trip organizer can create or delete an invite or update its `tripTitle` string. The app saves a rename and the invite title in one batch. Nobody can list invites.
 - **Trip lists.** Each account alone can read and write its own `users/{uid}/trips` entries. These shortcuts grant no trip access or role.
+- **Search.** Signed-in users can get `config/search`. Clients cannot list configs or write this document. Set `enabled` to false to hide search or `typing` to false to disable suggestions only. Missing settings default to enabled.
 - **Other paths.** All access is denied.
 
 ## Manual test

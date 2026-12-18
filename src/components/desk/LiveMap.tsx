@@ -7,25 +7,17 @@ import { StampButton } from './StampButton';
 import { Check, Clock, ExternalLink, MapPin, Minus, Plus, RotateCcw, Search, Tag, Wallet, X } from 'lucide-react';
 import { getDestinationPreset } from '../../data/destinations';
 import { splitDestination } from '../../utils/tripTicketMeta';
-import type { ItineraryIconKey, ItineraryItem, Trip, UserRole } from '../../types/trip';
-import { MIN_PLACE_SEARCH_LENGTH, PLACE_SEARCH_DEBOUNCE_MS, searchPlaces } from '../../utils/placeSearch';
+import type { ItineraryItem, Trip, UserRole } from '../../types/trip';
+import { isRealMode } from '../../firebase/config';
+import { createSearchClient, readSearchConfig } from '../../search/client';
+import type { Place } from '../../search/providers';
 import {
   buildGoogleMapsDirectionsUrl, canEditTimelineItem, computeMapCameraFocus,
   extractTextSegments, formatCurrencyAmount, getMapDisplayItems, sortItineraryItems,
 } from '../../utils/tripRules';
 import { resolveItineraryIcon } from '../ItineraryIcons';
 
-export interface PendingSearchPlace {
-  name: string;
-  area: string;
-  lat: number;
-  lng: number;
-  icon: ItineraryIconKey;
-}
-
-export type MapSearchSelection =
-  | { type: 'existing'; item: ItineraryItem }
-  | { type: 'new'; place: PendingSearchPlace };
+export type PendingSearchPlace = Place;
 
 interface LiveMapProps {
   trip: Trip;
@@ -38,7 +30,8 @@ interface LiveMapProps {
   onToggleItemCompleted: (itemId: string) => void;
   onEditItem: (item: ItineraryItem) => void;
   onOpenPollFromMap?: () => void;
-  onSelectSearchPlace?: (selection: MapSearchSelection) => void;
+  searchPreview?: Place;
+  onSelectSearchPlace?: (place: Place) => void;
   dimmed?: boolean;
   variant: 'desktop' | 'mobile';
 }
@@ -92,17 +85,9 @@ function spaceStickers(map: LibreMap, markers: Marker[], desktop: boolean) {
   }
 }
 
-export function LiveMap({
-  trip, role, memberId, mapDayFilter, onChangeMapDayFilter, selectedItemId, onSelectItem,
-  onToggleItemCompleted, onEditItem, onOpenPollFromMap, onSelectSearchPlace, dimmed, variant,
-}: LiveMapProps) {
+function usePaperMap() {
   const container = useRef<HTMLDivElement>(null);
-  const note = useRef<HTMLDivElement>(null);
   const [engine, setEngine] = useState<Engine>();
-  const map = engine?.map;
-  const desktop = variant === 'desktop';
-  const overview = mapDayFilter === 'all';
-
   useEffect(() => {
     let disposed = false;
     let instance: LibreMap | undefined;
@@ -130,6 +115,44 @@ export function LiveMap({
     };
   }, []);
 
+  return { container, engine };
+}
+
+function usePreviewPin(engine: Engine | undefined, point?: Stop) {
+  useEffect(() => {
+    if (!engine || !point) return;
+    const marker = new engine.Marker({ color: '#b44829' }).setLngLat(position(point)).addTo(engine.map);
+    marker.getElement().style.zIndex = '2';
+    return () => { marker.remove(); };
+  }, [engine, point]);
+}
+
+export function LocationPicker({ point, zoom, onPick }: {
+  point: Stop; zoom: number; onPick: (point: Stop) => void;
+}) {
+  const { container, engine } = usePaperMap();
+  usePreviewPin(engine, point);
+  useEffect(() => {
+    if (!engine) return;
+    const { map } = engine;
+    map.jumpTo({ center: position(point), zoom });
+    const listener = map.on('click', e => onPick(e.lngLat.wrap()));
+    return () => listener.unsubscribe();
+  }, [engine, point, zoom, onPick]);
+  return <div ref={container} className="live-map isolate w-full h-[55dvh]" />;
+}
+
+export function LiveMap({
+  trip, role, memberId, mapDayFilter, onChangeMapDayFilter, selectedItemId, onSelectItem,
+  onToggleItemCompleted, onEditItem, onOpenPollFromMap, searchPreview, onSelectSearchPlace, dimmed, variant,
+}: LiveMapProps) {
+  const { container, engine } = usePaperMap();
+  const note = useRef<HTMLDivElement>(null);
+  const map = engine?.map;
+  const desktop = variant === 'desktop';
+  const overview = mapDayFilter === 'all';
+
+  usePreviewPin(engine, searchPreview);
   const stops = useMemo(() => sortItineraryItems(trip.items)
     .filter(item => overview || item.day === mapDayFilter), [trip.items, mapDayFilter, overview]);
   const candidates = useMemo(() => trip.polls.filter(p => p.status === 'active' && p.day === mapDayFilter),
@@ -170,6 +193,15 @@ export function LiveMap({
     const recenter = overview && preset && lastOverviewDestination.current !== trip.destination;
     if (overview) lastOverviewDestination.current = trip.destination;
     const fit = () => {
+      if (searchPreview) {
+        // Keep the pin above the bottom sheet, including when the keyboard resizes the map.
+        const { height, top } = map.getContainer().getBoundingClientRect();
+        const visible = window.innerHeight * 0.35 - top;
+        map.easeTo({ center: position(searchPreview), zoom: 16, duration: 0,
+          padding: { top: 0, bottom: 0, left: 0, right: 0 },
+          offset: [0, Math.max(44, visible * 0.65) - height / 2] });
+        return;
+      }
       fitStops(map, recenter ? [] : focus, desktop, preset, selected);
       if (note.current && selected) {
         const available = map.project(position(selected)).y - NOTE_OFFSET - 68;
@@ -179,7 +211,7 @@ export function LiveMap({
     fit();
     map.on('resize', fit);
     return () => { map.off('resize', fit); };
-  }, [map, desktop, focus, selected, preset, trip.destination, overview]);
+  }, [map, desktop, focus, selected, preset, trip.destination, overview, searchPreview]);
 
   useLayoutEffect(() => {
     if (!map || !selected) return;
@@ -244,12 +276,12 @@ export function LiveMap({
         </>, element, item.id);
       })}
 
-      <div className="absolute top-3 left-1/2 -translate-x-1/2 flex gap-2 w-[calc(100%-24px)] max-w-[424px] z-10">
+      <div hidden={!!searchPreview} className="absolute top-3 left-1/2 -translate-x-1/2 flex gap-2 w-[calc(100%-24px)] max-w-[424px] z-10">
         {!overview && <button type="button" data-testid="map-back-all-days" onClick={() => onChangeMapDayFilter('all')}
           className="shrink-0 rounded-full h-11 bg-[#fffaf0] px-3 font-bold shadow-md text-xs cursor-pointer">
           ← 返回全部天数 · D{mapDayFilter}
         </button>}
-        {map && onSelectSearchPlace && <MapSearch key={trip.id} map={map} trip={trip} onPick={onSelectSearchPlace} />}
+        {map && onSelectSearchPlace && <MapSearch key={trip.id} onPick={onSelectSearchPlace} />}
         <svg viewBox="0 0 44 44" role="img" aria-label="正北朝上"
           className="size-11 shrink-0 rounded-full bg-[#fffaf0] shadow-md">
           <circle cx="22" cy="22" r="19" fill="none" stroke="#96724f" strokeDasharray="2 3" />
@@ -314,37 +346,76 @@ export function LiveMap({
   );
 }
 
-function MapSearch({ map, trip, onPick }: { map: LibreMap; trip: Trip; onPick: NonNullable<LiveMapProps['onSelectSearchPlace']> }) {
-  const [query, setQuery] = useState('');
-  const [term, setTerm] = useState('');
+export function MapSearch({ onPick, field }: {
+  onPick: (place: Place) => void;
+  field?: { value: string; onChange: (value: string) => void };
+}) {
+  const [client, setClient] = useState<ReturnType<typeof createSearchClient>>();
+  const [mapQuery, setMapQuery] = useState('');
+  const query = field?.value ?? mapQuery;
+  const [results, setResults] = useState<Place[]>([]);
+  const [message, setMessage] = useState('');
   useEffect(() => {
-    const timer = window.setTimeout(() => setTerm(query.trim()), PLACE_SEARCH_DEBOUNCE_MS);
-    return () => window.clearTimeout(timer);
-  }, [query]);
-  const results = searchPlaces(term, trip.destination);
-  const choices = results.length ? results : [{ name: term, area: trip.destination, icon: 'pin' as const, lat: undefined, lng: undefined }];
+    let disposed = false;
+    void readSearchConfig(isRealMode).then(config => {
+      if (!disposed && config.enabled) setClient(createSearchClient(config));
+    }).catch(() => { /* Keep search hidden if the switches cannot be read. */ });
+    return () => { disposed = true; };
+  }, []);
+  useEffect(() => client?.cancel, [client]);
+
+  if (!client && !field) return null;
+  function clear() {
+    client?.cancel();
+    setMapQuery('');
+    setResults([]);
+    setMessage('');
+  }
+  function submit() {
+    if (!client) return;
+    setResults([]);
+    setMessage('搜索中…');
+    client.submit(query, places => {
+      setResults(places);
+      setMessage(places.length ? '' : query.trim() ? '暂无结果，请稍后重试' : '请输入地点名称');
+    });
+  }
   return (
-    <form className="relative flex flex-1 min-w-0 h-11 rounded-full shadow-md bg-[#fffaf0] text-sm"
-      onSubmit={e => { e.preventDefault(); setTerm(query.trim()); }}
-      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) setQuery(''); }}
-      onKeyDown={e => { if (e.key === 'Escape') setQuery(''); }}>
-      <input aria-label="搜索地图地点" placeholder="搜索地点" value={query} className="pl-4 min-w-0 flex-1 rounded-full text-base lg:text-sm placeholder:text-[#705C4E]"
-        onChange={e => setQuery(e.target.value)} />
-      <button className="size-11 grid place-items-center" aria-label="搜索地点"><Search size={17} /></button>
-      {term.length >= MIN_PLACE_SEARCH_LENGTH && query.trim() === term && (
-        <div className="absolute top-12 w-full bg-[#fffaf0] rounded-xl shadow-lg max-h-[40dvh] overflow-auto">
-          {choices.map(place => (
-            <button type="button" key={place.name} className="block min-h-11 p-2 text-left w-full" onMouseDown={e => e.preventDefault()}
-              onClick={() => {
-                const { lng, lat } = map.getCenter();
-                onPick({ type: 'new', place: { ...place, lng: place.lng ?? lng, lat: place.lat ?? lat } });
-                setQuery('');
-              }}>
-              {place.name} · {place.area}{place.lat == null ? '（地图中心）' : ''}
+    <div role="search" className={field ? 'text-sm' : 'relative flex flex-1 min-w-0 h-11 rounded-full shadow-md bg-[#fffaf0] text-sm'}
+      onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) clear(); }}
+      onKeyDown={e => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) clear(); }}>
+      <div className={field ? 'flex min-h-11 rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/20 focus-within:border-[#C85A32]' : 'contents'}>
+        <input id={field ? 'item-location' : undefined} aria-label={field ? undefined : '搜索地图地点'}  
+          placeholder={field ? '输入地点或地址' : '搜索地点'} value={query} enterKeyHint="search"  
+          onKeyDown={e => {  
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) {  
+              e.preventDefault();  
+              submit();  
+            }  
+          }}  
+          className="pl-4 min-w-0 flex-1 rounded-full text-base lg:text-sm placeholder:text-[#705C4E]"  
+          onChange={e => {  
+            if (field) field.onChange(e.target.value);  
+            else setMapQuery(e.target.value);  
+            setResults([]);  
+            setMessage('');  
+            client?.suggest(e.target.value, setResults);  
+          }} />  
+        {client && <button type="button" onClick={submit} className="size-11 grid place-items-center" aria-label="搜索地点" onMouseDown={e => e.preventDefault()}><Search size={17} /></button>}
+      </div>
+      {(results.length > 0 || message) && (
+        <div className={`${field ? '' : 'absolute top-12'} w-full bg-[#fffaf0] rounded-xl shadow-lg max-h-[40dvh] overflow-auto overscroll-contain`}>
+          <p className="sticky top-0 bg-[#fffaf0] px-2 py-1 text-[11px]">© OpenStreetMap contributors · Photon · Nominatim</p>
+          {message && <p role="status" className="p-2">{message}</p>}
+          {results.map((place, index) => (
+            <button type="button" key={index} className="block min-h-11 p-2 text-left w-full hover:bg-[#f4ead8]"
+              onMouseDown={e => e.preventDefault()} onClick={() => { clear(); onPick(place); }}>
+              <strong>{place.name}</strong>
+              <span className="block text-xs">{place.address}</span>
             </button>
           ))}
         </div>
       )}
-    </form>
+    </div>
   );
 }

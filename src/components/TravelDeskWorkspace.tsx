@@ -11,7 +11,6 @@ import { DeskHeader } from './desk/DeskHeader';
 import { DeskObjects } from './desk/DeskObjects';
 import {
   LiveMap,
-  type MapSearchSelection,
   type PendingSearchPlace,
 } from './desk/LiveMap';
 import {
@@ -44,6 +43,7 @@ export interface PollProposalPayload {
 
 interface TravelDeskWorkspaceProps {
   trip: Trip;
+  searchPreview?: PendingSearchPlace;
   isEditingItem: boolean;
   role: UserRole;
   currentMember: Member;
@@ -75,6 +75,7 @@ interface TravelDeskWorkspaceProps {
 
 export function TravelDeskWorkspace({
   trip,
+  searchPreview,
   isEditingItem,
   role,
   currentMember,
@@ -229,19 +230,6 @@ export function TravelDeskWorkspace({
     setActiveDrawer(null);
   };
 
-  const handleSelectSearchPlace = (selection: MapSearchSelection) => {
-    if (selection.type === 'existing') {
-      setMapDayFilter(selection.item.day);
-      setSelectedItemId(selection.item.id);
-      setPlannerInitialMode('schedule');
-      setActiveDrawer('planner');
-      return;
-    }
-    if (trip.status !== 'locked') {
-      onOpenAddItem(mapDayFilter === 'all' ? 1 : mapDayFilter, selection.place);
-    }
-  };
-
   const handleFocusItemFromPlannerOrReceipt = (itemId: string, day: number) => {
     setMapDayFilter(day);
     setSelectedItemId(itemId);
@@ -273,7 +261,11 @@ export function TravelDeskWorkspace({
             onToggleItemCompleted={onToggleItemCompleted}
             onEditItem={onEditItem}
             onOpenPollFromMap={() => openPlanner('polls')}
-            onSelectSearchPlace={handleSelectSearchPlace}
+            searchPreview={searchPreview}
+            onSelectSearchPlace={trip.status === 'locked' ? undefined : place => {
+              setSelectedItemId(null);
+              onOpenAddItem(mapDayFilter === 'all' ? 1 : mapDayFilter, place);
+            }}
             dimmed={activeDrawer !== null}
             variant={desktop ? 'desktop' : 'mobile'}
           />

@@ -1,6 +1,9 @@
-import type { PendingSearchPlace } from './desk/LiveMap';
+import { LocationPicker, MapSearch, type PendingSearchPlace } from './desk/LiveMap';
+import { stopFields } from '../search/providers';
+import { isRealMode } from '../firebase/config';
+import { createSearchClient, readSearchConfig } from '../search/client';
 import { DestinationFields } from './DestinationFields';
-import { formatDestination } from '../utils/tripTicketMeta';
+import { formatDestination, splitDestination } from '../utils/tripTicketMeta';
 import { validateTripDates } from '../utils/tripDates';
 import React, { useEffect, useState } from 'react';
 import {
@@ -9,30 +12,28 @@ import {
   FolderOpen,
   Link2,
   Lock,
-  MapPin,
   X,
 } from 'lucide-react';
 import type { ItineraryIconKey, ItineraryItem, Trip } from '../types/trip';
 import {
   buildGoogleMapsSearchUrl,
-  filterPlaceSuggestions,
-  mockCityCenter,
-  type PlaceSuggestion,
 } from '../data/mockPlaces';
 import {
   getCategoryForIcon,
   getDefaultIconForCategory,
   ITINERARY_ICON_OPTIONS,
 } from './ItineraryIcons';
-import { previewProjection } from '../utils/tripRules';
+import { getDestinationPreset } from '../data/destinations';
 import { StickerButton } from './NotebookDecor';
 
 function ModalBackdrop({
   title,
+  showMapPreview = false,
   onClose,
   children,
 }: {
   title: string;
+  showMapPreview?: boolean;
   onClose: () => void;
   children: React.ReactNode;
 }) {
@@ -52,9 +53,10 @@ function ModalBackdrop({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
+      style={showMapPreview ? { alignItems: 'flex-end', backdropFilter: 'none', backgroundColor: '#2b1f1b22' } : undefined}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#2B1F1B]/45 backdrop-blur-[2px] p-0 sm:p-4"
     >
-      <div className="w-full sm:max-w-lg bg-[#FFFDF8] border-t-2 sm:border-2 border-[#3B2E2A]/20 rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div style={showMapPreview ? { maxHeight: '65dvh' } : undefined} className="w-full sm:max-w-lg bg-[#FFFDF8] border-t-2 sm:border-2 border-[#3B2E2A]/20 rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[88vh] flex flex-col overflow-hidden">
         <div className="px-5 pt-4 pb-3 border-b border-dashed border-[#3B2E2A]/15 flex items-center justify-between gap-2">
           <h2 className="font-serif text-lg font-bold text-[#3B2E2A]">{title}</h2>
           <button
@@ -292,17 +294,41 @@ export function AddOrEditItemModal({
   const [title, setTitle] = useState(initialItem?.title ?? initialPlace?.name ?? '');
   const [day, setDay] = useState(initialItem?.day ?? initialDay);
   const [time, setTime] = useState(initialItem?.time ?? '10:30');
-  const [location, setLocation] = useState(initialItem?.location ?? (initialPlace?.area || initialPlace?.name || ''));
+  const [location, setLocation] = useState(initialItem?.location ?? (initialPlace?.address || initialPlace?.name || ''));
   const [selectedIcon, setSelectedIcon] = useState<ItineraryIconKey>(
-    initialItem?.icon ?? initialPlace?.icon ??
+    initialItem?.icon ?? (initialPlace && getDefaultIconForCategory(initialPlace.category)) ??
       (initialItem ? getDefaultIconForCategory(initialItem.category) : 'camera')
   );
-  const center = mockCityCenter(destination);
+  const center = getDestinationPreset(splitDestination(destination));
   const [lat, setLat] = useState(initialItem?.lat ?? initialPlace?.lat ?? center?.lat ?? existingItems[0]?.lat ?? 0);
   const [lng, setLng] = useState(initialItem?.lng ?? initialPlace?.lng ?? center?.lng ?? existingItems[0]?.lng ?? 0);
-  const [preview, setPreview] = useState(() => previewProjection([...existingItems, { lat, lng }]));
   const [pinPlaced, setPinPlaced] = useState<boolean>(Boolean(initialItem || initialPlace));
-  const [showSuggestions, setShowSuggestions] = useState<boolean>(false);
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<{ lat: number; lng: number }>();
+  const manualTitle = React.useRef(Boolean(initialItem));
+  const manualIcon = React.useRef(Boolean(initialItem));
+  const fillPlace = React.useCallback((place: PendingSearchPlace) => {
+    const fields = stopFields(place, manualTitle.current, manualIcon.current);
+    setLocation(fields.location);
+    if (fields.title !== undefined) setTitle(fields.title);
+    if (fields.category) setSelectedIcon(getDefaultIconForCategory(fields.category));
+  }, []);
+  useEffect(() => {
+    if (!picked) return;
+    let disposed = false;
+    let client: ReturnType<typeof createSearchClient> | undefined;
+    void readSearchConfig(isRealMode).then(config => {
+      if (disposed) return;
+      client = createSearchClient(config);
+      client.reverse(picked.lat, picked.lng, document.documentElement.lang, place => {
+        if (place) fillPlace(place);
+      });
+    }).catch(() => {}); // Keep coordinates if search config is unavailable.
+    return () => {
+      disposed = true;
+      client?.cancel();
+    };
+  }, [picked, fillPlace]);
   const [costAmount, setCostAmount] = useState(
     initialItem ? String(initialItem.costAmount) : '30'
   );
@@ -313,32 +339,21 @@ export function AddOrEditItemModal({
   const [description, setDescription] = useState(initialItem?.description ?? '');
   const [error, setError] = useState('');
 
-  const suggestions = filterPlaceSuggestions(destination, location);
-  const otherItems = existingItems.filter((it) => it.id !== initialItem?.id);
-
-  const handlePickSuggestion = (place: PlaceSuggestion) => {
-    setLocation(`${place.name} · ${place.area}`);
-    if (!title.trim()) {
-      setTitle(place.name);
-    }
-    setSelectedIcon(place.icon);
-    const point = { lat: place.lat ?? preview.lat(50), lng: place.lng ?? preview.lng(50) };
-    setLat(point.lat);
-    setLng(point.lng);
-    setPreview(previewProjection([...existingItems, point]));
-    setPinPlaced(true);
-    setShowSuggestions(false);
-  };
-
-  const handleMiniMapClick = (e: React.MouseEvent<SVGSVGElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const rawX = ((e.clientX - rect.left) / rect.width) * 100;
-    const rawY = ((e.clientY - rect.top) / rect.height) * 100;
-    setLng(preview.lng(Math.round(Math.max(10, Math.min(90, rawX)))));
-    setLat(preview.lat(Math.round(Math.max(14, Math.min(86, rawY)))));
-    setPinPlaced(true);
-  };
+  if (picking) return (
+    <ModalBackdrop title="点击地图选择落点" onClose={() => setPicking(false)}>
+      <LocationPicker point={{ lat, lng }} zoom={pinPlaced ? 16 : center?.zoom ?? (existingItems.length ? 13 : 1)}
+        onPick={point => {
+          setLat(point.lat);
+          setLng(point.lng);
+          setLocation(point.lat.toFixed(5) + ', ' + point.lng.toFixed(5));
+          if (!manualTitle.current) setTitle('');
+          if (!manualIcon.current) setSelectedIcon('camera');
+          setPicked(point);
+          setPinPlaced(true);
+          setPicking(false);
+        }} />
+    </ModalBackdrop>
+  );
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -383,6 +398,7 @@ export function AddOrEditItemModal({
 
   return (
     <ModalBackdrop
+      showMapPreview={Boolean(initialPlace)}
       title={mode === 'edit' ? '编辑行程事项' : '添加景点 / 发起24小时投票'}
       onClose={onClose}
     >
@@ -425,7 +441,7 @@ export function AddOrEditItemModal({
             id="item-title"
             type="text"
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => { manualTitle.current = true; setTitle(e.target.value); }}
             placeholder="例如：粉色街角早午餐馆"
             className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/20 text-sm text-[#3B2E2A] focus:outline-none focus:border-[#C85A32]"
           />
@@ -496,7 +512,7 @@ export function AddOrEditItemModal({
                 <button
                   key={opt.key}
                   type="button"
-                  onClick={() => setSelectedIcon(opt.key)}
+                  onClick={() => { manualIcon.current = true; setSelectedIcon(opt.key); }}
                   aria-pressed={active}
                   className={`min-h-11 px-2.5 py-1.5 rounded-xl border flex items-center justify-center gap-1.5 text-xs font-medium cursor-pointer transition-colors ${
                     active
@@ -512,7 +528,6 @@ export function AddOrEditItemModal({
           </div>
         </div>
 
-        {/* Location Search + Interactive Mini-Map Pin Picker */}
         <div className="space-y-2">
           <div className="flex items-center justify-between gap-2">
             <label
@@ -534,161 +549,23 @@ export function AddOrEditItemModal({
             )}
           </div>
 
-          <div className="relative">
-            <MapPin className="w-4 h-4 text-[#C85A32] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              id="item-location"
-              type="text"
-              value={location}
-              onFocus={() => setShowSuggestions(true)}
-              onChange={(e) => {
-                setLocation(e.target.value);
-                setShowSuggestions(true);
-              }}
-              placeholder={`输入或选择 ${destination} 地标，如：贝伦塔、Time Out Market...`}
-              className="w-full min-h-[44px] pl-9 pr-3.5 rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/20 text-sm text-[#3B2E2A] focus:outline-none focus:border-[#C85A32]"
-            />
-          </div>
+          <MapSearch
+            field={{ value: location, onChange: value => { setPicked(undefined); setLocation(value); } }}
+            onPick={place => {
+              setPicked(undefined);
+              setLat(place.lat);
+              setLng(place.lng);
+              setPinPlaced(true);
+              fillPlace(place);
+            }}
+          />
 
-          {/* Local Place Candidate Suggestions */}
-          {showSuggestions && suggestions.length > 0 && (
-            <div
-              role="listbox"
-              aria-label="推荐地点列表"
-              data-testid="location-suggestions"
-              className="rounded-xl bg-[#FFFDF8] border border-[#3B2E2A]/18 shadow-sm divide-y divide-dashed divide-[#3B2E2A]/10 overflow-hidden"
-            >
-              <div className="px-3 py-1.5 bg-[#FAF5EB] flex items-center justify-between text-[11px] text-[#6E5D57]">
-                <span>匹配到的内置常用地标（点选自动落点到地图）</span>
-                <button
-                  type="button"
-                  onClick={() => setShowSuggestions(false)}
-                  className="text-[#C85A32] font-medium hover:underline cursor-pointer"
-                >
-                  收起
-                </button>
-              </div>
-              {suggestions.map((place) => (
-                <button
-                  key={place.id}
-                  type="button"
-                  role="option"
-                  aria-selected={location.includes(place.name)}
-                  onClick={() => handlePickSuggestion(place)}
-                  className="w-full px-3 py-2 text-left hover:bg-[#FCEEE8]/60 transition-colors flex items-center justify-between gap-2 cursor-pointer"
-                >
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[#3B2E2A] truncate">
-                      {place.name}
-                    </p>
-                    <p className="text-[11px] text-[#85726B] truncate">
-                      {place.area}
-                    </p>
-                  </div>
-                  <span className="text-[11px] font-medium text-[#C85A32] whitespace-nowrap shrink-0">
-                    选定落点
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* Interactive Hand-Drawn Mini-Map to place/adjust the pin directly */}
-          <div className="rounded-xl border border-[#3B2E2A]/15 bg-[#F4EAD8] overflow-hidden">
-            <div className="px-3 py-1.5 bg-[#FAF5EB]/90 border-b border-[#3B2E2A]/10 flex items-center justify-between gap-2 text-[11px]">
-              <span className="text-[#4A3B36] font-medium inline-flex items-center gap-1">
-                <Crosshair className="w-3.5 h-3.5 text-[#C85A32]" />
-                <span>点击下方手绘地图可直接调整落点</span>
-              </span>
-              <span className="font-mono text-[#6E5D57] tabular-nums">
-                {pinPlaced ? `已定标 (${lat.toFixed(4)}, ${lng.toFixed(4)})` : '默认中心落点'}
-              </span>
-            </div>
-            <svg
-              viewBox="0 0 400 180"
-              data-testid="modal-mini-map"
-              onClick={handleMiniMapClick}
-              role="img"
-              aria-label="点击手绘地图放置新地点标记"
-              className="w-full h-32 block cursor-crosshair select-none"
-            >
-              <rect x="0" y="0" width="400" height="180" fill="#F5ECD9" />
-              <path
-                d="M-10 142 Q 95 124, 185 148 T 415 130 L 415 190 L -10 190 Z"
-                fill="#DCE5DF"
-                opacity="0.72"
-              />
-              <path
-                d="M-10 42 Q 115 24, 215 52 T 410 34"
-                fill="none"
-                stroke="#DFD0B7"
-                strokeWidth="1.2"
-                strokeDasharray="4 4"
-              />
-              <path
-                d="M110 -10 Q 125 80, 95 190"
-                fill="none"
-                stroke="#E5D8C0"
-                strokeWidth="1.2"
-              />
-              <path
-                d="M275 -10 Q 255 85, 290 190"
-                fill="none"
-                stroke="#E5D8C0"
-                strokeWidth="1.2"
-              />
-
-              {/* Existing trip stops for spatial reference */}
-              {otherItems.length > 1 && (
-                <polyline
-                  points={otherItems
-                    .map((it) => `${preview.x(it.lng) * 4},${preview.y(it.lat) * 1.8}`)
-                    .join(' ')}
-                  fill="none"
-                  stroke="#C8B69E"
-                  strokeWidth="1.6"
-                  strokeDasharray="4 4"
-                />
-              )}
-              {otherItems.map((it, idx) => (
-                <g
-                  key={it.id}
-                  transform={`translate(${preview.x(it.lng) * 4}, ${preview.y(it.lat) * 1.8})`}
-                  opacity="0.7"
-                >
-                  <circle r="8" fill="#6E5D57" stroke="#FFFDF8" strokeWidth="1.5" />
-                  <text
-                    textAnchor="middle"
-                    dy="3.2"
-                    fill="#FFFDF8"
-                    fontSize="8.5"
-                    fontWeight="700"
-                    fontFamily="JetBrains Mono, monospace"
-                  >
-                    {idx + 1}
-                  </text>
-                </g>
-              ))}
-
-              {/* New / Edited stop live pin */}
-              <g transform={`translate(${preview.x(lng) * 4}, ${preview.y(lat) * 1.8})`}>
-                <circle r="18" fill="#C85A32" opacity="0.22" />
-                <circle r="11" fill="#C85A32" stroke="#FFFDF8" strokeWidth="2.5" />
-                <text
-                  textAnchor="middle"
-                  dy="3.5"
-                  fill="#FFFDF8"
-                  fontSize="9.5"
-                  fontWeight="700"
-                >
-                  新
-                </text>
-              </g>
-            </svg>
-          </div>
-          <p className="text-[11px] text-[#85726B] leading-relaxed">
-            提示：本原型未接入付费地图接口，点选上方地标或点击手绘地图即可确定路线图落点；保存后会自动连入行程路线图，并在「打开 Google 地图」中按地点名自动生成导航路径。
-          </p>
+          <button type="button" onClick={() => setPicking(true)}
+            className="flex items-center gap-2 min-h-11 w-full rounded-xl px-3 bg-[#F4EAD8] text-sm">
+            <Crosshair size={16} />
+            在地图上选择
+            {pinPlaced && <span className="ml-auto text-xs tabular-nums">{lat.toFixed(5)}, {lng.toFixed(5)}</span>}
+          </button>
         </div>
 
         <div className="grid grid-cols-2 gap-2.5">
