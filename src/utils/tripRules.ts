@@ -1,3 +1,5 @@
+import { buildAdoptedItem, evaluatePoll, presentPoll } from './polls.ts';
+export { getMajorityThreshold } from './polls.ts';
 import { groupCosts, splitPerPerson } from './money.ts';
 import { validateTripDates } from './tripDates.ts';
 import type {
@@ -7,7 +9,6 @@ import type {
   Member,
   MemoItem,
   PollProposal,
-  PollStatus,
   TextSegment,
   Trip,
   TripStatus,
@@ -108,14 +109,6 @@ export function aggregateBudgetByCurrency(
   })).sort((a, b) => b.total - a.total);
 }
 
-/**
- * Strict majority (> 50% of all trip members).
- */
-export function getMajorityThreshold(memberCount: number): number {
-  if (memberCount <= 0) return 1;
-  return Math.floor(memberCount / 2) + 1;
-}
-
 export interface VoteResult {
   trip: Trip;
   autoAdopted: boolean;
@@ -130,70 +123,25 @@ export function applyPollVote(
   trip: Trip,
   pollId: string,
   voterId: string,
-  choice: 'yes' | 'no'
+  choice: 'yes' | 'no',
+  now: number
 ): VoteResult {
   if (trip.status === 'locked') {
     return { trip, autoAdopted: false };
   }
 
   const target = trip.polls.find((p) => p.id === pollId);
-  if (!target || target.status !== 'active') {
+  if (!target || evaluatePoll(target, target.votes, now).status !== 'active') {
     return { trip, autoAdopted: false };
   }
 
-  const threshold = getMajorityThreshold(trip.members.length);
-  const nextYes = target.yesVoterIds.filter((id) => id !== voterId);
-  const nextNo = target.noVoterIds.filter((id) => id !== voterId);
-
-  if (choice === 'yes') {
-    nextYes.push(voterId);
-  } else {
-    nextNo.push(voterId);
-  }
-
-  const reachedMajority = nextYes.length >= threshold;
-  const reachedRejection = nextNo.length >= threshold;
-  const nextStatus: PollStatus = reachedMajority
-    ? 'adopted'
-    : reachedRejection
-      ? 'rejected'
-      : 'active';
-
-  const updatedPolls = trip.polls.map((poll) =>
-    poll.id === pollId
-      ? {
-          ...poll,
-          yesVoterIds: nextYes,
-          noVoterIds: nextNo,
-          status: nextStatus,
-        }
-      : poll
-  );
-
+  const votes = { ...target.votes, [voterId]: { choice, votedAt: now } };
+  const updated = presentPoll({ ...target, votes }, now);
+  const updatedPolls = trip.polls.map(poll => poll.id === pollId ? updated : poll);
+  const reachedMajority = updated.status === 'adopted';
   let updatedItems = trip.items;
-  if (reachedMajority) {
-    const alreadyAdded = trip.items.some((it) => it.fromPollId === target.id);
-    if (!alreadyAdded) {
-      const adoptedItem: ItineraryItem = {
-        id: `item-adopted-${target.id}`,
-        day: target.day,
-        time: target.time,
-        title: target.title,
-        location: target.location,
-        description: target.description,
-        costName: target.costName ?? '',
-        costAmount: target.costAmount,
-        currency: target.currency,
-        lat: target.lat,
-        lng: target.lng,
-        category: target.category,
-        icon: target.icon,
-        confirmed: true,
-        createdBy: target.proposerName,
-        fromPollId: target.id,
-      };
-      updatedItems = sortItineraryItems([...trip.items, adoptedItem]);
-    }
+  if (reachedMajority && !trip.items.some(item => item.fromPollId === pollId)) {
+    updatedItems = sortItineraryItems([...trip.items, buildAdoptedItem(target)]);
   }
 
   return {

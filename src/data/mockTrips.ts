@@ -1,11 +1,11 @@
-import type { Trip } from '../types/trip';
+import type { LegacyPoll, Trip } from '../types/trip';
 import lisbon from '../assets/images/cover_lisbon.jpg';
 import kyoto from '../assets/images/cover_kyoto.jpg';
 import penang from '../assets/images/cover_penang.jpg';
 
 export const COVER_IMAGES = { lisbon, kyoto, penang } as const;
 
-export const INITIAL_TRIPS: Trip[] = [
+export const INITIAL_TRIPS: (Omit<Trip, 'polls'> & { polls: LegacyPoll[] })[] = [
   {
     id: 'trip-lisbon-2027',
     title: '葡萄牙里斯本之旅',

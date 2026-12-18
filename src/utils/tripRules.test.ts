@@ -90,6 +90,9 @@ const sampleTrip: Trip = {
   polls: [
     {
       id: 'p1',
+      createdAt: 0,
+      memberCount: 4,
+      votes: { u2: { choice: 'yes', votedAt: 0 }, u3: { choice: 'yes', votedAt: 0 } },
       title: '贝伦蛋挞百年老店',
       day: 2,
       time: '10:00',
@@ -153,7 +156,7 @@ test('aggregateBudgetByCurrency groups costs by 3-letter currency code', () => {
 
 test('applyPollVote auto-adopts proposal on strict majority and updates timeline + budget', () => {
   // Currently 2/4 yes votes. u1 voting yes brings it to 3/4 (>= 3).
-  const res = applyPollVote(sampleTrip, 'p1', 'u1', 'yes');
+  const res = applyPollVote(sampleTrip, 'p1', 'u1', 'yes', 1000);
   assert.equal(res.autoAdopted, true);
   assert.equal(res.adoptedTitle, '贝伦蛋挞百年老店');
   assert.equal(res.trip.polls[0].status, 'adopted');
@@ -166,9 +169,30 @@ test('applyPollVote auto-adopts proposal on strict majority and updates timeline
   assert.equal(eur?.total, 42); // 18 + 24
 });
 
+test('changing a vote replaces it while active and stops once rejected', () => {
+  const changed = applyPollVote(sampleTrip, 'p1', 'u2', 'no', 1000).trip;
+  assert.deepEqual(changed.polls[0].yesVoterIds, ['u3']);
+  assert.deepEqual(changed.polls[0].votes.u2, { choice: 'no', votedAt: 1000 });
+  assert.equal(changed.polls[0].status, 'active');
+  const rejected = applyPollVote(changed, 'p1', 'u1', 'no', 2000).trip;
+  assert.equal(rejected.polls[0].status, 'rejected');
+  assert.equal(applyPollVote(rejected, 'p1', 'u2', 'yes', 3000).trip, rejected);
+});
+
+test('new members do not raise the threshold and adoption prevents further changes', () => {
+  const members = [...sampleTrip.members, ...['u5', 'u6'].map(id => ({ ...sampleTrip.members[0], id }))];
+  const adopted = applyPollVote({ ...sampleTrip, members }, 'p1', 'u1', 'yes', 1000).trip;
+  assert.equal(adopted.polls[0].status, 'adopted');
+  assert.equal(applyPollVote(adopted, 'p1', 'u1', 'no', 2000).trip, adopted);
+});
+
+test('a stale active view cannot accept a vote at the deadline', () => {
+  assert.equal(applyPollVote(sampleTrip, 'p1', 'u1', 'yes', 86400000).trip, sampleTrip);
+});
+
 test('applyPollVote blocks voting when trip is locked', () => {
   const lockedTrip: Trip = { ...sampleTrip, status: 'locked' };
-  const res = applyPollVote(lockedTrip, 'p1', 'u1', 'yes');
+  const res = applyPollVote(lockedTrip, 'p1', 'u1', 'yes', 1000);
   assert.equal(res.autoAdopted, false);
   assert.equal(res.trip.items.length, 2);
   assert.equal(res.trip.polls[0].status, 'active');

@@ -70,9 +70,16 @@ export interface PollComment {
   createdAt: string;
 }
 
-export type PollStatus = 'active' | 'adopted' | 'rejected';
+export type PollStatus = 'active' | 'adopted' | 'rejected' | 'expired';
 
-export interface PollProposal {
+export interface PollVote {
+  choice: 'yes' | 'no';
+  votedAt: number; // Unix milliseconds
+}
+
+export interface Poll {
+  createdAt: number; // Unix milliseconds
+  memberCount: number;
   id: string;
   title: string;
   day: number;
@@ -88,13 +95,22 @@ export interface PollProposal {
   icon?: ItineraryIconKey;
   proposerId: string;
   proposerName: string;
+}
+
+export interface LocalPoll extends Poll {
+  votes: Record<string, PollVote>;
+  comments: PollComment[];
+}
+
+export interface PollProposal extends LocalPoll {
   remainingHours: number;
   remainingMinutes: number;
   yesVoterIds: string[];
   noVoterIds: string[];
   status: PollStatus;
-  comments: PollComment[];
 }
+
+export type LegacyPoll = Omit<PollProposal, 'createdAt' | 'memberCount' | 'votes'>;
 
 export interface MemoItem {
   id: string;

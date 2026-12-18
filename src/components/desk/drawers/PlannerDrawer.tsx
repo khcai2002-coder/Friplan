@@ -93,7 +93,6 @@ export function PlannerDrawer({
 
   const activePolls = trip.polls.filter((p) => p.status === 'active');
   const endedPolls = trip.polls.filter((p) => p.status !== 'active');
-  const majorityThreshold = getMajorityThreshold(trip.members.length);
 
   const handleFlipDay = (nextDay: number) => {
     const clamped = Math.max(1, Math.min(availableDays.length, nextDay));
@@ -412,12 +411,13 @@ export function PlannerDrawer({
                   当前没有进行中的 24 小时行程投票
                 </p>
                 <p className="text-xs text-[#7C6552]">
-                  任何同行旅伴都可以发起新提议，超过半数赞成（≥{majorityThreshold}
+                  任何同行旅伴都可以发起新提议，超过半数赞成（≥{getMajorityThreshold(trip.members.length)}
                   票）将自动写入路线图与预算收据。
                 </p>
               </div>
             ) : (
               activePolls.map((poll) => {
+                const majorityThreshold = getMajorityThreshold(poll.memberCount);
                 const yesCount = poll.yesVoterIds.length;
                 const noCount = poll.noVoterIds.length;
                 const votedYes = poll.yesVoterIds.includes(currentMember.id);
@@ -600,7 +600,7 @@ export function PlannerDrawer({
                     <span className="inline-flex items-center gap-1 font-bold text-[#5C7756] shrink-0">
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>
-                        {p.status === 'adopted' ? '已自动采纳' : '未通过'}
+                        {p.status === 'adopted' ? '已自动采纳' : p.status === 'expired' ? '超时' : '未通过'}
                       </span>
                     </span>
                   </div>
