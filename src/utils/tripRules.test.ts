@@ -552,16 +552,30 @@ test('desk receipt recalculates each currency and split for the selected day', (
   ]);
 });
 
-test('desk shows all pending polls in scope except own proposals and either vote', () => {
+test('demo creator starts with one yes and can replace it with no while active', () => {
+  const poll = { ...sampleTrip.polls[0], votes: {}, yesVoterIds: [], memberCount: 2 };
+  const creator = poll.proposerId;
+  const started = applyPollVote({ ...sampleTrip, polls: [poll] }, poll.id, creator, 'yes', poll.createdAt).trip;
+  assert.deepEqual(started.polls[0].yesVoterIds, [creator]);
+  assert.equal(started.polls[0].status, 'active');
+  assert.deepEqual(getDeskPolls(started.polls, 'all', creator), []);
+  const changed = applyPollVote(started, poll.id, creator, 'no', poll.createdAt + 1).trip;
+  assert.deepEqual(changed.polls[0].yesVoterIds, []);
+  assert.deepEqual(changed.polls[0].noVoterIds, [creator]);
+  assert.equal(changed.polls[0].status, 'rejected');
+});
+
+test('desk shows all pending polls in scope including own proposals unless already voted', () => {
   const poll = sampleTrip.polls[0];
   const other = { ...poll, id: 'other', day: 1 };
+  const mine = { ...poll, id: 'mine', proposerId: 'u1' };
   const polls = [
-    poll, other, { ...poll, id: 'mine', proposerId: 'u1' },
+    poll, other, mine,
     { ...poll, id: 'yes', yesVoterIds: ['u1'] }, { ...poll, id: 'no', noVoterIds: ['u1'] },
     { ...poll, id: 'closed', status: 'rejected' as const },
   ];
-  assert.deepEqual(getDeskPolls(polls, 'all', 'u1'), [poll, other]);
-  assert.deepEqual(getDeskPolls(polls, 2, 'u1'), [poll]);
+  assert.deepEqual(getDeskPolls(polls, 'all', 'u1'), [poll, other, mine]);
+  assert.deepEqual(getDeskPolls(polls, 2, 'u1'), [poll, mine]);
   assert.deepEqual(getDeskPolls([poll, other], 'all', 'u2'), []);
   assert.equal(getDeskPolls(polls, 'all', 'u4').length, 5);
 });

@@ -368,7 +368,6 @@ export function aggregateReceiptByCategory(
 export function getDeskPolls(polls: PollProposal[], day: number | 'all', memberId: string) {
   return polls.filter(poll =>
     poll.status === 'active' && (day === 'all' || poll.day === day) &&
-    poll.proposerId !== memberId &&
     !poll.yesVoterIds.includes(memberId) && !poll.noVoterIds.includes(memberId)
   );
 }

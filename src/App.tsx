@@ -187,7 +187,8 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   }, [toast]);
 
   const selectedTrip = trips.find(t => t.id === activeTripId) ?? trips[0];
-  const [snapshot, setSnapshot] = useState<{ tripId: string; polls: LocalPoll[] }>();
+  const [snapshot, setSnapshot] = useState<{ tripId: string; polls: LocalPoll[]; synced: boolean }>();
+  const [pollError, setPollError] = useState<string>();
   const [pollClock, setPollClock] = useState(Date.now);
   useEffect(() => {
     if (isRealMode && !snapshot?.polls.length) return;
@@ -197,14 +198,15 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   const activeTrip = React.useMemo(() => {
     if (!selectedTrip) return selectedTrip;
     const source = snapshot?.tripId === selectedTrip.id ? snapshot.polls : selectedTrip.polls;
-    if (!source.length) return selectedTrip;
+    const pollSync: Trip['pollSync'] = pollError ? 'error'
+      : snapshot?.tripId === selectedTrip.id && snapshot.synced ? 'synced' : 'syncing';
     const now = Math.max(pollClock, Date.now());
     const polls = source.map(poll => presentPoll(poll, now));
     const items = isRealMode
       ? sortItineraryItems(mergeAdoptedItems(selectedTrip.items, polls))
       : selectedTrip.items;
-    return { ...selectedTrip, polls, items };
-  }, [selectedTrip, snapshot, pollClock]);
+    return isRealMode ? { ...selectedTrip, polls, items, pollSync } : { ...selectedTrip, polls, items };
+  }, [selectedTrip, snapshot, pollClock, pollError]);
   const currentMember = isRealMode
     ? activeTrip?.members.find(m => m.id === uid)
     : activeTrip?.members.find(m => m.role === demoRole) ?? activeTrip?.members[0];
@@ -232,15 +234,14 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
 
   useEffect(() => {
     if (!data || !openTripId || !uid) return;
-    const stop = data.subscribePolls(openTripId, polls => {
-      setSnapshot({ tripId: openTripId, polls });
-    }, () => {
-      setSnapshot(undefined);
-      setToast('无法读取投票，请稍后重试');
-    });
+    const stop = data.subscribePolls(openTripId, (polls, synced) => {
+      setSnapshot({ tripId: openTripId, polls, synced });
+      if (synced) setPollError(undefined);
+    }, code => setPollError(`投票同步失败（${code}）`));
     return () => {
       stop();
       setSnapshot(undefined);
+      setPollError(undefined);
     };
   }, [data, openTripId, uid]);
 
@@ -459,7 +460,14 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       if (!data) return;
       setItemModalState(s => ({ ...s, open: false }));
       data.createPoll(activeTrip.id, proposal, currentMember, activeTrip.members)
-        .then(() => showToast('已发起 24 小时投票，可在计划本「讨论」中查看'))
+        .then(async pollId => {
+          try {
+            await data.castVote(activeTrip.id, pollId, currentMember.id, 'yes');
+            showToast('已发起 24 小时投票，可在计划本「讨论」中查看');
+          } catch {
+            showToast('提议已创建，自动赞成失败，请在「讨论」中投票');
+          }
+        })
         .catch(() => showToast('发起投票失败，请稍后重试'));
       return;
     }
@@ -859,13 +867,14 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       )}
 
       {/* Accessible Non-Blocking Toast Banner */}
-      {toast && (
+      {(toast || pollError) && (
         <div
           role="status"
           aria-live="polite"
           className="pointer-events-none fixed bottom-5 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] sm:max-w-md px-4 py-2.5 rounded-2xl bg-[#3B2E2A] text-[#FFFDF8] text-xs sm:text-sm font-medium shadow-xl border-2 border-[#FFFDF8] text-center"
         >
           {toast}
+          {pollError && <div>{pollError}</div>}
         </div>
       )}
     </div>

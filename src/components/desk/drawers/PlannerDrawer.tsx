@@ -408,7 +408,14 @@ export function PlannerDrawer({
         ) : (
           /* ==================== 24H POLLS & DISCUSSION PAGE ==================== */
           <div className="space-y-4">
+            {isRealMode && (
+              <p role="status" className="text-xs text-[#705C4E]">
+                {trip.pollSync === 'synced' ? `已同步 · ${discussionPolls.length} 个提议`
+                  : trip.pollSync === 'error' ? '投票同步失败' : '正在同步提议…'}
+              </p>
+            )}
             {discussionPolls.length === 0 ? (
+              (!isRealMode || trip.pollSync === 'synced') &&
               <div className="rounded-xl bg-[#F5EDDC]/80 border border-dashed border-[#D8C4A4] p-6 text-center space-y-2">
                 <p className="font-serif text-base font-bold text-[#49382C]">
                   当前没有进行中的 24 小时行程投票
@@ -460,7 +467,7 @@ export function PlannerDrawer({
                         </p>
                       </div>
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FAECE7] text-[#B85E47] font-mono text-[11px] font-bold tabular-nums">
-                        {poll.status === 'active' ? (
+                        {poll.status === 'loading' ? '等待投票数据' : poll.status === 'active' ? (
                           <>
                             <Clock className="w-3 h-3" />
                             <span>投票中 · 剩余 {poll.remainingHours}h {poll.remainingMinutes}m</span>
@@ -477,10 +484,11 @@ export function PlannerDrawer({
                     )}
 
                     {/* Majority Progress */}
-                    <div className="space-y-1">
+                    {!poll.votesPending && <div className="space-y-1">
                       <div className="flex items-center justify-between text-[11px] font-mono tabular-nums">
                         <span className="text-[#5C7756] font-bold">
-                          赞成 {yesCount} / 需 {majorityThreshold} 票自动采纳
+                          赞成 {yesCount} / {majorityThreshold} 票
+                          {poll.status === 'active' && ` · 还需 ${majorityThreshold - yesCount} 票自动采纳`}
                         </span>
                         <span className="text-[#8A7462]">反对 {noCount}</span>
                       </div>
@@ -490,7 +498,7 @@ export function PlannerDrawer({
                           style={{ width: `${pct}%` }}
                         />
                       </div>
-                    </div>
+                    </div>}
 
                     {/* Vote Buttons */}
                     {poll.status === 'active' && <div className="flex items-center gap-2">

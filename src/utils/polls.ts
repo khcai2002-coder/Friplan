@@ -58,7 +58,7 @@ export function presentPoll(poll: LocalPoll, now: number): PollProposal {
   const minutes = Math.ceil(remainingMs / 60000);
   const ids = Object.keys(poll.votes).filter(id => inVotingWindow(poll.votes[id], poll.createdAt));
   return {
-    ...poll, status,
+    ...poll, status: poll.votesPending ? 'loading' : status,
     remainingHours: Math.floor(minutes / 60), remainingMinutes: minutes % 60,
     yesVoterIds: ids.filter(id => poll.votes[id].choice === 'yes'),
     noVoterIds: ids.filter(id => poll.votes[id].choice === 'no'),

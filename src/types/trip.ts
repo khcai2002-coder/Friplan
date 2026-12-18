@@ -98,6 +98,7 @@ export interface Poll {
 }
 
 export interface LocalPoll extends Poll {
+  votesPending?: boolean;
   votes: Record<string, PollVote>;
   comments: PollComment[];
 }
@@ -107,7 +108,7 @@ export interface PollProposal extends LocalPoll {
   remainingMinutes: number;
   yesVoterIds: string[];
   noVoterIds: string[];
-  status: PollStatus;
+  status: PollStatus | 'loading';
 }
 
 export type LegacyPoll = Omit<PollProposal, 'createdAt' | 'memberCount' | 'votes'>;
@@ -141,6 +142,7 @@ export interface Trip {
   members: Member[];
   items: ItineraryItem[];
   polls: PollProposal[];
+  pollSync?: 'syncing' | 'synced' | 'error';
   memos: MemoItem[];
   /** Per-day freeform journal notes inside the spiral Planner notebook */
   dailyNotes?: Record<number, string>;
