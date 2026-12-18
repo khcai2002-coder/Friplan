@@ -288,3 +288,5 @@ Limits to state honestly:
 - [m-01] Chinese map labels: glyph coverage/size for the custom paper style is unverified; m-01 reports the result and the fallback (OpenFreeMap's own fonts).
 
 Decided 2026-12-16 (evening): place search is a hybrid, Photon while typing and Nominatim on Enter/button (owner OK); the mobile deck hides while a text box is focused or the keyboard is open (verified on a real phone). Earlier: taskbook revision 2 confirmed by owner ("确认"); per-person amount is shown in the app only, never on the public share link; OpenFreeMap has no SLA and that is accepted (fallback = self-hosted PMTiles file, m-08 b); place search is included with auto-open of the prefilled form.
+
+- **Deferred to m-06b (owner, 2026-12-18)**: when creating a trip, pick past travel companions from a saved list and add them directly (no invite link needed). Invite link stays for new people; it is shown on the Boarding Pass hub main view (organizer), not in the edit form (m-04f).
