@@ -235,15 +235,7 @@ export function buildGoogleMapsDirectionsUrl(
   return `https://www.google.com/maps/dir/?${params.toString()}`;
 }
 
-export function canEditTimelineItem(status: TripStatus): boolean {
-  return status === 'active';
-}
-
-export function canEditTripDetails(role: UserRole, status: TripStatus): boolean {
-  return role === 'organizer' && status === 'active';
-}
-
-export function canDeleteTimelineItem(role: UserRole, status: TripStatus, addedBy?: string, uid?: string): boolean {
+export function canEditTimelineItem(role: UserRole, status: TripStatus, addedBy?: string, uid?: string): boolean {
   return status === 'active' && (role === 'organizer' || (!!addedBy && addedBy === uid));
 }
 

@@ -7,7 +7,7 @@ import { StampButton } from './StampButton';
 import { Check, Clock, ExternalLink, MapPin, Minus, Plus, RotateCcw, Search, Tag, Wallet, X } from 'lucide-react';
 import { getDestinationPreset } from '../../data/destinations';
 import { splitDestination } from '../../utils/tripTicketMeta';
-import type { ItineraryItem, Trip } from '../../types/trip';
+import type { ItineraryItem, Trip, UserRole } from '../../types/trip';
 import { isRealMode } from '../../firebase/config';
 import { createSearchClient, readSearchConfig } from '../../search/client';
 import type { Place } from '../../search/providers';
@@ -21,6 +21,8 @@ export type PendingSearchPlace = Place;
 
 interface LiveMapProps {
   trip: Trip;
+  role: UserRole;
+  memberId: string;
   mapDayFilter: number | 'all';
   onChangeMapDayFilter: (day: number | 'all') => void;
   selectedItemId: string | null;
@@ -141,7 +143,7 @@ export function LocationPicker({ point, zoom, onPick }: {
 }
 
 export function LiveMap({
-  trip, mapDayFilter, onChangeMapDayFilter, selectedItemId, onSelectItem,
+  trip, role, memberId, mapDayFilter, onChangeMapDayFilter, selectedItemId, onSelectItem,
   onToggleItemCompleted, onEditItem, onOpenPollFromMap, searchPreview, onSelectSearchPlace, dimmed, variant,
 }: LiveMapProps) {
   const { container, engine } = usePaperMap();
@@ -331,7 +333,7 @@ export function LiveMap({
             </p>
           </div>
           <div className="flex shrink-0 gap-2 items-center font-bold border-t border-dashed border-espresso/30">
-            {canEditTimelineItem(trip.status) && <button className="size-11 shrink-0 cursor-pointer" onClick={() => onEditItem(selected)}>编辑</button>}
+            {canEditTimelineItem(role, trip.status, selected.addedBy, memberId) && <button className="size-11 shrink-0 cursor-pointer" onClick={() => onEditItem(selected)}>编辑</button>}
             <a className="inline-flex min-h-11 min-w-11 items-center gap-1 ml-auto text-[#983f2a]" target="_blank" rel="noopener noreferrer"
               href={`https://www.google.com/maps/search/?api=1&query=${selected.lat},${selected.lng}`}>打开 Google 地图 <ExternalLink size={13} /></a>
           </div>

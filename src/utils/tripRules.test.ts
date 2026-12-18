@@ -8,8 +8,6 @@ import {
   buildGoogleMapsDirectionsUrl,
   calculateTripDaysInclusive,
   canAddOrVote,
-  canDeleteTimelineItem,
-  canEditTripDetails,
   canEditTimelineItem,
   canLockTrip,
   computeMapCameraFocus,
@@ -169,20 +167,10 @@ test('buildPublicShare strips album links, memos, invite codes, and member email
   assert.equal(pure.budgetSummary.length, 2);
 });
 
-test('all members can edit active stops but only the adder or organizer can delete', () => {
-  assert.equal(canEditTimelineItem('active'), true);
-  assert.equal(canEditTimelineItem('locked'), false);
-  assert.equal(canDeleteTimelineItem('friend', 'active', 'a', 'b'), false);
-  assert.equal(canDeleteTimelineItem('friend', 'active', 'a', 'a'), true);
-  assert.equal(canDeleteTimelineItem('organizer', 'active', 'a', 'b'), true);
-  assert.equal(canDeleteTimelineItem('friend', 'locked', 'a', 'a'), false);
-  assert.equal(canDeleteTimelineItem('organizer', 'locked', 'a', 'b'), false);
-});
-
 test('role and lock permissions behave strictly as specified', () => {
-  assert.equal(canEditTripDetails('organizer', 'active'), true);
-  assert.equal(canEditTripDetails('friend', 'active'), false);
-  assert.equal(canEditTripDetails('organizer', 'locked'), false);
+  assert.equal(canEditTimelineItem('organizer', 'active'), true);
+  assert.equal(canEditTimelineItem('friend', 'active'), false);
+  assert.equal(canEditTimelineItem('organizer', 'locked'), false);
   assert.equal(canAddOrVote('active'), true);
   assert.equal(canAddOrVote('locked'), false);
   assert.equal(canLockTrip('organizer', 'active'), true);

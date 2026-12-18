@@ -17,7 +17,7 @@ import { isRealMode } from '../../../firebase/config';
 import { DestinationFields } from '../../DestinationFields';
 import type { Destination } from '../../../data/destinations';
 import { validateTripDates } from '../../../utils/tripDates';
-import { canEditTripDetails, canLockTrip } from '../../../utils/tripRules';
+import { canEditTimelineItem, canLockTrip } from '../../../utils/tripRules';
 import { buildInviteLink } from '../../../utils/invite';
 import {
   formatBoardingPassDate,
@@ -61,7 +61,7 @@ export function BoardingPassDrawer({
   }, [trip.id, trip.title, trip.destination, trip.startDate, trip.endDate, trip.members, activeDrawer]);
 
   const isLocked = trip.status === 'locked';
-  const canEdit = isRealMode ? canEditTripDetails(role, trip.status) : !isLocked;
+  const canEdit = isRealMode ? canEditTimelineItem(role, trip.status) : !isLocked;
 
   const meta = getTicketCountryMeta(trip.destination);
   const startParts = formatBoardingPassDate(trip.startDate);

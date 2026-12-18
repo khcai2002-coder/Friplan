@@ -46,6 +46,7 @@ export function PlannerDrawer({
   activeDrawer,
   plannerInitialMode = 'schedule',
   trip,
+  role,
   currentMember,
   mapDayFilter,
   onChangeMapDayFilter,
@@ -355,7 +356,7 @@ export function PlannerDrawer({
                             </span>
                           </button>
 
-                          {canEditTimelineItem(trip.status) && (
+                          {canEditTimelineItem(role, trip.status, item.addedBy, currentMember.id) && (
                             <button
                               type="button"
                               onClick={() => onEditItem(item)}
