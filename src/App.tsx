@@ -20,12 +20,9 @@ import {
 } from './utils/tripRules';
 import { mockCityCenter } from './data/mockPlaces';
 import { LoginTripListScreen } from './components/LoginTripListScreen';
-import { JoinTripScreen } from './components/JoinTripScreen';
 import { parseJoinHash } from './utils/invite';
 import { isRealMode } from './firebase/config';
-import { deleteItem, saveItem, setCompleted, subscribeItems } from './firebase/items';
 import { useAuth } from './firebase/AuthProvider';
-import { createTrip, saveAlbum, setTripLocked, subscribeMyTrips, updateTripFields } from './firebase/trips';
 import { nextCompletion } from './utils/tripRules';
 import {
   TravelDeskWorkspace,
@@ -96,7 +93,7 @@ function loadInitialTrips(): Trip[] {
   return INITIAL_TRIPS;
 }
 
-export default function App() {
+export default function App({ data }: { data?: typeof import('./firebase/data') }) {
   const { user } = useAuth();
   const uid = user?.uid;
   const autostart =
@@ -142,8 +139,8 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isRealMode || !uid) return;
-    return subscribeMyTrips(uid, incoming => {
+    if (!data || !uid) return;
+    return data.subscribeMyTrips(uid, incoming => {
       setTrips(previous => {
         // Preserve the separate stop snapshot and local desk state.
         const local = new Map(previous.map(trip => [trip.id, trip]));
@@ -155,7 +152,7 @@ export default function App() {
         });
       });
     }, () => setToast('无法读取行程，请稍后重试'));
-  }, [uid]);
+  }, [data, uid]);
 
   useEffect(() => {
     if (isRealMode) return;
@@ -189,7 +186,7 @@ export default function App() {
 
   const openTripId = isRealMode && screen !== 'P1' && !hash.startsWith('#/join') ? activeTripId : '';
   useEffect(() => {
-    if (!openTripId || !uid) return;
+    if (!data || !openTripId || !uid) return;
     function replaceItems(items: ItineraryItem[]) {
       setTrips(previous => previous.map(trip => {
         if (trip.id !== openTripId) return trip;
@@ -199,11 +196,11 @@ export default function App() {
         )) };
       }));
     }
-    return subscribeItems(openTripId, replaceItems, () => {
+    return data.subscribeItems(openTripId, replaceItems, () => {
       replaceItems([]);
       setToast('无法读取景点，请稍后重试');
     });
-  }, [openTripId, uid]);
+  }, [data, openTripId, uid]);
 
   const editingItem = activeTrip?.items.find(item => item.id === itemModalState.editingItem?.id);
   const canEditStop = role && editingItem &&
@@ -252,10 +249,10 @@ export default function App() {
     daysCount: number;
   }) => {
     if (isRealMode) {
-      if (!user || creating) return;
+      if (!data || !user || creating) return;
       setCreating(true);
       try {
-        const id = await createTrip(user, input);
+        const id = await data.createTrip(user, input);
         setShowCreateTrip(false);
         handleSelectTrip(id);
         showToast(`已创建新行程「${input.title}」`);
@@ -339,9 +336,9 @@ export default function App() {
 
   const handleUpdateTripMeta = async (patch: TripMetaUpdatePayload) => {
     if (isRealMode) {
-      if (!canEdit) return;
+      if (!data || !canEdit) return;
       try {
-        await updateTripFields(activeTrip, patch);
+        await data.updateTripFields(activeTrip, patch);
         showToast('已更新旅行资料');
       } catch {
         showToast('更新行程失败，请稍后重试');
@@ -369,9 +366,9 @@ export default function App() {
   ) => {
     if (!currentMember) return;
     if (isRealMode) {
-      if (activeTrip.status !== 'active' || (payload.id && !canEditStop)) return;
+      if (!data || activeTrip.status !== 'active' || (payload.id && !canEditStop)) return;
       setItemModalState(s => ({ ...s, open: false }));
-      saveItem(activeTrip.id, payload, currentMember.id)
+      data.saveItem(activeTrip.id, payload, currentMember.id)
         .then(() => showToast(payload.id ? '已更新日程详情' : '已添加景点'))
         .catch(() => showToast('保存景点失败，请稍后重试'));
       return;
@@ -436,7 +433,8 @@ export default function App() {
     if (!change) return;
     const { target, nextDone } = change;
     if (isRealMode) {
-      setCompleted(activeTrip.id, itemId, nextDone)
+      if (!data) return;
+      data.setCompleted(activeTrip.id, itemId, nextDone)
         .catch(() => showToast('更新打卡失败，请稍后重试'));
       return;
     }
@@ -579,10 +577,10 @@ export default function App() {
 
   const handleConfirmLockTrip = async () => {
     if (isRealMode) {
-      if (!canLock) return;
+      if (!data || !canLock) return;
       setShowLockConfirm(false);
       try {
-        await setTripLocked(activeTrip.id, true);
+        await data.setTripLocked(activeTrip.id, true);
         showToast('行程已锁定为只读历史记录');
       } catch {
         showToast('锁定行程失败，请稍后重试');
@@ -610,8 +608,8 @@ export default function App() {
     );
   };
 
-  if (isRealMode && user && hash.startsWith('#/join')) {
-    return <JoinTripScreen key={hash} token={parseJoinHash(hash)} user={user} trips={trips}
+  if (data && user && hash.startsWith('#/join')) {
+    return <data.JoinTripScreen key={hash} token={parseJoinHash(hash)} user={user} trips={trips}
       onClose={tripId => {
         history.replaceState(history.state, '', location.pathname + location.search);
         setHash('');
@@ -736,8 +734,8 @@ export default function App() {
       {screen === 'P2' && showAlbumNotice && (
         <AlbumNoticeModal
           key={activeTrip.id}
-          onSave={isRealMode && role === 'organizer'
-            ? (url, label) => saveAlbum(activeTrip.id, url, label)
+          onSave={data && role === 'organizer'
+            ? (url, label) => data.saveAlbum(activeTrip.id, url, label)
             : undefined}
           trip={activeTrip}
           onClose={() => setShowAlbumNotice(false)}
@@ -763,9 +761,9 @@ export default function App() {
           initialDay={itemModalState.initialDay}
           defaultSubmissionMode={itemModalState.defaultSubmit}
           onClose={() => setItemModalState((s) => ({ ...s, open: false }))}
-          onDeleteItem={isRealMode && editingItem && canEditStop ? () => {
+          onDeleteItem={data && editingItem && canEditStop ? () => {
             setItemModalState(s => ({ ...s, open: false }));
-            deleteItem(activeTrip.id, editingItem.id)
+            data.deleteItem(activeTrip.id, editingItem.id)
               .then(() => showToast('已删除景点'))
               .catch(() => showToast('删除景点失败，请稍后重试'));
           } : undefined}

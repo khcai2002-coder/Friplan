@@ -1,6 +1,6 @@
 import { addDoc, collection, deleteDoc, doc, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore';
 import type { ItineraryItem } from '../types/trip';
-import { db } from './config';
+import { db } from './db';
 import { itemDocToItem, itemFields, itemToDocData, type StopInput } from './itemData';
 
 const items = (tripId: string) => collection(db(), 'trips', tripId, 'items');

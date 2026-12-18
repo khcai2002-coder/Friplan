@@ -6,7 +6,7 @@ import {
 import type { Trip } from '../types/trip';
 import { parseJoinHash } from '../utils/invite';
 import { validateTripDates } from '../utils/tripDates';
-import { db } from './config';
+import { db } from './db';
 import { docToTrip, generateInviteToken } from './tripData';
 
 export { docToTrip, generateInviteToken };

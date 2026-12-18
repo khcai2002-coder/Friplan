@@ -288,3 +288,5 @@ Limits to state honestly:
 - [m-01] Chinese map labels: glyph coverage/size for the custom paper style is unverified; m-01 reports the result and the fallback (OpenFreeMap's own fonts).
 
 Decided 2026-12-16 (evening): place search is a hybrid, Photon while typing and Nominatim on Enter/button (owner OK); the mobile deck hides while a text box is focused or the keyboard is open (verified on a real phone). Earlier: taskbook revision 2 confirmed by owner ("确认"); per-person amount is shown in the app only, never on the public share link; OpenFreeMap has no SLA and that is accepted (fallback = self-hosted PMTiles file, m-08 b); place search is included with auto-open of the prefilled form.
+
+- **Size target (owner, 2026-12-18)**: the "built app under 4 MB" line is replaced by "first-load transfer of about 2 MB or less" (see `docs/bundle-size.md`). Fonts are kept; Chinese font slices are cached at runtime only (m-05 must not precache them all).
