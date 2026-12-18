@@ -1,3 +1,4 @@
+import type { PendingSearchPlace } from './desk/LiveMap';
 import { DestinationFields } from './DestinationFields';
 import { formatDestination } from '../utils/tripTicketMeta';
 import { validateTripDates } from '../utils/tripDates';
@@ -252,8 +253,11 @@ export function AddOrEditItemModal({
   destination,
   existingItems,
   initialItem,
+  initialDay = 1,
+  initialPlace,
   defaultSubmissionMode = 'direct',
   onClose,
+  onDeleteItem,
   onSaveDirect,
   onSubmitPoll,
 }: {
@@ -262,8 +266,11 @@ export function AddOrEditItemModal({
   destination: string;
   existingItems: ItineraryItem[];
   initialItem?: ItineraryItem | null;
+  initialDay?: number;
+  initialPlace?: PendingSearchPlace;
   defaultSubmissionMode?: 'direct' | 'poll';
   onClose: () => void;
+  onDeleteItem?: () => void;
   onSaveDirect: (item: Omit<ItineraryItem, 'id' | 'createdBy'> & { id?: string }) => void;
   onSubmitPoll: (proposal: {
     title: string;
@@ -282,19 +289,19 @@ export function AddOrEditItemModal({
   const [submitMode, setSubmitMode] = useState<'direct' | 'poll'>(
     mode === 'edit' ? 'direct' : defaultSubmissionMode
   );
-  const [title, setTitle] = useState(initialItem?.title ?? '');
-  const [day, setDay] = useState(initialItem?.day ?? 1);
+  const [title, setTitle] = useState(initialItem?.title ?? initialPlace?.name ?? '');
+  const [day, setDay] = useState(initialItem?.day ?? initialDay);
   const [time, setTime] = useState(initialItem?.time ?? '10:30');
-  const [location, setLocation] = useState(initialItem?.location ?? '');
+  const [location, setLocation] = useState(initialItem?.location ?? (initialPlace?.area || initialPlace?.name || ''));
   const [selectedIcon, setSelectedIcon] = useState<ItineraryIconKey>(
-    initialItem?.icon ??
+    initialItem?.icon ?? initialPlace?.icon ??
       (initialItem ? getDefaultIconForCategory(initialItem.category) : 'camera')
   );
   const center = mockCityCenter(destination);
-  const [lat, setLat] = useState(initialItem?.lat ?? center?.lat ?? existingItems[0]?.lat ?? 0);
-  const [lng, setLng] = useState(initialItem?.lng ?? center?.lng ?? existingItems[0]?.lng ?? 0);
+  const [lat, setLat] = useState(initialItem?.lat ?? initialPlace?.lat ?? center?.lat ?? existingItems[0]?.lat ?? 0);
+  const [lng, setLng] = useState(initialItem?.lng ?? initialPlace?.lng ?? center?.lng ?? existingItems[0]?.lng ?? 0);
   const [preview, setPreview] = useState(() => previewProjection([...existingItems, { lat, lng }]));
-  const [pinPlaced, setPinPlaced] = useState<boolean>(Boolean(initialItem));
+  const [pinPlaced, setPinPlaced] = useState<boolean>(Boolean(initialItem || initialPlace));
   const [showSuggestions, setShowSuggestions] = useState<boolean>(false);
   const [costAmount, setCostAmount] = useState(
     initialItem ? String(initialItem.costAmount) : '30'
@@ -367,7 +374,7 @@ export function AddOrEditItemModal({
       onSaveDirect({
         ...payload,
         id: initialItem?.id,
-        completed: initialItem?.completed,
+        completed: initialItem?.completed ?? false,
         confirmed,
         isDayPrimary: initialItem?.isDayPrimary,
       });
@@ -725,38 +732,16 @@ export function AddOrEditItemModal({
         </div>
 
         {(mode === 'edit' || submitMode === 'direct') && (
-          <div className="flex items-center justify-between gap-2 rounded-xl bg-[#F5EDDC]/80 border border-[#D8C4A4] px-3 py-2">
-            <div>
-              <p className="text-xs font-semibold text-[#49382C]">地点确认状态</p>
-              <p className="text-[11px] text-[#7C6552]">
-                待确认地点将在地图上以半透明贴纸展示
-              </p>
-            </div>
-            <div className="inline-flex rounded-lg bg-[#FBF7EE] border border-[#D8C4A4] p-0.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => setConfirmed(true)}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer ${
-                  confirmed
-                    ? 'bg-[#5C7756] text-[#FBF7EE]'
-                    : 'text-[#705C4E]'
-                }`}
-              >
-                已确认
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmed(false)}
-                className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer ${
-                  !confirmed
-                    ? 'bg-[#B85E47] text-[#FBF7EE]'
-                    : 'text-[#705C4E]'
-                }`}
-              >
-                待确认
-              </button>
-            </div>
-          </div>
+          <label className="flex min-h-11 items-center gap-2 rounded-xl bg-[#F5EDDC]/80 border border-[#D8C4A4] px-3 py-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={!confirmed}
+              onChange={(event) => setConfirmed(!event.target.checked)}
+              className="size-4 accent-[#B85E47]"
+            />
+            <span className="text-xs font-semibold text-[#49382C]">待确认</span>
+            <span className="text-[11px] text-[#7C6552]">在地图和日程中半透明显示</span>
+          </label>
         )}
 
         <div>
@@ -779,6 +764,12 @@ export function AddOrEditItemModal({
         {error && <p className="text-xs text-[#8F3524] font-medium">{error}</p>}
 
         <div className="pt-2 flex gap-2.5">
+          {onDeleteItem && (
+            <button type="button" className="text-sm text-terracotta-dark"
+              onClick={() => { if (window.confirm('确定删除这个景点？')) onDeleteItem(); }}>
+              删除景点
+            </button>
+          )}
           <StickerButton type="submit" variant="primary" size="md" className="flex-1">
             {mode === 'edit'
               ? '保存修改'

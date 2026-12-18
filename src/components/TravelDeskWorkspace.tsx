@@ -55,11 +55,7 @@ interface TravelDeskWorkspaceProps {
   onOpenPureSharePreview: () => void;
   onCopyPureShareLink: () => void;
   onUpdateTripMeta: (patch: TripMetaUpdatePayload) => void;
-  onOpenAddItem: () => void;
-  onSaveDirectItem: (
-    payload: Omit<ItineraryItem, 'id' | 'createdBy'> & { id?: string }
-  ) => void;
-  onSubmitPollProposal: (proposal: PollProposalPayload) => void;
+  onOpenAddItem: (day: number, place?: PendingSearchPlace) => void;
   onEditItem: (item: ItineraryItem) => void;
   onToggleItemCompleted: (itemId: string) => void;
   onSetDayPrimaryItem: (day: number, itemId: string) => void;
@@ -91,8 +87,6 @@ export function TravelDeskWorkspace({
   onCopyPureShareLink,
   onUpdateTripMeta,
   onOpenAddItem,
-  onSaveDirectItem,
-  onSubmitPollProposal,
   onEditItem,
   onToggleItemCompleted,
   onSetDayPrimaryItem,
@@ -119,8 +113,6 @@ export function TravelDeskWorkspace({
   const [plannerInitialMode, setPlannerInitialMode] = useState<
     'schedule' | 'polls'
   >('schedule');
-  const [pendingSearchPlace, setPendingSearchPlace] =
-    useState<PendingSearchPlace | null>(null);
   const [isMobileInputFocused, setIsMobileInputFocused] = useState(false);
   const [isKeyboardViewportOpen, setIsKeyboardViewportOpen] = useState(false);
 
@@ -131,7 +123,6 @@ export function TravelDeskWorkspace({
 
   useEffect(() => {
     setActiveDrawer(null);
-    setPendingSearchPlace(null);
   }, [trip.id]);
 
   // Mobile keyboard & input-focus guard: hide bottom deck whenever any text input/textarea is focused
@@ -236,21 +227,19 @@ export function TravelDeskWorkspace({
 
   const handleCloseDrawer = () => {
     setActiveDrawer(null);
-    setPendingSearchPlace(null);
   };
 
   const handleSelectSearchPlace = (selection: MapSearchSelection) => {
     if (selection.type === 'existing') {
-      setPendingSearchPlace(null);
       setMapDayFilter(selection.item.day);
       setSelectedItemId(selection.item.id);
       setPlannerInitialMode('schedule');
       setActiveDrawer('planner');
       return;
     }
-    setPendingSearchPlace(selection.place);
-    setPlannerInitialMode('schedule');
-    setActiveDrawer('planner');
+    if (trip.status !== 'locked') {
+      onOpenAddItem(mapDayFilter === 'all' ? 1 : mapDayFilter, selection.place);
+    }
   };
 
   const handleFocusItemFromPlannerOrReceipt = (itemId: string, day: number) => {
@@ -274,6 +263,7 @@ export function TravelDeskWorkspace({
           data-testid={desktop ? 'desktop-map-stage' : 'mobile-fullscreen-stage'}
         >
           <LiveMap
+            memberId={currentMember.id}
             trip={trip}
             role={role}
             mapDayFilter={mapDayFilter}
@@ -303,8 +293,6 @@ export function TravelDeskWorkspace({
       <DeskModuleDrawers
         activeDrawer={isEditingItem ? null : activeDrawer}
         plannerInitialMode={plannerInitialMode}
-        pendingSearchPlace={pendingSearchPlace}
-        onClearPendingSearchPlace={() => setPendingSearchPlace(null)}
         trip={trip}
         role={role}
         currentMember={currentMember}
@@ -319,9 +307,7 @@ export function TravelDeskWorkspace({
         onOpenPureSharePreview={onOpenPureSharePreview}
         onCopyPureShareLink={onCopyPureShareLink}
         onUpdateTripMeta={onUpdateTripMeta}
-        onOpenAddItem={onOpenAddItem}
-        onSaveDirectItem={onSaveDirectItem}
-        onSubmitPollProposal={onSubmitPollProposal}
+        onOpenAddItem={(day) => onOpenAddItem(day ?? (mapDayFilter === 'all' ? 1 : mapDayFilter))}
         onEditItem={item => {
           setPlannerInitialMode('schedule');
           onEditItem(item);

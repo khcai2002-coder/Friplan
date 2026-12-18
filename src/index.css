@@ -305,6 +305,11 @@
   transition: box-shadow 160ms ease, opacity 160ms ease, background-color 160ms ease;
 }
 
+.map-sticker-pin--pending {
+  border-style: dashed;
+  opacity: 0.7;
+}
+
 .map-sticker-pin:hover {
   box-shadow:
     0 7px 16px rgba(73, 56, 44, 0.3),
