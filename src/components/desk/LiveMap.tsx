@@ -233,7 +233,7 @@ export function LiveMap({
             }}
             style={{ transform: 'var(--shift)' }}
             className={`map-sticker-pin relative pointer-events-auto grid place-items-center size-11 rounded-full cursor-pointer
-              ${active ? 'bg-[#9e452f] text-white' : colorClass} ${tentative ? 'border-dashed' : ''}`}>
+              ${active ? 'bg-[#9e452f] text-white' : colorClass} ${!poll && tentative ? 'map-sticker-pin--pending' : ''}`}>
             <Icon className="size-5" />
             <span className="absolute -bottom-1 -left-1 rounded-full px-1 bg-[#624435] text-white text-[11px] font-bold">
               {poll ? '投票' : overview ? 'D' + item.day : `D${item.day}·${idx + 1}`}
