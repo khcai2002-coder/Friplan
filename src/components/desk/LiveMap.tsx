@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { GeoJSONSource, Map as LibreMap, Marker } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { StampButton } from './StampButton';
+import { RouteDiagram } from './RouteDiagram';
 import { Check, Clock, ExternalLink, MapPin, Minus, Plus, RotateCcw, Search, Tag, Wallet, X } from 'lucide-react';
 import { getDestinationPreset } from '../../data/destinations';
 import { splitDestination } from '../../utils/tripTicketMeta';
@@ -84,18 +85,71 @@ function spaceStickers(map: LibreMap, markers: Marker[], desktop: boolean) {
   }
 }
 
-function usePaperMap() {
+const paperStyle = import.meta.env.BASE_URL + 'map-style/paper.json';
+
+function watchMap(map: LibreMap, showDiagram: (visible: boolean) => void) {
+  let retry: number | undefined;
+  let failed = false;
+  const offline = () => showDiagram(true);
+  const reconnect = () => {
+    window.clearTimeout(retry);
+    showDiagram(false);
+    // A missing style or TileJSON needs a fresh request too.
+    if (failed) map.setStyle(paperStyle, { diff: false });
+    failed = false;
+  };
+  const error = map.on('error', event => {
+    const { sourceId, tile } = event as typeof event & { sourceId?: string; tile?: { tileID: { key: string } } };
+    if (sourceId && sourceId !== 'openmaptiles') return;
+    if (!sourceId && !tile && map.getSource('openmaptiles')) return;
+    if (tile && map.style.tileManagers.openmaptiles?.getTileByID(tile.tileID.key) !== tile) return;
+    if (!/fetch|network|load failed|failed to load|ajaxerror|timeout|timed out|offline/i.test(event.error.message)
+      && !('status' in event.error)) return;
+    failed = true;
+    showDiagram(true);
+    window.clearTimeout(retry);
+    // Connectivity can recover without an online event.
+    if (navigator.onLine) retry = window.setTimeout(() => {
+      if (navigator.onLine) map.setStyle(paperStyle, { diff: false });
+    }, 20000);
+  });
+  const idle = map.on('idle', () => {
+    // areTilesLoaded() also counts errored tiles. Require actual basemap data,
+    // including when the service worker satisfies the whole view offline.
+    const manager = map.style.tileManagers.openmaptiles;
+    const ids = manager?.getIds();
+    if (ids?.length && ids.every(id => manager.getTileByID(id)?.state === 'loaded')) {
+      window.clearTimeout(retry);
+      failed = false;
+      showDiagram(false);
+    }
+  });
+  window.addEventListener('offline', offline);
+  window.addEventListener('online', reconnect);
+  showDiagram(!navigator.onLine);
+  return () => {
+    window.clearTimeout(retry);
+    error.unsubscribe();
+    idle.unsubscribe();
+    window.removeEventListener('offline', offline);
+    window.removeEventListener('online', reconnect);
+  };
+}
+
+function usePaperMap(fallback = false) {
   const container = useRef<HTMLDivElement>(null);
   const [engine, setEngine] = useState<Engine>();
+  const [diagram, setDiagram] = useState(() => fallback && !navigator.onLine);
   useEffect(() => {
     let disposed = false;
     let instance: LibreMap | undefined;
+    let unwatch: (() => void) | undefined;
     void Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl.css')]).then(([lib]) => {
       if (disposed) return;
       lib.setWorkerUrl(workerUrl);
       instance = new lib.Map({
         container: container.current!,
-        style: import.meta.env.BASE_URL + 'map-style/paper.json',
+        style: paperStyle,
         attributionControl: {
           compact: false,
           // Match paper.json so credits stay visible even before the tile source loads.
@@ -105,16 +159,18 @@ function usePaperMap() {
         dragRotate: false, pitchWithRotate: false, maxPitch: 0,
       });
       instance.touchZoomRotate.disableRotation();
+      if (fallback) unwatch = watchMap(instance, setDiagram);
       setEngine({ map: instance, Marker: lib.Marker });
     });
     return () => {
       disposed = true;
+      unwatch?.();
       setEngine(undefined);
       instance?.remove();
     };
-  }, []);
+  }, [fallback]);
 
-  return { container, engine };
+  return { container, engine, diagram };
 }
 
 function usePreviewPin(engine: Engine | undefined, point?: Stop) {
@@ -145,7 +201,7 @@ export function LiveMap({
   trip, role, memberId, mapDayFilter, onChangeMapDayFilter, selectedItemId, onSelectItem,
   onToggleItemCompleted, onEditItem, onOpenPollFromMap, searchPreview, onSelectSearchPlace, dimmed, variant,
 }: LiveMapProps) {
-  const { container, engine } = usePaperMap();
+  const { container, engine, diagram } = usePaperMap(true);
   const note = useRef<HTMLDivElement>(null);
   const map = engine?.map;
   const desktop = variant === 'desktop';
@@ -213,17 +269,18 @@ export function LiveMap({
   }, [map, desktop, focus, selected, preset, trip.destination, overview, searchPreview]);
 
   useLayoutEffect(() => {
-    if (!map || !selected) return;
+    if (!map || !selected || diagram) return;
     const anchor = () => {
       if (!note.current) return;
       const { x, y } = map.project(position(selected));
       note.current.style.left = x + 'px';
       note.current.style.top = y - NOTE_OFFSET + 'px';
+      note.current.style.maxHeight = Math.max(96, y - NOTE_OFFSET - 68) + 'px';
     };
     anchor();
     map.on('move', anchor);
     return () => { map.off('move', anchor); };
-  }, [map, selected]);
+  }, [map, selected, diagram]);
 
   useEffect(() => {
     if (!engine) return;
@@ -244,8 +301,13 @@ export function LiveMap({
 
   return (
     <section aria-label="行程地图" className="relative w-full h-full overflow-hidden bg-[#f3e9d2] text-[#49382c]">
-      <div ref={container} className="live-map isolate w-full h-full" />
-      {map && pins.map(({ item, element }, idx) => {
+      <div ref={container} inert={diagram} className="live-map isolate w-full h-full"
+        style={{ visibility: diagram ? 'hidden' : undefined }} />
+      {diagram && <RouteDiagram stops={stops} desktop={desktop} onPick={stop => {
+        if (overview) onChangeMapDayFilter(stop.day);
+        onSelectItem(stop.id);
+      }} />}
+      {map && !diagram && pins.map(({ item, element }, idx) => {
         const { Icon, colorClass } = resolveItineraryIcon(item.category, item.icon);
         const poll = 'proposerId' in item;
         const tentative = poll || item.confirmed === false;
@@ -288,14 +350,15 @@ export function LiveMap({
           <path d="M22 38 28 22 22 24 16 22Z" fill="currentColor" />
         </svg>
       </div>
-      <div className="absolute bottom-10 left-1/2 -translate-x-1/2 flex bg-[#fffaf0] rounded-xl shadow-md divide-x divide-[#49382c]/20 [&>button]:grid [&>button]:place-items-center [&>button]:size-11 [&>button]:cursor-pointer">
+      <div hidden={diagram} className="absolute bottom-10 left-1/2 -translate-x-1/2 flex bg-[#fffaf0] rounded-xl shadow-md divide-x divide-[#49382c]/20 [&>button]:grid [&>button]:place-items-center [&>button]:size-11 [&>button]:cursor-pointer">
         <button type="button" aria-label="放大地图" data-testid="map-zoom-in" onClick={() => map?.zoomIn()}><Plus size={19} /></button>
         <button type="button" aria-label="缩小地图" data-testid="map-zoom-out" onClick={() => map?.zoomOut()}><Minus size={19} /></button>
         <button type="button" aria-label="重置地图并显示全部地点" data-testid="map-zoom-reset"
           onClick={() => { onSelectItem(null); if (map) fitStops(map, overview ? stops : focus, desktop, preset); }}><RotateCcw size={17} /></button>
       </div>
       {selected && (
-        <div key={selected.id} ref={note} role="dialog" aria-label={selected.title + ' 地点详情便签'}
+        <div key={selected.id + diagram} ref={diagram ? null : note} role="dialog" aria-label={selected.title + ' 地点详情便签'}
+          style={diagram ? { left: '50%', top: '95%', maxHeight: 'calc(95% - 100px)' } : undefined}
           className="absolute -translate-x-1/2 -translate-y-full flex flex-col w-[calc(100%-24px)] max-w-[344px] rounded-xl shadow-xl bg-[#fffaf0] px-3 text-xs border-b-2 border-terracotta-dark">
           <span aria-hidden className="absolute top-full left-1/2 -translate-x-1/2 border-x-[11px] border-x-transparent border-t-[16px] border-t-terracotta-dark" />
           <div className="overflow-y-auto overscroll-contain [overflow-wrap:anywhere] pb-2">
@@ -338,7 +401,7 @@ export function LiveMap({
           </div>
         </div>
       )}
-      {desktop && !selected && <a className="absolute bottom-10 left-[calc(50%+80px)] rounded-full bg-[#fffaf0] shadow-md px-4 py-3 text-sm"
+      {desktop && !diagram && !selected && <a className="absolute bottom-10 left-[calc(50%+80px)] rounded-full bg-[#fffaf0] shadow-md px-4 py-3 text-sm"
         href={buildGoogleMapsDirectionsUrl(stops, trip.destination)} target="_blank" rel="noopener noreferrer">Google 地图路线</a>}
       {dimmed && <div aria-hidden className="absolute inset-0 bg-[#49382C]/22 pointer-events-none z-20" />}
     </section>
