@@ -35,3 +35,9 @@ WOFF2 files total 19,585,140 bytes. The largest groups are Noto Sans SC (9.76 MB
 - For a strict 4 MB build, consider device Chinese fonts and remove the corresponding range CSS. Check typography on target phones first. Without font binaries the build is still 4,066,234 bytes, including 715,236 bytes of entry CSS. Recompressing the three covers (611,093 bytes) can provide additional room.
 
 Other large files include MapLibre JS (1,124,945 bytes), its worker (524,620), Firestore (460,258) and entry JS (427,446). Loading these in stages changes transfer timing. All remain in dist.
+
+## Owner decision (2026-12-18)
+
+Option (a): keep all fonts and the current typography. The size target changes from "built app under 4 MB" to **first-load transfer of about 2 MB or less** (login about 1.3 MB, trip with map about 2.0 MB today). `dist` stays large on disk by design.
+
+Constraint for m-05 (offline): the service worker must NOT precache all font slices. It caches only the slices a phone actually fetched (runtime caching), plus the app shell, map style and viewed tiles.
