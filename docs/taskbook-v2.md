@@ -264,6 +264,7 @@ Limits to state honestly:
 | 小林 ticks twice (tick, untick) | `0/4 人完成` | Untick removes only own tick |
 | a member tries to tick for someone else | rejected | Rules: doc id must equal `auth.uid` |
 - **Tasks**: public memos in the trip; per-member completion docs `memos/{id}/done/{uid}` (create/delete only when doc id == `request.auth.uid`; members read all); private memos in `privateMemos/{uid}/items`; rules `request.auth.uid == uid`; rules tests with the Firebase emulator.
+- **Owner additions (2026-12-18, build with m-06b, not before)**: a **packing list (行李清单)** and a **wish list (心愿清单)**, and nothing else new on that wall. Packing list: shared trip checklist, members add items and tick them (rules in the same style as memos). Wish list: shared places or things the group would like to do; members add and can later turn a wish into a stop (m-04 form). Past travel companions at trip creation (see m-04f note) also lands here.
 - **Depends on**: m-06a
 
 ## Milestone m-07: Lock, pure-itinerary share, offline cache, release

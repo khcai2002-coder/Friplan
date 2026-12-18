@@ -17,6 +17,26 @@ import '@fontsource/noto-serif-sc/700.css';
 import '@fontsource/zen-kurenaido/latin-400.css';
 import './index.css';
 
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', async () => {
+    const scope = import.meta.env.BASE_URL;
+    const workers = navigator.serviceWorker;
+    const firstLoad = !workers.controller;
+    try {
+      await workers.register(scope + 'sw.js', { scope, type: 'module' });
+      if (firstLoad) {
+        const { active } = await workers.ready;
+        const base = new URL(scope, location.href).href;
+        const urls = performance.getEntriesByType('resource').map(entry => entry.name)
+          .filter(url => url.startsWith(base + 'assets/') || url === base + 'map-style/paper.json');
+        active?.postMessage({ type: 'first-load', urls: [...new Set(urls)] });
+      }
+    } catch (error) {
+      console.warn('Offline registration failed', error);
+    }
+  });
+}
+
 const loadingScreen = <main className="p-8 text-center">正在检查登录状态…</main>;
 
 const SignedInApp = lazy(async () => {
