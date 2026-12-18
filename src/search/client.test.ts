@@ -3,7 +3,14 @@ import assert from 'node:assert/strict';
 import { setImmediate as flush } from 'node:timers/promises';
 import { createLimiter, createSearchClient, readSearchConfig } from './client.ts';
 import { createCache } from './cache.ts';
-import { guessCategory, mapReverse, type Place } from './providers.ts';
+import { guessCategory, mapReverse, stopFields, type Place } from './providers.ts';
+
+test('stop selection preserves manual fields independently and handles missing addresses', () => {
+  const place: Place = { name: '曼谷', address: '泰国', lat: 13.75, lng: 100.5, category: '其他' };
+  assert.deepEqual(stopFields(place, true, false), { location: '泰国', title: undefined, category: '其他' });
+  assert.deepEqual(stopFields({ ...place, address: '' }, false, true),
+    { location: '曼谷', title: '曼谷', category: undefined });
+});
 
 const enabled = { enabled: true, typing: true };
 const photon = { features: [{

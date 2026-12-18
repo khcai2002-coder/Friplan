@@ -1,4 +1,5 @@
-import { LocationPicker, type PendingSearchPlace } from './desk/LiveMap';
+import { LocationPicker, MapSearch, type PendingSearchPlace } from './desk/LiveMap';
+import { stopFields } from '../search/providers';
 import { isRealMode } from '../firebase/config';
 import { createSearchClient, readSearchConfig } from '../search/client';
 import { DestinationFields } from './DestinationFields';
@@ -11,7 +12,6 @@ import {
   FolderOpen,
   Link2,
   Lock,
-  MapPin,
   X,
 } from 'lucide-react';
 import type { ItineraryIconKey, ItineraryItem, Trip } from '../types/trip';
@@ -307,6 +307,12 @@ export function AddOrEditItemModal({
   const [picked, setPicked] = useState<{ lat: number; lng: number }>();
   const manualTitle = React.useRef(Boolean(initialItem));
   const manualIcon = React.useRef(Boolean(initialItem));
+  const fillPlace = React.useCallback((place: PendingSearchPlace) => {
+    const fields = stopFields(place, manualTitle.current, manualIcon.current);
+    setLocation(fields.location);
+    if (fields.title !== undefined) setTitle(fields.title);
+    if (fields.category) setSelectedIcon(getDefaultIconForCategory(fields.category));
+  }, []);
   useEffect(() => {
     if (!picked) return;
     let disposed = false;
@@ -315,17 +321,14 @@ export function AddOrEditItemModal({
       if (disposed) return;
       client = createSearchClient(config);
       client.reverse(picked.lat, picked.lng, document.documentElement.lang, place => {
-        if (!place) return;
-        setLocation(place.address);
-        if (!manualTitle.current) setTitle(place.name);
-        if (!manualIcon.current) setSelectedIcon(getDefaultIconForCategory(place.category));
+        if (place) fillPlace(place);
       });
     }).catch(() => {}); // Keep coordinates if search config is unavailable.
     return () => {
       disposed = true;
       client?.cancel();
     };
-  }, [picked]);
+  }, [picked, fillPlace]);
   const [costAmount, setCostAmount] = useState(
     initialItem ? String(initialItem.costAmount) : '30'
   );
@@ -546,17 +549,16 @@ export function AddOrEditItemModal({
             )}
           </div>
 
-          <div className="relative">
-            <MapPin className="w-4 h-4 text-[#C85A32] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              id="item-location"
-              type="text"
-              value={location}
-              onChange={e => { setPicked(undefined); setLocation(e.target.value); }}
-              placeholder="输入地点或地址"
-              className="w-full min-h-[44px] pl-9 pr-3.5 rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/20 text-sm text-[#3B2E2A] focus:outline-none focus:border-[#C85A32]"
-            />
-          </div>
+          <MapSearch
+            field={{ value: location, onChange: value => { setPicked(undefined); setLocation(value); } }}
+            onPick={place => {
+              setPicked(undefined);
+              setLat(place.lat);
+              setLng(place.lng);
+              setPinPlaced(true);
+              fillPlace(place);
+            }}
+          />
 
           <button type="button" onClick={() => setPicking(true)}
             className="flex items-center gap-2 min-h-11 w-full rounded-xl px-3 bg-[#F4EAD8] text-sm">

@@ -346,9 +346,13 @@ export function LiveMap({
   );
 }
 
-function MapSearch({ onPick }: { onPick: (place: Place) => void }) {
+export function MapSearch({ onPick, field }: {
+  onPick: (place: Place) => void;
+  field?: { value: string; onChange: (value: string) => void };
+}) {
   const [client, setClient] = useState<ReturnType<typeof createSearchClient>>();
-  const [query, setQuery] = useState('');
+  const [mapQuery, setMapQuery] = useState('');
+  const query = field?.value ?? mapQuery;
   const [results, setResults] = useState<Place[]>([]);
   const [message, setMessage] = useState('');
   useEffect(() => {
@@ -360,37 +364,47 @@ function MapSearch({ onPick }: { onPick: (place: Place) => void }) {
   }, []);
   useEffect(() => client?.cancel, [client]);
 
-  if (!client) return null;
+  if (!client && !field) return null;
   function clear() {
     client?.cancel();
-    setQuery('');
+    setMapQuery('');
     setResults([]);
     setMessage('');
   }
+  function submit() {
+    if (!client) return;
+    setResults([]);
+    setMessage('搜索中…');
+    client.submit(query, places => {
+      setResults(places);
+      setMessage(places.length ? '' : query.trim() ? '暂无结果，请稍后重试' : '请输入地点名称');
+    });
+  }
   return (
-    <form className="relative flex flex-1 min-w-0 h-11 rounded-full shadow-md bg-[#fffaf0] text-sm"
-      onSubmit={e => {
-        e.preventDefault();
-        setResults([]);
-        setMessage('搜索中…');
-        client.submit(query, places => {
-          setResults(places);
-          setMessage(places.length ? '' : query.trim() ? '暂无结果，请稍后重试' : '请输入地点名称');
-        });
-      }}
+    <div role="search" className={field ? 'text-sm' : 'relative flex flex-1 min-w-0 h-11 rounded-full shadow-md bg-[#fffaf0] text-sm'}
       onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) clear(); }}
       onKeyDown={e => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) clear(); }}>
-      <input aria-label="搜索地图地点" placeholder="搜索地点" value={query} enterKeyHint="search"
-        className="pl-4 min-w-0 flex-1 rounded-full text-base lg:text-sm placeholder:text-[#705C4E]"
-        onChange={e => {
-          setQuery(e.target.value);
-          setResults([]);
-          setMessage('');
-          client.suggest(e.target.value, setResults);
-        }} />
-      <button className="size-11 grid place-items-center" aria-label="搜索地点" onMouseDown={e => e.preventDefault()}><Search size={17} /></button>
+      <div className={field ? 'flex min-h-11 rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/20 focus-within:border-[#C85A32]' : 'contents'}>
+        <input id={field ? 'item-location' : undefined} aria-label={field ? undefined : '搜索地图地点'}  
+          placeholder={field ? '输入地点或地址' : '搜索地点'} value={query} enterKeyHint="search"  
+          onKeyDown={e => {  
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) {  
+              e.preventDefault();  
+              submit();  
+            }  
+          }}  
+          className="pl-4 min-w-0 flex-1 rounded-full text-base lg:text-sm placeholder:text-[#705C4E]"  
+          onChange={e => {  
+            if (field) field.onChange(e.target.value);  
+            else setMapQuery(e.target.value);  
+            setResults([]);  
+            setMessage('');  
+            client?.suggest(e.target.value, setResults);  
+          }} />  
+        {client && <button type="button" onClick={submit} className="size-11 grid place-items-center" aria-label="搜索地点" onMouseDown={e => e.preventDefault()}><Search size={17} /></button>}
+      </div>
       {(results.length > 0 || message) && (
-        <div className="absolute top-12 w-full bg-[#fffaf0] rounded-xl shadow-lg max-h-[40dvh] overflow-auto overscroll-contain">
+        <div className={`${field ? '' : 'absolute top-12'} w-full bg-[#fffaf0] rounded-xl shadow-lg max-h-[40dvh] overflow-auto overscroll-contain`}>
           <p className="sticky top-0 bg-[#fffaf0] px-2 py-1 text-[11px]">© OpenStreetMap contributors · Photon · Nominatim</p>
           {message && <p role="status" className="p-2">{message}</p>}
           {results.map((place, index) => (
@@ -402,6 +416,6 @@ function MapSearch({ onPick }: { onPick: (place: Place) => void }) {
           ))}
         </div>
       )}
-    </form>
+    </div>
   );
 }

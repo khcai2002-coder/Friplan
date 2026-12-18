@@ -21,6 +21,14 @@ export interface Place {
   category: ReturnType<typeof guessCategory>;
 }
 
+export function stopFields(place: Place, manualTitle: boolean, manualIcon: boolean) {
+  return {
+    location: place.address || place.name,
+    title: manualTitle ? undefined : place.name,
+    category: manualIcon ? undefined : place.category,
+  } as const;
+}
+
 function valid(place: Place) {
   return Boolean(place.name) && Number.isFinite(place.lat) && Number.isFinite(place.lng) && Math.abs(place.lat) <= 90 && Math.abs(place.lng) <= 180;
 }
