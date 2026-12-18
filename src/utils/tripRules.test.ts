@@ -19,6 +19,8 @@ import {
   getPublicMemoDoneMembers,
   getTimelineProgress,
   nextCompletion,
+  getReceiptPage,
+  receiptPages,
   receiptLabel,
   isMemoTickedByMember,
   isPublicMemoFullyDone,
@@ -466,4 +468,37 @@ test('unmarked stops use the first time per day and route through day pins in or
   const query = (n: number) => new URL(buildGoogleMapsDirectionsUrl(getMapDisplayItems(items, n), 'New City')).searchParams.get('query');
   assert.equal(query(2), '40,30');
   assert.equal(query(3), 'New City');
+});
+
+test('receipt pages start with all and include every available day', () => {
+  assert.deepEqual(receiptPages([]), ['all']);
+  assert.deepEqual(receiptPages([1, 2, 3]), ['all', 1, 2, 3]);
+});
+
+test('receipt pages show paid stops in order and keep empty days empty', () => {
+  const stop = sampleTrip.items[0];
+  const later = { ...stop, day: 2, currency: 'JPY', costAmount: 2000 };
+  const first = { ...stop, day: 1, currency: 'EUR', costAmount: 12.5 };
+  const items = [later, { ...first, costAmount: 0, currency: 'USD' }, first];
+  const all = getReceiptPage(items, 'all', 2);
+  assert.deepEqual(all.items, [first, later]);
+  assert.equal(all.totals.length, 2);
+  assert.deepEqual(getReceiptPage(items, 1, 2), {
+    items: [first],
+    totals: [{ currency: 'EUR', total: 12.5, perPerson: 6.25 }],
+  });
+  assert.deepEqual(getReceiptPage(items, 3, 2), { items: [], totals: [] });
+});
+
+test('receipt totals round half up after summing each currency in cents', () => {
+  const stop = sampleTrip.items[0];
+  const { totals } = getReceiptPage([
+    { ...stop, currency: ' eur ', costAmount: 0.01 },
+    { ...stop, currency: 'EUR', costAmount: 0.01 },
+    { ...stop, currency: 'JPY', costAmount: 2000 },
+  ], 'all', 4);
+  assert.deepEqual(totals.find(row => row.currency === 'EUR'),
+    { currency: 'EUR', total: 0.02, perPerson: 0.01 });
+  assert.deepEqual(totals.find(row => row.currency === 'JPY'),
+    { currency: 'JPY', total: 2000, perPerson: 500 });
 });

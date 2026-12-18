@@ -72,6 +72,22 @@ export function receiptLabel(item: Pick<ItineraryItem, 'costName' | 'title'>) {
   return item.costName?.trim() || item.title;
 }
 
+export function receiptPages(availableDays: number[]): ('all' | number)[] {
+  return ['all', ...availableDays];
+}
+
+export function getReceiptPage(items: ItineraryItem[], page: 'all' | number, memberCount: number) {
+  const groups = aggregateBudgetByCurrency(items, page);
+  return {
+    items: sortItineraryItems(groups.flatMap(group => group.items)),
+    totals: groups.map(({ currency, total }) => ({
+      currency,
+      total,
+      perPerson: splitPerPerson(total, memberCount),
+    })),
+  };
+}
+
 /**
  * Aggregates itinerary item costs grouped by uppercase 3-letter currency code.
  */

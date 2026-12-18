@@ -1,237 +1,126 @@
-import { splitPerPerson } from '../../../utils/money';
 import { useMemo, useState } from 'react';
-import { Plus } from 'lucide-react';
 import {
-  aggregateReceiptByCategory,
   formatCurrencyAmount,
+  getReceiptPage,
   receiptLabel,
-  sortItineraryItems,
+  receiptPages,
 } from '../../../utils/tripRules';
 import type { DrawerProps } from '../DeskModuleDrawers';
+
+const arrowClass = 'size-11 shrink-0 rounded-full text-3xl leading-none cursor-pointer enabled:hover:bg-[#F5EDDC] disabled:pointer-events-none disabled:opacity-30';
 
 export function ReceiptDrawer({
   shell,
   availableDays,
   trip,
   onClose,
-  onOpenAddItem,
   onFocusMapItem,
 }: DrawerProps) {
   const [perPerson, setPerPerson] = useState(false);
-  const [receiptCurrency, setReceiptCurrency] = useState<string | undefined>(
-    undefined
-  );
-  const [receiptDayFilter, setReceiptDayFilter] = useState<number | 'all'>('all');
-
-  const receiptSummary = useMemo(
-    () =>
-      aggregateReceiptByCategory(
-        trip.items,
-        trip.members.length,
-        receiptCurrency,
-        receiptDayFilter
-      ),
-    [trip.items, trip.members.length, receiptCurrency, receiptDayFilter]
-  );
-
-  const receiptFilteredItems = useMemo(
-    () => sortItineraryItems(receiptSummary.items),
-    [receiptSummary.items]
+  const [pageIndex, setPageIndex] = useState(0);
+  const pages = receiptPages(availableDays);
+  const index = Math.min(pageIndex, pages.length - 1);
+  const page = pages[index];
+  const { items, totals } = useMemo(
+    () => getReceiptPage(trip.items, page, trip.members.length),
+    [trip.items, page, trip.members.length]
   );
 
   if (!shell) return null;
-  const { originAnim, closeButton } = shell;
-
-  const isLocked = trip.status === 'locked';
-
-  const amountForView = (amount: number) =>
-    formatCurrencyAmount(receiptSummary.currency, perPerson ? splitPerPerson(amount, trip.members.length) : amount);
 
   return shell.render(
     <div
       onClick={(e) => e.stopPropagation()}
-      className={`${originAnim} w-full max-w-md max-h-[90dvh] flex flex-col relative`}
+      className={`${shell.originAnim} w-full max-w-md text-[#49382C]`}
     >
       <div aria-hidden="true" className="receipt-jagged-top" />
-      <div className="relative bg-[#FBF8F1] border-x border-[#49382C]/20 shadow-[0_26px_64px_rgba(73,56,44,0.34)] flex flex-col max-h-[84dvh] overflow-hidden">
-        {/* Receipt Header */}
-        <div className="px-5 pt-4 pb-3 border-b border-dashed border-[#49382C]/22 flex items-start justify-between gap-2">
-          <div>
-            <p className="font-mono text-[10px] font-bold tracking-[0.22em] text-[#8A7462] uppercase">
-              RECEIPT · TRAVEL LEDGER
-            </p>
-            <h2 className="font-serif text-lg font-bold text-[#49382C] mt-0.5">
-              旅行预算收据 · {trip.title}
-            </h2>
+      <div className="flex max-h-[84dvh] flex-col overflow-hidden border-x border-[#D8C4A4] bg-[#FBF8F1] shadow-[0_26px_64px_rgba(73,56,44,0.34)]">
+        <header className="flex shrink-0 items-center gap-2 border-b border-dashed border-[#D8C4A4] px-3 py-2">
+          <button
+            type="button"
+            aria-label="上一页"
+            disabled={index === 0}
+            onClick={() => setPageIndex(index - 1)}
+            className={arrowClass}
+          >
+            ‹
+          </button>
+          <div className="min-w-0 flex-1 text-center">
+            <h2 className="font-serif text-lg font-bold">预算明细</h2>
+            <p className="truncate text-xs">{trip.title}</p>
           </div>
-          {closeButton}
+          <button
+            type="button"
+            aria-label="下一页"
+            disabled={index === pages.length - 1}
+            onClick={() => setPageIndex(index + 1)}
+            className={arrowClass}
+          >
+            ›
+          </button>
+        </header>
+
+        <div className="flex shrink-0 items-start justify-between px-5 py-3">
+          <div aria-live="polite">
+            <h3 className="font-serif text-3xl font-bold">
+              {page === 'all' ? '全部' : `第${page}天`}
+            </h3>
+            <p className="mt-1 text-xs">共 {items.length} 笔</p>
+          </div>
+          {shell.closeButton}
         </div>
 
-        {/* Day Filter + Currency Toggle */}
-        <div className="px-5 py-2.5 bg-[#F5EDDC]/70 border-b border-dashed border-[#49382C]/16 flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex w-full items-center gap-1 overflow-x-auto [&>button]:shrink-0">
+        <div key={page} className="min-h-0 divide-y divide-dashed divide-[#D8C4A4] overflow-y-auto overscroll-contain px-5">
+          {items.map(item => (
             <button
+              key={item.id}
               type="button"
-              onClick={() => setReceiptDayFilter('all')}
-              className={`min-h-11 px-2.5 rounded-full text-[11px] font-semibold cursor-pointer ${
-                receiptDayFilter === 'all'
-                  ? 'bg-[#49382C] text-[#FBF7EE]'
-                  : 'bg-[#FBF7EE] text-[#705C4E] border border-[#D8C4A4]'
-              }`}
+              onClick={() => {
+                onFocusMapItem(item.id, item.day);
+                onClose();
+              }}
+              className="flex w-full cursor-pointer items-center justify-between gap-2 py-3 text-left hover:bg-[#F5EDDC]"
             >
-              全部天数
+              <span className="min-w-0">
+                <span className="block truncate text-sm font-bold">{receiptLabel(item)}</span>
+                <span className="block truncate text-xs">
+                  {page === 'all' && `Day ${item.day} · `}{item.location}
+                </span>
+              </span>
+              <span className="shrink-0 font-mono text-sm font-bold tabular-nums">
+                {formatCurrencyAmount(item.currency.trim(), item.costAmount)}
+              </span>
             </button>
-            {availableDays.map((d) => (
-              <button
-                key={d}
-                type="button"
-                onClick={() => setReceiptDayFilter(d)}
-                className={`size-11 px-2.5 rounded-full font-mono text-[11px] font-semibold cursor-pointer ${
-                  receiptDayFilter === d
-                    ? 'bg-[#994933] text-[#FBF7EE]'
-                    : 'bg-[#FBF7EE] text-[#705C4E] border border-[#D8C4A4]'
-                }`}
-              >
-                D{d}
-              </button>
-            ))}
-          </div>
+          ))}
+        </div>
 
-          <div role="group" aria-label="预算显示方式" className="flex gap-1">
-            {[false, true].map((individual) => (
+        <footer className="shrink-0 border-t border-[#D8C4A4]">
+          {totals.length > 0 && (
+            <div className="max-h-[25dvh] space-y-1 overflow-y-auto border-b border-[#D8C4A4] bg-[#F5EDDC] px-5 py-3">
+              {totals.map(({ currency, total, perPerson: share }) => (
+                <div key={currency} className="flex items-baseline justify-between gap-2 font-bold">
+                  <span className="text-sm">{currency} {perPerson ? '人均' : '合计'}</span>
+                  <span className="font-mono tabular-nums">
+                    {formatCurrencyAmount(currency, perPerson ? share : total)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+          <div role="group" aria-label="预算显示方式" className="mx-auto my-2 flex w-fit rounded-full border border-[#D8C4A4]">
+            {[false, true].map(individual => (
               <button
                 key={String(individual)}
                 type="button"
                 aria-pressed={perPerson === individual}
                 onClick={() => setPerPerson(individual)}
-                className="min-h-11 px-3 rounded-lg text-xs font-bold text-[#49382C] aria-pressed:bg-[#49382C] aria-pressed:text-white cursor-pointer"
+                className="min-h-11 cursor-pointer rounded-full px-6 text-sm font-bold aria-pressed:bg-[#49382C] aria-pressed:text-[#FBF8F1]"
               >
                 {individual ? '人均' : '总价'}
               </button>
             ))}
           </div>
-          {receiptSummary.availableCurrencies.length > 1 && (
-            <div className="inline-flex max-w-full overflow-x-auto rounded-lg border border-[#D8C4A4] bg-[#FBF7EE] p-0.5">
-              {receiptSummary.availableCurrencies.map((c) => (
-                <button
-                  key={c.currency}
-                  type="button"
-                  aria-pressed={receiptSummary.currency === c.currency}
-                  onClick={() => setReceiptCurrency(c.currency)}
-                  className={`min-h-11 min-w-11 px-2 rounded-md font-mono text-[11px] font-bold cursor-pointer ${
-                    receiptSummary.currency === c.currency
-                      ? 'bg-[#49382C] text-[#FBF7EE]'
-                      : 'text-[#7C6552]'
-                  }`}
-                >
-                  {c.currency}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        {/* Scrollable Receipt Body */}
-        <div hidden={!receiptFilteredItems.length} className="px-5 py-3.5 overflow-y-auto space-y-4">
-          {/* Category Breakdown */}
-          <div className="space-y-1.5">
-            <p className="font-mono text-[10px] tracking-[0.16em] text-[#8A7462] uppercase">
-              按分类汇总（{receiptSummary.currency} 币种账单）
-            </p>
-            {receiptSummary.categories.map((row) => (
-              <div
-                key={row.category}
-                className="flex items-center justify-between text-xs text-[#49382C] py-0.5"
-              >
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="font-semibold">{row.label}</span>
-                  <span className="font-mono text-[11px] text-[#705C4E]">
-                    ×{row.itemCount}
-                  </span>
-                </span>
-                <span className="flex-1 mx-2 border-b border-dotted border-[#49382C]/22" />
-                <span className="font-mono font-bold tabular-nums">
-                  {amountForView(row.amount)}
-                </span>
-              </div>
-            ))}
-          </div>
-
-          {/* Total & Per-Person Summary Box */}
-          <div className="rounded-xl bg-[#F5EDDC] border border-[#D8C4A4] p-3.5 space-y-2">
-            <div className="flex items-baseline justify-between gap-2">
-              <span className="text-xs font-bold text-[#49382C]">
-                {perPerson ? '人均预算' : '总价'}
-              </span>
-              <span className="font-mono text-lg font-bold text-[#994933] tabular-nums">
-                {formatCurrencyAmount(receiptSummary.currency, perPerson ? receiptSummary.perPerson : receiptSummary.total)}
-              </span>
-            </div>
-            <div className="h-2 rounded-full bg-[#E5D7C0] overflow-hidden">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-[#A9B99A] via-[#D8C4A4] to-[#B85E47]"
-                style={{
-                  width: `${Math.min(100, Math.max(18, receiptSummary.usagePercent))}%`,
-                }}
-              />
-            </div>
-          </div>
-
-          {/* Itemized Expense Details */}
-          <div className="space-y-1.5">
-            <p className="font-mono text-[10px] tracking-[0.16em] text-[#8A7462] uppercase">
-              逐项明细 ({receiptFilteredItems.length} 笔)
-            </p>
-            <div className="divide-y divide-dashed divide-[#49382C]/14">
-              {receiptFilteredItems.map((it) => (
-                <button
-                  key={it.id}
-                  type="button"
-                  onClick={() => {
-                    onFocusMapItem(it.id, it.day);
-                    onClose();
-                  }}
-                  className="w-full py-2 text-left flex items-center justify-between gap-2 hover:bg-[#F5EDDC]/60 px-1 rounded-lg cursor-pointer"
-                >
-                  <div className="min-w-0">
-                    <p className="text-xs font-semibold text-[#49382C] truncate">
-                      <span className="font-mono text-[10px] text-[#B85E47] mr-1">
-                        D{it.day}
-                      </span>
-                      {receiptLabel(it)}
-                    </p>
-                    <p className="text-[10px] text-[#8A7462] truncate">
-                      {it.category} · {it.location}
-                    </p>
-                  </div>
-                  <span className="font-mono text-xs font-bold text-[#49382C] tabular-nums shrink-0">
-                    {amountForView(it.costAmount)}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Footer Action */}
-        <div className="px-5 py-3 border-t border-dashed border-[#49382C]/18 flex items-center justify-between gap-2">
-          <span className="font-mono text-[11px] text-[#705C4E]">
-            仅供估算，不作分账
-          </span>
-          {!isLocked && (
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onOpenAddItem();
-              }}
-              className="min-h-11 px-3.5 rounded-xl bg-[#994933] text-[#FBF7EE] hover:bg-[#A04E39] text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              <span>记一笔开销</span>
-            </button>
-          )}
-        </div>
+        </footer>
       </div>
       <div aria-hidden="true" className="receipt-jagged-bottom" />
     </div>
