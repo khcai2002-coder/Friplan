@@ -344,6 +344,7 @@ export function AddOrEditItemModal({
           setLng(point.lng);
           setLocation(point.lat.toFixed(5) + ', ' + point.lng.toFixed(5));
           if (!manualTitle.current) setTitle('');
+          if (!manualIcon.current) setSelectedIcon('camera');
           setPicked(point);
           setPinPlaced(true);
           setPicking(false);
