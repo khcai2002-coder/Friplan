@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { setImmediate as flush } from 'node:timers/promises';
 import { createLimiter, createSearchClient, readSearchConfig } from './client.ts';
 import { createCache } from './cache.ts';
-import { guessCategory, type Place } from './providers.ts';
+import { guessCategory, mapReverse, type Place } from './providers.ts';
 
 const enabled = { enabled: true, typing: true };
 const photon = { features: [{
@@ -12,6 +12,44 @@ const photon = { features: [{
 }] };
 const rows = [{ display_name: 'Museum, Lisbon', category: 'tourism', type: 'museum', lat: '38', lon: '-9' }];
 const memory = () => createCache({ async get() { return undefined; }, async set() {} });
+
+test('reverse maps a single result and rejects missing addresses', () => {
+  assert.deepEqual(mapReverse(rows[0]), [
+    { name: 'Museum', address: 'Museum, Lisbon', lat: 38, lng: -9, category: '景点' },
+  ]);
+  assert.deepEqual(mapReverse({ error: 'No result' }), []);
+  assert.deepEqual(mapReverse({ ...rows[0], name: 'Museum', display_name: '' }), []);
+});
+
+test('reverse shares the submit limit and caches by point and language', async () => {
+  let time = 0;
+  const urls: URL[] = [];
+  const options = {
+    allow: createLimiter(() => time), cache: memory(),
+    request: async (url: RequestInfo | URL) => {
+      urls.push(url as URL);
+      return Response.json(urls.length === 1 ? rows : rows[0]);
+    },
+  };
+  const search = createSearchClient(enabled, options);
+  const picker = createSearchClient(enabled, options);
+  const reverse = (lang = 'zh-CN') => new Promise<Place | undefined>(
+    resolve => picker.reverse(38.1, -9, lang, resolve)
+  );
+  await new Promise<Place[]>(resolve => search.submit('Lisbon', resolve));
+  time = 999;
+  assert.equal(await reverse(), undefined);
+  time = 1000;
+  assert.equal((await reverse())?.address, 'Museum, Lisbon');
+  assert.equal(urls[1].pathname, '/reverse');
+  assert.deepEqual(Object.fromEntries(urls[1].searchParams), {
+    format: 'jsonv2', lat: '38.1', lon: '-9', 'accept-language': 'zh-CN',
+  });
+  assert.equal((await reverse())?.name, 'Museum');
+  assert.equal(await reverse('en'), undefined);
+  assert.deepEqual(await new Promise<Place[]>(resolve => search.submit('Porto', resolve)), []);
+  assert.equal(urls.length, 2);
+});
 
 test('category table', () => {
   for (const [key, value, expected] of [

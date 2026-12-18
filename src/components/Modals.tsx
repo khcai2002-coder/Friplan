@@ -1,4 +1,6 @@
 import { LocationPicker, type PendingSearchPlace } from './desk/LiveMap';
+import { isRealMode } from '../firebase/config';
+import { createSearchClient, readSearchConfig } from '../search/client';
 import { DestinationFields } from './DestinationFields';
 import { formatDestination, splitDestination } from '../utils/tripTicketMeta';
 import { validateTripDates } from '../utils/tripDates';
@@ -302,6 +304,28 @@ export function AddOrEditItemModal({
   const [lng, setLng] = useState(initialItem?.lng ?? initialPlace?.lng ?? center?.lng ?? existingItems[0]?.lng ?? 0);
   const [pinPlaced, setPinPlaced] = useState<boolean>(Boolean(initialItem || initialPlace));
   const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState<{ lat: number; lng: number }>();
+  const manualTitle = React.useRef(Boolean(initialItem));
+  const manualIcon = React.useRef(Boolean(initialItem));
+  useEffect(() => {
+    if (!picked) return;
+    let disposed = false;
+    let client: ReturnType<typeof createSearchClient> | undefined;
+    void readSearchConfig(isRealMode).then(config => {
+      if (disposed) return;
+      client = createSearchClient(config);
+      client.reverse(picked.lat, picked.lng, document.documentElement.lang, place => {
+        if (!place) return;
+        setLocation(place.address);
+        if (!manualTitle.current) setTitle(place.name);
+        if (!manualIcon.current) setSelectedIcon(getDefaultIconForCategory(place.category));
+      });
+    }).catch(() => {}); // Keep coordinates if search config is unavailable.
+    return () => {
+      disposed = true;
+      client?.cancel();
+    };
+  }, [picked]);
   const [costAmount, setCostAmount] = useState(
     initialItem ? String(initialItem.costAmount) : '30'
   );
@@ -318,9 +342,9 @@ export function AddOrEditItemModal({
         onPick={point => {
           setLat(point.lat);
           setLng(point.lng);
-          if (!location.trim() || location === lat.toFixed(5) + ', ' + lng.toFixed(5)) {
-            setLocation(point.lat.toFixed(5) + ', ' + point.lng.toFixed(5));
-          }
+          setLocation(point.lat.toFixed(5) + ', ' + point.lng.toFixed(5));
+          if (!manualTitle.current) setTitle('');
+          setPicked(point);
           setPinPlaced(true);
           setPicking(false);
         }} />
@@ -413,7 +437,7 @@ export function AddOrEditItemModal({
             id="item-title"
             type="text"
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => { manualTitle.current = true; setTitle(e.target.value); }}
             placeholder="例如：粉色街角早午餐馆"
             className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/20 text-sm text-[#3B2E2A] focus:outline-none focus:border-[#C85A32]"
           />
@@ -484,7 +508,7 @@ export function AddOrEditItemModal({
                 <button
                   key={opt.key}
                   type="button"
-                  onClick={() => setSelectedIcon(opt.key)}
+                  onClick={() => { manualIcon.current = true; setSelectedIcon(opt.key); }}
                   aria-pressed={active}
                   className={`min-h-11 px-2.5 py-1.5 rounded-xl border flex items-center justify-center gap-1.5 text-xs font-medium cursor-pointer transition-colors ${
                     active
@@ -527,7 +551,7 @@ export function AddOrEditItemModal({
               id="item-location"
               type="text"
               value={location}
-              onChange={e => setLocation(e.target.value)}
+              onChange={e => { setPicked(undefined); setLocation(e.target.value); }}
               placeholder="输入地点或地址"
               className="w-full min-h-[44px] pl-9 pr-3.5 rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/20 text-sm text-[#3B2E2A] focus:outline-none focus:border-[#C85A32]"
             />

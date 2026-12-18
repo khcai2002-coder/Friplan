@@ -49,7 +49,12 @@ export function mapNominatim(rows: Record<string, string>[]): Place[] {
   })).filter(valid).slice(0, 8);
 }
 
+export function mapReverse(row: Record<string, string>): Place[] {
+  return row?.display_name?.trim() ? mapNominatim([row]) : [];
+}
+
 const endpoints = {
+  reverse: 'https://nominatim.openstreetmap.org/reverse?format=jsonv2',
   photon: 'https://photon.komoot.io/api/?limit=5',
   nominatim: 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8',
 };
@@ -57,10 +62,12 @@ export type Provider = keyof typeof endpoints;
 
 export async function fetchPlaces(provider: Provider, query: string, signal: AbortSignal, request: typeof fetch) {
   const url = new URL(endpoints[provider]);
-  url.searchParams.set('q', query);
+  if (provider === 'reverse') url.search += '&' + query;
+  else url.searchParams.set('q', query);
   const response = await request(url, { signal, credentials: 'omit', referrerPolicy: 'origin' });
   if (!response.ok) throw new Error(`${provider} HTTP ${response.status}`);
   const data = await response.json();
+  if (provider === 'reverse') return mapReverse(data);
   return provider === 'photon' ? mapPhoton(data) : mapNominatim(data);
 }
 

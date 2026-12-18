@@ -18,7 +18,7 @@ export function createLimiter(now = Date.now) {
   let typing: number[] = [];
   return (provider: Provider) => {
     const time = now();
-    if (provider === 'nominatim') {
+    if (provider !== 'photon') {
       if (time - lastSubmit < 1000) return false;
       lastSubmit = time;
     } else {
@@ -76,6 +76,10 @@ export function createSearchClient(
 
   return {
     cancel,
+    reverse(lat: number, lng: number, language: string, show: (place?: Place) => void) {
+      const params = new URLSearchParams({ lat: String(lat), lon: String(lng), 'accept-language': language });
+      search('reverse', params.toString(), results => show(results[0]));
+    },
     suggest: (input: string, show: (results: Place[]) => void) => search('photon', input, show),
     submit: (input: string, show: (results: Place[]) => void) => search('nominatim', input, show),
   };
