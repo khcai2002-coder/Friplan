@@ -443,20 +443,6 @@ export function computeMapCameraFocus(
   return [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]];
 }
 
-/** Convert between WGS84 and the existing percentage-based SVG previews. */
-export function previewProjection(items: Pick<ItineraryItem, 'lat' | 'lng'>[]) {
-  const [[west, south], [east, north]] = computeMapCameraFocus(items) ?? [[0, 0], [0, 0]];
-  const midLat = (south + north) / 2, midLng = (west + east) / 2;
-  const dx = Math.max(east - west, 0.02) / 80;
-  const dy = Math.max(north - south, 0.02) / 72;
-  return {
-    x: (lng: number) => 50 + (lng - midLng) / dx,
-    y: (lat: number) => 50 - (lat - midLat) / dy,
-    lng: (x: number) => midLng + (x - 50) * dx,
-    lat: (y: number) => midLat - (y - 50) * dy,
-  };
-}
-
 /**
  * Returns one day for invalid dates for compatibility with numeric callers.
  */

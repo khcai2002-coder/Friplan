@@ -654,6 +654,7 @@ export default function App() {
       {screen === 'P2' && currentMember && role && (
         <TravelDeskWorkspace
           trip={activeTrip}
+          searchPreview={itemModalState.open ? itemModalState.initialPlace : undefined}
           isEditingItem={itemModalState.open && itemModalState.mode === 'edit'}
           role={role}
           currentMember={currentMember}

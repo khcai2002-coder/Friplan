@@ -21,11 +21,7 @@ import {
   isPublicMemoFullyDone,
   toggleMemoForMember,
 } from './tripRules.ts';
-import {
-  isMobileKeyboardViewport,
-  MAX_PLACE_SEARCH_RESULTS,
-  searchPlaces,
-} from './placeSearch.ts';
+import { isMobileKeyboardViewport } from './placeSearch.ts';
 import {
   formatBoardingPassDate,
   formatTicketDateRange,
@@ -376,27 +372,25 @@ test('public memos track per-member doneBy ticks independently and require all m
   assert.equal(isMemoTickedByMember(toggledPriv, 'u1'), true);
 });
 
-test('searchPlaces enforces 2-char minimum, empty returns none, and caps at 5 results', () => {
-  // Empty and whitespace queries return none
-  assert.deepEqual(searchPlaces(''), []);
-  assert.deepEqual(searchPlaces('   '), []);
+test('place search rejects short queries and caps Photon results at five', async () => {
+  const { createSearchClient } = await import('../search/client.ts');
+  const { mapPhoton } = await import('../search/providers.ts');
+  const client = createSearchClient({ enabled: true, typing: true }, {
+    allow: () => assert.fail('short query reached provider'),
+  });
+  for (const query of ['', '   ', '贝', 'a', ' 贝 ', '贝伦']) {
+    client.suggest(query, results => assert.deepEqual(results, []));
+    client.submit(query, results => assert.deepEqual(results, []));
+  }
+  const features = Array.from({ length: 6 }, (_, i) => ({
+    properties: { name: '贝伦' + i, city: '里斯本' }, geometry: { coordinates: [-9, 38] },
+  }));
+  const matches = mapPhoton({ features });
+  assert.equal(matches.length, 5);
+  assert.ok(matches.every(p => p.name.includes('贝伦') && p.address === '里斯本'));
+});
 
-  // Single-character queries return none
-  assert.deepEqual(searchPlaces('贝'), []);
-  assert.deepEqual(searchPlaces('a'), []);
-  assert.deepEqual(searchPlaces(' 贝 '), []);
-
-  // 2+ character query returns matching places capped at 5
-  const broadLisbon = searchPlaces('里斯');
-  assert.equal(broadLisbon.length, MAX_PLACE_SEARCH_RESULTS);
-  assert.ok(broadLisbon.length <= 5);
-  assert.ok(broadLisbon.every((p) => p.name.length > 0 && p.area.length > 0));
-
-  // Specific 2-char query returns expected Lisbon match
-  const belem = searchPlaces('贝伦', '葡萄牙 · 里斯本');
-  assert.ok(belem.length >= 1 && belem.length <= 5);
-  assert.ok(belem.some((p) => p.name.includes('贝伦')));
-
+test('mobile keyboard viewport threshold', () => {
   // Mobile keyboard viewport threshold (< 75% of innerHeight)
   assert.equal(isMobileKeyboardViewport(500, 844), true);
   assert.equal(isMobileKeyboardViewport(700, 844), false);
