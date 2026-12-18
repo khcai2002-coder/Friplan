@@ -12,6 +12,14 @@ The [Firestore rules](../firestore.rules) enforce access even for requests made 
 - **Search.** Signed-in users can get `config/search`. Clients cannot list configs or write this document. Set `enabled` to false to hide search or `typing` to false to disable suggestions only. Missing settings default to enabled.
 - **Other paths.** All access is denied.
 
+## Polls
+
+Only members of active trips can read or write polls, votes and comments. Locking a trip denies all three reads and all writes, including for the organizer.
+
+- Members can create immutable `trips/{tripId}/polls/{pollId}` documents with only the [proposal and attribution fields](m-06a.md#design-decisions). The proposer UID must match the caller and creation time must equal server time. The app freezes the current roster length at creation. Rules can check only that `memberCount` is an integer because they cannot count the members subcollection.
+- Each member can create or replace only their own `votes/{uid}` with exactly `choice` (yes or no) and `votedAt` (server time). Voting ends strictly before the poll reaches 24 hours. The client checks for earlier resolution by majority or impossibility. Rules enforce the deadline alone. Nobody can delete votes.
+- Members can add immutable `comments/{cid}` to an existing poll even after voting closes. Only the caller's `authorUid`, a string `authorName`, string `content` of at most 500 characters and server `createdAt` are allowed.
+
 ## Manual test
 
 Use two accounts A and B in separate browser sessions on a test project with these rules.
@@ -50,6 +58,12 @@ In real mode neither account should see a demo role switch on the trip list, des
 1. Before B joins Y, deny B reading or writing its presence. After joining, open Y on both phones and check both show 2 online.
 2. Hide B for just over two minutes. A should see 1 online. Reopen B and check both show 2 again.
 3. Deny B writing A's document, adding fields, supplying a string or future date, or deleting either document. Deny both accounts writing presence on locked X.
+
+## Poll checks
+
+1. On an active test trip, A creates a poll. Deny a forged proposer, extra status field, fractional count, forged timestamp, edit or deletion. Before joining, B cannot read or write polls, votes or comments.
+2. After joining, B can read all three collections and change their own vote while open. Deny writes to A's vote, invalid choices, extra fields, forged timestamps and deletion. Test a poll exactly 24 hours old or older and deny both new and changed votes.
+3. Allow a 500-character comment even on an expired poll. Deny 501 characters, a forged author, edits and deletes. Lock the trip and deny both accounts all poll, vote and comment reads and writes.
 
 ## Two-account map check
 

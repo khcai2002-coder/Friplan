@@ -67,7 +67,7 @@ export interface PollComment {
   authorId: string;
   authorName: string;
   content: string;
-  createdAt: string;
+  createdAt: string | number; // Demo label or Firestore Unix milliseconds
 }
 
 export type PollStatus = 'active' | 'adopted' | 'rejected' | 'expired';
