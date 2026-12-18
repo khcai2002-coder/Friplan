@@ -5,9 +5,11 @@ import { createSearchClient, readSearchConfig } from '../search/client';
 import { DestinationFields } from './DestinationFields';
 import { formatDestination, splitDestination } from '../utils/tripTicketMeta';
 import { validateTripDates } from '../utils/tripDates';
+import { listCurrencies, searchCurrencies } from '../utils/currencies';
 import React, { useEffect, useState } from 'react';
 import {
   Crosshair,
+  ChevronDown,
   ExternalLink,
   FolderOpen,
   Link2,
@@ -333,6 +335,9 @@ export function AddOrEditItemModal({
     initialItem ? String(initialItem.costAmount) : '30'
   );
   const [currency, setCurrency] = useState(initialItem?.currency ?? 'EUR');
+  const [currencies] = useState(() => listCurrencies());
+  const [currencyQuery, setCurrencyQuery] = useState<string | null>(null);
+  const matches = currencyQuery === null ? [] : searchCurrencies(currencies, currencyQuery);
   const [confirmed, setConfirmed] = useState<boolean>(
     initialItem?.confirmed !== false
   );
@@ -576,17 +581,17 @@ export function AddOrEditItemModal({
             >
               币种代码
             </label>
-            <select
+            <button
+              type="button"
               id="item-currency"
-              value={currency}
-              onChange={(e) => setCurrency(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/20 text-sm font-mono text-[#3B2E2A]"
+              aria-expanded={currencyQuery !== null}
+              onClick={() => setCurrencyQuery(currencyQuery === null ? '' : null)}
+              className="flex items-center gap-1 w-full min-h-[44px] px-3 rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/20 text-sm text-[#3B2E2A]"
             >
-              <option value="EUR">EUR（欧元）</option>
-              <option value="MYR">MYR（马币）</option>
-              <option value="JPY">JPY（日元）</option>
-              <option value="CNY">CNY（人民币）</option>
-            </select>
+              <span className="font-mono">{currency}</span>
+              <span className="truncate">{currencies.find(c => c.code === currency)?.zh}</span>
+              <ChevronDown size={16} className="ml-auto shrink-0" />
+            </button>
           </div>
 
           <div>
@@ -606,6 +611,33 @@ export function AddOrEditItemModal({
               className="w-full min-h-[44px] px-3 rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/20 text-sm font-mono text-[#3B2E2A]"
             />
           </div>
+          {currencyQuery !== null && (
+            <div className="col-span-2 rounded-xl border border-[#3B2E2A]/20 bg-[#FAF5EB]">
+              <input
+                autoFocus
+                type="search"
+                aria-label="搜索币种"
+                placeholder="搜索代码、中文或英文名称"
+                value={currencyQuery}
+                onChange={event => setCurrencyQuery(event.target.value)}
+                onKeyDown={event => {
+                  if (event.key === 'Enter') event.preventDefault();
+                }}
+                className="w-full min-h-[44px] px-3 text-base"
+              />
+              <div key={currencyQuery} className="max-h-52 overflow-y-auto overscroll-contain border-t border-[#3B2E2A]/10">
+                {matches.length === 0 && <p className="p-3 text-sm">未找到币种</p>}
+                {matches.map(({ code, zh, en }) => (
+                  <button key={code} type="button" aria-pressed={code === currency}
+                    onClick={() => { setCurrency(code); setCurrencyQuery(null); }}
+                    className="flex items-center gap-3 w-full min-h-[44px] px-3 py-1 text-left text-sm hover:bg-[#F4EAD8] aria-pressed:bg-[#F4EAD8]">
+                    <span className="font-mono">{code}</span>
+                    <span>{zh} <span className="text-xs text-[#735D50]">{en}</span></span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
         {(mode === 'edit' || submitMode === 'direct') && (
