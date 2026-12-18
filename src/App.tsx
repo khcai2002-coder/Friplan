@@ -1,3 +1,4 @@
+import type { PendingSearchPlace } from './components/desk/LiveMap';
 import { buildPublicShare } from './utils/publicShare';
 import React, { useEffect, useState } from 'react';
 import type {
@@ -122,6 +123,8 @@ export default function App() {
   const [showAlbumNotice, setShowAlbumNotice] = useState(false);
   const [showLockConfirm, setShowLockConfirm] = useState(false);
   const [itemModalState, setItemModalState] = useState<{
+    initialDay?: number;
+    initialPlace?: PendingSearchPlace;
     open: boolean;
     mode: 'add' | 'edit';
     defaultSubmit: 'direct' | 'poll';
@@ -634,16 +637,16 @@ export default function App() {
             )
           }
           onUpdateTripMeta={handleUpdateTripMeta}
-          onOpenAddItem={() =>
+          onOpenAddItem={(initialDay, initialPlace) =>
             setItemModalState({
+              initialDay,
+              initialPlace,
               open: true,
               mode: 'add',
               defaultSubmit: 'direct',
               editingItem: null,
             })
           }
-          onSaveDirectItem={handleSaveDirectItem}
-          onSubmitPollProposal={handleSubmitPollProposal}
           onEditItem={(item) =>
             setItemModalState({
               open: true,
@@ -715,6 +718,8 @@ export default function App() {
           destination={activeTrip.destination}
           existingItems={activeTrip.items}
           initialItem={itemModalState.editingItem}
+          initialPlace={itemModalState.initialPlace}
+          initialDay={itemModalState.initialDay}
           defaultSubmissionMode={itemModalState.defaultSubmit}
           onClose={() => setItemModalState((s) => ({ ...s, open: false }))}
           onSaveDirect={handleSaveDirectItem}

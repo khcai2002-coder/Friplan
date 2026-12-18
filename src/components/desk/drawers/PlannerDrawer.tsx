@@ -19,8 +19,6 @@ import {
   Vote,
   X,
 } from 'lucide-react';
-import type { ItineraryCategory } from '../../../types/trip';
-import { DESTINATION_PRESETS } from '../../../data/destinations';
 import {
   canEditTimelineItem,
   extractTextSegments,
@@ -29,46 +27,7 @@ import {
   sortItineraryItems,
 } from '../../../utils/tripRules';
 import { resolveItineraryIcon } from '../../ItineraryIcons';
-import type { PendingSearchPlace } from '../LiveMap';
 import type { DrawerProps } from '../DeskModuleDrawers';
-
-const PLAN_CATEGORIES: ItineraryCategory[] = [
-  '景点',
-  '餐饮',
-  '咖啡馆',
-  '交通',
-  '购物',
-  '住宿',
-  '活动',
-  '机场',
-  '其他',
-];
-
-const PLAN_CURRENCIES = ['EUR', 'CNY', 'JPY', 'MYR', 'USD'] as const;
-
-function inferCategoryFromIcon(icon?: PendingSearchPlace['icon']): ItineraryCategory {
-  switch (icon) {
-    case 'plane':
-      return '机场';
-    case 'bed':
-      return '住宿';
-    case 'utensils':
-      return '餐饮';
-    case 'coffee':
-      return '咖啡馆';
-    case 'train':
-      return '交通';
-    case 'shopping':
-      return '购物';
-    case 'compass':
-      return '活动';
-    case 'camera':
-    case 'ticket':
-      return '景点';
-    default:
-      return '景点';
-  }
-}
 
 function formatDayShortDate(startDate: string, day: number): string {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(startDate);
@@ -86,8 +45,6 @@ export function PlannerDrawer({
   availableDays,
   activeDrawer,
   plannerInitialMode = 'schedule',
-  pendingSearchPlace = null,
-  onClearPendingSearchPlace,
   trip,
   role,
   currentMember,
@@ -95,8 +52,6 @@ export function PlannerDrawer({
   onChangeMapDayFilter,
   onClose,
   onOpenAddItem,
-  onSaveDirectItem,
-  onSubmitPollProposal,
   onEditItem,
   onToggleItemCompleted,
   onSetDayPrimaryItem,
@@ -115,17 +70,6 @@ export function PlannerDrawer({
   );
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
 
-  // Notebook inline Plan Setup form state (when triggered from Map Location Search)
-  const [planTitle, setPlanTitle] = useState('');
-  const [planLocation, setPlanLocation] = useState('');
-  const [planDay, setPlanDay] = useState<number>(1);
-  const [planTime, setPlanTime] = useState('14:00');
-  const [planCategory, setPlanCategory] = useState<ItineraryCategory>('景点');
-  const [planCost, setPlanCost] = useState('0');
-  const [planCurrency, setPlanCurrency] = useState('EUR');
-  const [planConfirmed, setPlanConfirmed] = useState(true);
-  const [planNote, setPlanNote] = useState('');
-
   useEffect(() => {
     setPlannerMode(plannerInitialMode);
   }, [plannerInitialMode, activeDrawer]);
@@ -135,27 +79,6 @@ export function PlannerDrawer({
       setNotebookDay(mapDayFilter);
     }
   }, [mapDayFilter]);
-
-  useEffect(() => {
-    if (!pendingSearchPlace) return;
-    const defaultCurr =
-      DESTINATION_PRESETS.find((p) =>
-        trip.destination.includes(p.city) || trip.destination.includes(p.country)
-      )?.defaultCurrency ??
-      trip.items[0]?.currency ??
-      'EUR';
-    const targetDay = mapDayFilter === 'all' ? notebookDay : mapDayFilter;
-    setPlanTitle(pendingSearchPlace.name);
-    setPlanLocation(pendingSearchPlace.area);
-    setPlanDay(targetDay);
-    setPlanTime('14:30');
-    setPlanCategory(inferCategoryFromIcon(pendingSearchPlace.icon));
-    setPlanCost('120');
-    setPlanCurrency(defaultCurr);
-    setPlanConfirmed(true);
-    setPlanNote('');
-    setPlannerMode('schedule');
-  }, [pendingSearchPlace, trip.destination, trip.items, mapDayFilter, notebookDay]);
 
   const dayScheduleItems = useMemo(
     () => sortItineraryItems(trip.items).filter((it) => it.day === notebookDay),
@@ -182,53 +105,6 @@ export function PlannerDrawer({
     const clamped = Math.max(1, Math.min(availableDays.length, nextDay));
     setNotebookDay(clamped);
     onChangeMapDayFilter(clamped);
-  };
-
-  const handleSubmitNotebookPlan = (mode: 'direct' | 'poll') => {
-    if (!pendingSearchPlace || isLocked) return;
-    const cleanedTitle = planTitle.trim() || pendingSearchPlace.name;
-    const cleanedLoc = planLocation.trim() || pendingSearchPlace.area;
-    const parsedCost = Math.max(0, Number(planCost) || 0);
-
-    if (mode === 'direct') {
-      onSaveDirectItem({
-        day: planDay,
-        time: planTime || '14:00',
-        title: cleanedTitle,
-        location: cleanedLoc,
-        description:
-          planNote.trim() || `从地图搜索加入 Day ${planDay} 行程计划。`,
-        costAmount: parsedCost,
-        currency: planCurrency,
-        lat: pendingSearchPlace.lat,
-        lng: pendingSearchPlace.lng,
-        category: planCategory,
-        icon: pendingSearchPlace.icon,
-        confirmed: planConfirmed,
-        completed: false,
-      });
-      setNotebookDay(planDay);
-      onChangeMapDayFilter(planDay);
-      onClearPendingSearchPlace?.();
-      return;
-    }
-
-    onSubmitPollProposal({
-      title: cleanedTitle,
-      day: planDay,
-      time: planTime || '14:00',
-      location: cleanedLoc,
-      description:
-        planNote.trim() || `从地图搜索发起 24 小时旅伴投票。`,
-      costAmount: parsedCost,
-      currency: planCurrency,
-      category: planCategory,
-      icon: pendingSearchPlace.icon,
-      lat: pendingSearchPlace.lat,
-      lng: pendingSearchPlace.lng,
-    });
-    setPlannerMode('polls');
-    onClearPendingSearchPlace?.();
   };
 
   return shell.render(
@@ -333,201 +209,6 @@ export function PlannerDrawer({
       <div className="flex-1 overflow-y-auto p-5 bg-[repeating-linear-gradient(to_bottom,transparent_0px,transparent_31px,rgba(73,56,44,0.06)_31px,rgba(73,56,44,0.06)_32px)]">
         {plannerMode === 'schedule' ? (
           <div className="space-y-4">
-            {/* Map-Search Linked Plan Setup Panel */}
-            {pendingSearchPlace && !isLocked && (
-              <div
-                data-testid="notebook-plan-setup-card"
-                className="rounded-xl bg-[#FAF1DE] border-2 border-[#B85E47]/45 p-4 space-y-3 shadow-sm"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="font-mono text-[10px] font-bold tracking-[0.16em] text-[#B85E47] uppercase">
-                      MAP SEARCH → NOTEBOOK PLANNER
-                    </p>
-                    <h3 className="font-serif text-base font-bold text-[#3E2F25]">
-                      新地点计划设置 · 直接写入日程或发起投票
-                    </h3>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => onClearPendingSearchPlace?.()}
-                    aria-label="关闭新地点计划设置"
-                    className="w-7 h-7 rounded-lg hover:bg-[#ECE0C7] text-[#705C4E] flex items-center justify-center cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                  <div>
-                    <label
-                      htmlFor="nb-plan-title"
-                      className="block text-[10.5px] font-bold text-[#705C4E] mb-1"
-                    >
-                      地点 / 活动名称
-                    </label>
-                    <input
-                      id="nb-plan-title"
-                      data-testid="nb-plan-title-input"
-                      type="text"
-                      value={planTitle}
-                      onChange={(e) => setPlanTitle(e.target.value)}
-                      className="w-full h-9 px-2.5 rounded-lg bg-[#FCF8EE] border border-[#D8C4A4] text-xs font-semibold text-[#3E2F25]"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="nb-plan-location"
-                      className="block text-[10.5px] font-bold text-[#705C4E] mb-1"
-                    >
-                      区域 / 地址
-                    </label>
-                    <input
-                      id="nb-plan-location"
-                      type="text"
-                      value={planLocation}
-                      onChange={(e) => setPlanLocation(e.target.value)}
-                      className="w-full h-9 px-2.5 rounded-lg bg-[#FCF8EE] border border-[#D8C4A4] text-xs text-[#3E2F25]"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                  <div>
-                    <label
-                      htmlFor="nb-plan-day"
-                      className="block text-[10.5px] font-bold text-[#705C4E] mb-1"
-                    >
-                      安排到第几天
-                    </label>
-                    <select
-                      id="nb-plan-day"
-                      data-testid="nb-plan-day-select"
-                      value={planDay}
-                      onChange={(e) => setPlanDay(Number(e.target.value))}
-                      className="w-full h-9 px-2 rounded-lg bg-[#FCF8EE] border border-[#D8C4A4] text-xs font-mono font-bold text-[#3E2F25]"
-                    >
-                      {availableDays.map((d) => (
-                        <option key={d} value={d}>
-                          Day {d}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="nb-plan-time"
-                      className="block text-[10.5px] font-bold text-[#705C4E] mb-1"
-                    >
-                      时间
-                    </label>
-                    <input
-                      id="nb-plan-time"
-                      type="time"
-                      value={planTime}
-                      onChange={(e) => setPlanTime(e.target.value)}
-                      className="w-full h-9 px-2 rounded-lg bg-[#FCF8EE] border border-[#D8C4A4] text-xs font-mono text-[#3E2F25]"
-                    />
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="nb-plan-category"
-                      className="block text-[10.5px] font-bold text-[#705C4E] mb-1"
-                    >
-                      地点分类
-                    </label>
-                    <select
-                      id="nb-plan-category"
-                      value={planCategory}
-                      onChange={(e) =>
-                        setPlanCategory(e.target.value as ItineraryCategory)
-                      }
-                      className="w-full h-9 px-2 rounded-lg bg-[#FCF8EE] border border-[#D8C4A4] text-xs font-semibold text-[#3E2F25]"
-                    >
-                      {PLAN_CATEGORIES.map((cat) => (
-                        <option key={cat} value={cat}>
-                          {cat}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="nb-plan-cost"
-                      className="block text-[10.5px] font-bold text-[#705C4E] mb-1"
-                    >
-                      预估预算
-                    </label>
-                    <div className="flex items-center gap-1">
-                      <input
-                        id="nb-plan-cost"
-                        data-testid="nb-plan-cost-input"
-                        type="number"
-                        min={0}
-                        value={planCost}
-                        onChange={(e) => setPlanCost(e.target.value)}
-                        className="w-full h-9 px-2 rounded-lg bg-[#FCF8EE] border border-[#D8C4A4] text-xs font-mono text-[#3E2F25]"
-                      />
-                      <select
-                        aria-label="选择币种"
-                        value={planCurrency}
-                        onChange={(e) => setPlanCurrency(e.target.value)}
-                        className="h-9 px-1.5 rounded-lg bg-[#FCF8EE] border border-[#D8C4A4] text-[11px] font-mono font-bold text-[#3E2F25]"
-                      >
-                        {PLAN_CURRENCIES.map((cur) => (
-                          <option key={cur} value={cur}>
-                            {cur}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <label className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#49382C] cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={planConfirmed}
-                      onChange={(e) => setPlanConfirmed(e.target.checked)}
-                      className="accent-[#5C7756]"
-                    />
-                    <span>已确认地点（取消勾选则在地图显示半透明待定贴纸）</span>
-                  </label>
-                </div>
-
-                <input
-                  type="text"
-                  value={planNote}
-                  onChange={(e) => setPlanNote(e.target.value)}
-                  placeholder="备注或贴入小红书 / Instagram 攻略链接..."
-                  className="w-full h-9 px-2.5 rounded-lg bg-[#FCF8EE] border border-[#D8C4A4] text-xs text-[#3E2F25]"
-                />
-
-                <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-                  <button
-                    type="button"
-                    data-testid="notebook-plan-submit-poll"
-                    onClick={() => handleSubmitNotebookPlan('poll')}
-                    className="min-h-[38px] px-3.5 rounded-xl bg-[#FCF8EE] border border-[#49382C]/25 text-xs font-bold text-[#49382C] hover:border-[#B85E47] hover:text-[#B85E47] cursor-pointer"
-                  >
-                    发起 24h 投票
-                  </button>
-                  <button
-                    type="button"
-                    data-testid="notebook-plan-save-direct"
-                    onClick={() => handleSubmitNotebookPlan('direct')}
-                    className="min-h-[38px] px-4 rounded-xl bg-[#B85E47] hover:bg-[#A04E39] text-[#FBF7EE] text-xs font-bold cursor-pointer"
-                  >
-                    加入日程并落点地图
-                  </button>
-                </div>
-              </div>
-            )}
-
             {/* Day page header */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
@@ -543,7 +224,7 @@ export function PlannerDrawer({
                   type="button"
                   onClick={() => {
                     onClose();
-                    onOpenAddItem();
+                    onOpenAddItem(notebookDay);
                   }}
                   className="min-h-11 px-2.5 rounded-lg bg-[#49382C] text-[#FBF7EE] text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
                 >
@@ -588,7 +269,7 @@ export function PlannerDrawer({
                           item.completed
                             ? 'border-[#A9B99A] bg-[#F2F6EE]'
                             : item.confirmed === false
-                              ? 'border-dashed border-[#B85E47] bg-[#FBF7EE]'
+                              ? 'border-dashed border-[#B85E47] bg-[#FBF7EE] opacity-70'
                               : 'border-[#D8C4A4] bg-[#FBF7EE]'
                         }`}
                       >

@@ -1,11 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
 import { X } from 'lucide-react';
 import type { ItineraryItem, Member, Trip, UserRole } from '../../types/trip';
-import type { PendingSearchPlace } from './LiveMap';
-import type {
-  PollProposalPayload,
-  TripMetaUpdatePayload,
-} from '../TravelDeskWorkspace';
+import type { TripMetaUpdatePayload } from '../TravelDeskWorkspace';
 import { BoardingPassDrawer } from './drawers/BoardingPassDrawer';
 import { ReceiptDrawer } from './drawers/ReceiptDrawer';
 import { MemoDrawer } from './drawers/MemoDrawer';
@@ -16,8 +12,6 @@ export type DeskDrawerType = 'boarding' | 'receipt' | 'memo' | 'planner' | null;
 interface DeskModuleDrawersProps {
   activeDrawer: DeskDrawerType;
   plannerInitialMode?: 'schedule' | 'polls';
-  pendingSearchPlace?: PendingSearchPlace | null;
-  onClearPendingSearchPlace?: () => void;
   trip: Trip;
   role: UserRole;
   currentMember: Member;
@@ -32,11 +26,7 @@ interface DeskModuleDrawersProps {
   onOpenPureSharePreview: () => void;
   onCopyPureShareLink: () => void;
   onUpdateTripMeta: (patch: TripMetaUpdatePayload) => void;
-  onOpenAddItem: () => void;
-  onSaveDirectItem: (
-    payload: Omit<ItineraryItem, 'id' | 'createdBy'> & { id?: string }
-  ) => void;
-  onSubmitPollProposal: (proposal: PollProposalPayload) => void;
+  onOpenAddItem: (day?: number) => void;
   onEditItem: (item: ItineraryItem) => void;
   onToggleItemCompleted: (itemId: string) => void;
   onSetDayPrimaryItem: (day: number, itemId: string) => void;
