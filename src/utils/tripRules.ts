@@ -276,6 +276,14 @@ export interface TimelineProgress {
   nextStopDay: number | null;
 }
 
+export function dayPrimaryChanges(trip: Pick<Trip, 'items' | 'status'>, target: ItineraryItem, role: UserRole, uid: string) {
+  const affected = trip.items.filter(item =>
+    item.day === target.day && (item.id === target.id || item.isDayPrimary)
+  );
+  if (!affected.every(item => canEditTimelineItem(role, trip.status, item.addedBy, uid))) return null;
+  return affected.map(item => ({ id: item.id, isDayPrimary: item.id === target.id }));
+}
+
 export function nextCompletion(trip: Pick<Trip, 'status' | 'items'>, itemId: string) {
   if (trip.status !== 'active') return null;
   const item = trip.items.find(it => it.id === itemId);

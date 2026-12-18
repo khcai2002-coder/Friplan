@@ -20,6 +20,7 @@ import {
   getPlannerDays,
   getPublicMemoDoneMembers,
   getTimelineProgress,
+  dayPrimaryChanges,
   nextCompletion,
   getReceiptPage,
   receiptPages,
@@ -539,4 +540,19 @@ test('desk shows all pending polls in scope except own proposals and either vote
   assert.deepEqual(getDeskPolls(polls, 2, 'u1'), [poll]);
   assert.deepEqual(getDeskPolls([poll, other], 'all', 'u2'), []);
   assert.equal(getDeskPolls(polls, 'all', 'u4').length, 5);
+});
+
+test('switching map anchors requires edit rights on both stops and leaves other days alone', () => {
+  const old = { ...sampleTrip.items[0], id: 'old', day: 1, addedBy: 'a', isDayPrimary: true };
+  const target = { ...old, id: 'new', addedBy: 'b', isDayPrimary: false };
+  const other = { ...old, id: 'other', day: 2 };
+  const trip = { status: 'active' as const, items: [old, target, other] };
+  const changes = [{ id: 'old', isDayPrimary: false }, { id: 'new', isDayPrimary: true }];
+  assert.equal(dayPrimaryChanges(trip, target, 'friend', 'a'), null);
+  assert.equal(dayPrimaryChanges(trip, target, 'friend', 'b'), null);
+  assert.deepEqual(dayPrimaryChanges(trip, target, 'organizer', 'c'), changes);
+  assert.equal(dayPrimaryChanges({ ...trip, status: 'locked' }, target, 'organizer', 'c'), null);
+  const own = { ...trip, items: [{ ...old, addedBy: 'b' }, target, other] };
+  assert.deepEqual(dayPrimaryChanges(own, target, 'friend', 'b'), changes);
+  assert.deepEqual(dayPrimaryChanges({ ...trip, items: [target, other] }, target, 'friend', 'b'), [changes[1]]);
 });

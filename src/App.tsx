@@ -15,6 +15,7 @@ import {
   applyPollVote,
   canEditTimelineItem,
   canLockTrip,
+  dayPrimaryChanges,
   sortItineraryItems,
   toggleMemoForMember,
 } from './utils/tripRules';
@@ -192,10 +193,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     function replaceItems(items: ItineraryItem[]) {
       setTrips(previous => previous.map(trip => {
         if (trip.id !== openTripId) return trip;
-        const primary = new Set(trip.items.filter(item => item.isDayPrimary).map(item => item.id));
-        return { ...trip, items: sortItineraryItems(items.map(item =>
-          primary.has(item.id) ? { ...item, isDayPrimary: true } : item
-        )) };
+        return { ...trip, items: sortItineraryItems(items) };
       }));
     }
     return data.subscribeItems(openTripId, replaceItems, () => {
@@ -465,14 +463,24 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   const handleSetDayPrimaryItem = (day: number, itemId: string) => {
     if (activeTrip.status === 'locked') return;
     const target = activeTrip.items.find((it) => it.id === itemId);
-    if (!target) return;
+    if (!target || target.day !== day) return;
+    const success = `已将「${target.title}」设为 Day ${day} 全览地图主位置`;
+    if (isRealMode) {
+      if (!data || !role || !currentMember) return;
+      const changes = dayPrimaryChanges(activeTrip, target, role, currentMember.id);
+      if (!changes) return showToast('需要有权编辑新旧两个景点，请联系组织者');
+      data.setDayPrimary(activeTrip.id, changes)
+        .then(() => showToast(success))
+        .catch(() => showToast('更新地图主位置失败，请稍后重试'));
+      return;
+    }
     updateActiveTrip((trip) => ({
       ...trip,
       items: trip.items.map((it) =>
         it.day === day ? { ...it, isDayPrimary: it.id === itemId } : it
       ),
     }));
-    showToast(`已将「${target.title}」设为 Day ${day} 全览地图主位置`);
+    showToast(success);
   };
 
   const handleUpdateDailyNote = (day: number, note: string) => {
