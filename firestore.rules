@@ -100,14 +100,14 @@ service cloud.firestore {
             && p.costAmount is number && p.currency is string
             && p.lat is number && p.lng is number && p.category is string
             && p.proposerUid == request.auth.uid && p.proposerName is string
-            && p.memberCount is int && p.createdAt == request.time;
+            && p.memberCount is int && p.memberCount >= 1 && p.createdAt == request.time;
         }
 
-        allow read: if activeMember();
+        allow read: if isMember(tripId);
         allow create: if activeMember() && validPoll();
 
         match /votes/{uid} {
-          allow read: if activeMember();
+          allow read: if isMember(tripId);
           allow create, update: if activeMember() && uid == request.auth.uid
             && request.time < get(/databases/$(database)/documents/trips/$(tripId)/polls/$(pollId)).data.createdAt
               + duration.value(24, 'h')
@@ -117,7 +117,7 @@ service cloud.firestore {
         }
 
         match /comments/{cid} {
-          allow read: if activeMember();
+          allow read: if isMember(tripId);
           allow create: if activeMember()
             && exists(/databases/$(database)/documents/trips/$(tripId)/polls/$(pollId))
             && request.resource.data.keys().hasOnly(['authorUid', 'authorName', 'content', 'createdAt'])
