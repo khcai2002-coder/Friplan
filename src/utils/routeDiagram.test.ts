@@ -1,6 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { projectStops } from './routeDiagram.ts';
+import { projectStops, shouldShowDiagram } from './routeDiagram.ts';
+
+test('online fallback requires multiple failures or a missing style and no usable tiles', () => {
+  const view = { online: true, usable: false, failedTiles: 1 };
+  assert.equal(shouldShowDiagram(view), false);
+  assert.equal(shouldShowDiagram({ ...view, failedTiles: 2 }), true);
+  assert.equal(shouldShowDiagram({ ...view, styleFailed: true }), true);
+  assert.equal(shouldShowDiagram({ ...view, failedTiles: 2, usable: true }), false);
+});
+
+test('offline keeps cached tiles and an empty view returns to the map on reconnect', () => {
+  const view = { online: false, usable: false, failedTiles: 0 };
+  assert.equal(shouldShowDiagram({ ...view, usable: true }), false);
+  assert.equal(shouldShowDiagram(view), true);
+  assert.equal(shouldShowDiagram({ ...view, online: true }), false);
+});
 
 test('empty, single and coincident stops', () => {
   const stop = { lat: 38, lng: -9 };

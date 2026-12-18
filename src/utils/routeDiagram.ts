@@ -1,5 +1,14 @@
 type Stop = { lat: number; lng: number };
 
+export function shouldShowDiagram(view: {
+  online: boolean;
+  usable: boolean;
+  failedTiles: number;
+  styleFailed?: boolean;
+}) {
+  return !view.usable && (!view.online || view.styleFailed === true || view.failedTiles >= 2);
+}
+
 export function projectStops(stops: readonly Stop[], width: number, height: number, padding = 28) {
   if (!stops.length) return [];
   const latitudes = stops.map(s => s.lat);

@@ -4,6 +4,7 @@ import type { GeoJSONSource, Map as LibreMap, Marker } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { StampButton } from './StampButton';
 import { RouteDiagram } from './RouteDiagram';
+import { shouldShowDiagram } from '../../utils/routeDiagram';
 import { Check, Clock, ExternalLink, MapPin, Minus, Plus, RotateCcw, Search, Tag, Wallet, X } from 'lucide-react';
 import { getDestinationPreset } from '../../data/destinations';
 import { splitDestination } from '../../utils/tripTicketMeta';
@@ -88,15 +89,24 @@ function spaceStickers(map: LibreMap, markers: Marker[], desktop: boolean) {
 const paperStyle = import.meta.env.BASE_URL + 'map-style/paper.json';
 
 function watchMap(map: LibreMap, showDiagram: (visible: boolean) => void) {
-  let retry: number | undefined;
-  let failed = false;
-  const offline = () => showDiagram(true);
+  let styleFailed = false;
+  let visible = false;
+  const checkView = () => {
+    const manager = map.style?.tileManagers.openmaptiles;
+    const usable = !!manager?.getRenderableIds().length;
+    // Give the service worker time to return cached tiles, even when offline.
+    if (!usable && !styleFailed && !manager?.loaded()) return;
+    const failedTiles = manager?.getIds().filter(id => manager.getTileByID(id)?.state === 'errored').length ?? 0;
+    visible = shouldShowDiagram({ online: navigator.onLine, usable, failedTiles, styleFailed });
+    showDiagram(visible);
+  };
   const reconnect = () => {
-    window.clearTimeout(retry);
+    if (!visible) return;
+    visible = false;
+    styleFailed = false;
     showDiagram(false);
-    // A missing style or TileJSON needs a fresh request too.
-    if (failed) map.setStyle(paperStyle, { diff: false });
-    failed = false;
+    // Retry missing style, TileJSON and tiles once per reconnect.
+    map.setStyle(paperStyle, { diff: false });
   };
   const error = map.on('error', event => {
     const { sourceId, tile } = event as typeof event & { sourceId?: string; tile?: { tileID: { key: string } } };
@@ -105,33 +115,20 @@ function watchMap(map: LibreMap, showDiagram: (visible: boolean) => void) {
     if (tile && map.style.tileManagers.openmaptiles?.getTileByID(tile.tileID.key) !== tile) return;
     if (!/fetch|network|load failed|failed to load|ajaxerror|timeout|timed out|offline/i.test(event.error.message)
       && !('status' in event.error)) return;
-    failed = true;
-    showDiagram(true);
-    window.clearTimeout(retry);
-    // Connectivity can recover without an online event.
-    if (navigator.onLine) retry = window.setTimeout(() => {
-      if (navigator.onLine) map.setStyle(paperStyle, { diff: false });
-    }, 20000);
+    if (!tile) styleFailed = true;
+    checkView();
   });
-  const idle = map.on('idle', () => {
-    // areTilesLoaded() also counts errored tiles. Require actual basemap data,
-    // including when the service worker satisfies the whole view offline.
-    const manager = map.style.tileManagers.openmaptiles;
-    const ids = manager?.getIds();
-    if (ids?.length && ids.every(id => manager.getTileByID(id)?.state === 'loaded')) {
-      window.clearTimeout(retry);
-      failed = false;
-      showDiagram(false);
-    }
+  const idle = map.on('idle', checkView);
+  const data = map.on('sourcedata', event => {
+    if (visible && event.sourceId === 'openmaptiles') checkView();
   });
-  window.addEventListener('offline', offline);
+  window.addEventListener('offline', checkView);
   window.addEventListener('online', reconnect);
-  showDiagram(!navigator.onLine);
   return () => {
-    window.clearTimeout(retry);
     error.unsubscribe();
     idle.unsubscribe();
-    window.removeEventListener('offline', offline);
+    data.unsubscribe();
+    window.removeEventListener('offline', checkView);
     window.removeEventListener('online', reconnect);
   };
 }
@@ -139,7 +136,7 @@ function watchMap(map: LibreMap, showDiagram: (visible: boolean) => void) {
 function usePaperMap(fallback = false) {
   const container = useRef<HTMLDivElement>(null);
   const [engine, setEngine] = useState<Engine>();
-  const [diagram, setDiagram] = useState(() => fallback && !navigator.onLine);
+  const [diagram, setDiagram] = useState(false);
   useEffect(() => {
     let disposed = false;
     let instance: LibreMap | undefined;
