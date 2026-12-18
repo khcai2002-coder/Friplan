@@ -1,8 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildInviteLink, inviteHashFromLink, parseJoinHash } from './invite.ts';
+import { boardingInviteLink, buildInviteLink, inviteHashFromLink, parseJoinHash } from './invite.ts';
 
 const token = 'Ab_9-' + 'x'.repeat(19);
+
+test('boarding pass shows only organizers a complete real or example invite', () => {
+  const base = 'https://example.org/Friplan/';
+  assert.equal(boardingInviteLink('organizer', token, base), base + '#/join/' + token);
+  assert.equal(boardingInviteLink('organizer', 'DEMO', null), 'https://friplan.example/invite/DEMO');
+  assert.equal(boardingInviteLink('organizer', '', base), null);
+  assert.equal(boardingInviteLink('friend', token, base), null);
+  assert.equal(boardingInviteLink('friend', 'DEMO', null), null);
+});
 
 test('accepts a complete join hash with at least 24 URL-safe characters', () => {
   assert.equal(parseJoinHash(`#/join/${token}`), token);

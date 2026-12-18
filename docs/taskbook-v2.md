@@ -289,4 +289,5 @@ Limits to state honestly:
 
 Decided 2026-12-16 (evening): place search is a hybrid, Photon while typing and Nominatim on Enter/button (owner OK); the mobile deck hides while a text box is focused or the keyboard is open (verified on a real phone). Earlier: taskbook revision 2 confirmed by owner ("确认"); per-person amount is shown in the app only, never on the public share link; OpenFreeMap has no SLA and that is accepted (fallback = self-hosted PMTiles file, m-08 b); place search is included with auto-open of the prefilled form.
 
+- **Deferred to m-06b (owner, 2026-12-18)**: when creating a trip, pick past travel companions from a saved list and add them directly (no invite link needed). Invite link stays for new people; it is shown on the Boarding Pass hub main view (organizer), not in the edit form (m-04f).
 - **Size target (owner, 2026-12-18)**: the "built app under 4 MB" line is replaced by "first-load transfer of about 2 MB or less" (see `docs/bundle-size.md`). Fonts are kept; Chinese font slices are cached at runtime only (m-05 must not precache them all).

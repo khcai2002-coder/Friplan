@@ -8,7 +8,6 @@ import {
   MapPin,
   Pencil,
   Plane,
-  UserPlus,
   Users,
   X,
 } from 'lucide-react';
@@ -18,7 +17,7 @@ import { DestinationFields } from '../../DestinationFields';
 import type { Destination } from '../../../data/destinations';
 import { validateTripDates } from '../../../utils/tripDates';
 import { canEditTimelineItem, canLockTrip } from '../../../utils/tripRules';
-import { buildInviteLink } from '../../../utils/invite';
+import { boardingInviteLink } from '../../../utils/invite';
 import {
   formatBoardingPassDate,
   formatDestination,
@@ -71,12 +70,20 @@ export function BoardingPassDrawer({
     [trip.id, trip.inviteCode]
   );
 
+  const inviteLink = editingTripMeta ? null : boardingInviteLink(
+    role,
+    trip.inviteCode,
+    isRealMode ? new URL(import.meta.env.BASE_URL, location.href).href : null
+  );
+  const [copiedLink, setCopiedLink] = useState<string | null>(null);
+  useEffect(() => {
+    if (!copiedLink) return;
+    const timer = window.setTimeout(() => setCopiedLink(null), 1800);
+    return () => window.clearTimeout(timer);
+  }, [copiedLink]);
+
   if (!shell) return null;
   const { originAnim, closeButton } = shell;
-  const inviteLink = isRealMode
-    ? buildInviteLink(new URL(import.meta.env.BASE_URL, location.href).href, trip.inviteCode)
-    : `https://friplan.example/invite/${trip.inviteCode}`;
-
   const dates = validateTripDates(draftStartDate, draftEndDate);
 
   const handleSaveTripMetaForm = (e: React.FormEvent) => {
@@ -268,22 +275,6 @@ export function BoardingPassDrawer({
                     </span>
                   ))}
                 </div>
-                {(!isRealMode || (role === 'organizer' && trip.inviteCode)) && <div className="rounded-xl border border-[#D8C4A4] bg-[#FCF8EE] p-3 text-xs text-[#49382C]">
-                  <p className="font-bold">邀请链接{!isRealMode && '（示例）'}</p>
-                  <div className="flex items-center gap-2 my-1">
-                    <span className="flex-1 min-w-0 break-all font-mono select-all">
-                      {inviteLink}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onCopyInviteLink(inviteLink)}
-                      className="min-h-11 px-3 rounded-lg bg-[#49382C] text-[#FBF7EE] font-bold cursor-pointer"
-                    >
-                      复制链接
-                    </button>
-                  </div>
-                  <p>好友通过链接加入时自行填写昵称。</p>
-                </div>}
               </div>
 
               <div className="flex justify-end gap-2 pt-1">
@@ -384,6 +375,25 @@ export function BoardingPassDrawer({
             </div>
           </div>
 
+          {inviteLink && (
+            <div className="rounded-xl border border-[#D8C4A4] bg-[#FCF8EE] p-3 text-xs text-[#49382C]">
+              <p className="font-bold">邀请链接{!isRealMode && '（示例）'}</p>
+              <div className="flex items-center gap-2 my-1">
+                <span className="flex-1 min-w-0 break-all font-mono select-all">{inviteLink}</span>
+                <button
+                  type="button"
+                  data-testid="boarding-copy-invite"
+                  onClick={async () => setCopiedLink(await onCopyInviteLink(inviteLink) ? inviteLink : null)}
+                  aria-live="polite"
+                  className="min-h-[44px] min-w-[64px] shrink-0 rounded-lg bg-[#49382C] text-[#FBF7EE] font-bold cursor-pointer"
+                >
+                  {copiedLink === inviteLink ? '已复制' : '复制'}
+                </button>
+              </div>
+              <p>好友通过链接加入时自行填写昵称。</p>
+            </div>
+          )}
+
           {/* Trip Management Actions (Also serves as Mobile Zero-Navbar Hub!) */}
           <div className="pt-2 border-t border-dashed border-[#49382C]/18 grid grid-cols-2 gap-2">
             <button
@@ -398,16 +408,6 @@ export function BoardingPassDrawer({
               <ArrowLeft className="w-3.5 h-3.5" />
               <span>返回行程列表</span>
             </button>
-
-            {!isRealMode && <button
-              type="button"
-              data-testid="boarding-copy-invite"
-              onClick={() => onCopyInviteLink(inviteLink)}
-              className="min-h-[42px] px-3 rounded-xl bg-[#B85E47] text-[#FBF7EE] hover:bg-[#A04E39] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <UserPlus className="w-3.5 h-3.5" />
-              <span>邀请好友 ({trip.inviteCode})</span>
-            </button>}
 
             <button
               type="button"
