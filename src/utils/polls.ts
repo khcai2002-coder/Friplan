@@ -43,6 +43,16 @@ export function buildAdoptedItem(poll: Poll): ItineraryItem {
   };
 }
 
+export function mergeAdoptedItems(items: ItineraryItem[], polls: PollProposal[]) {
+  const byId = new Map(items.map(item => [item.id, item]));
+  for (const poll of polls) {
+    if (poll.status !== 'adopted') continue;
+    const item = buildAdoptedItem(poll);
+    if (!byId.has(item.id)) byId.set(item.id, item);
+  }
+  return [...byId.values()];
+}
+
 export function presentPoll(poll: LocalPoll, now: number): PollProposal {
   const { status, remainingMs } = evaluatePoll(poll, poll.votes, now);
   const minutes = Math.ceil(remainingMs / 60000);

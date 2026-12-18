@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildAdoptedItem, evaluatePoll, presentPoll, restorePoll } from './polls.ts';
+import { buildAdoptedItem, evaluatePoll, mergeAdoptedItems, presentPoll, restorePoll } from './polls.ts';
 import type { PollVote } from '../types/trip';
 
 const createdAt = Date.UTC(2026, 11, 19);
@@ -42,6 +42,18 @@ const stop = {
   category: '餐饮', icon: 'coffee',
 } as const;
 const proposal = { ...stop, id: 'abc', proposerId: 'a', proposerName: 'Alex' };
+
+test('only adopted proposals add stops, once per poll, without mutating saved stops', () => {
+  const active = presentPoll({ ...proposal, createdAt, memberCount: 1, comments: [], votes: {} }, createdAt);
+  const adopted = presentPoll({ ...active, votes: { a: { choice: 'yes', votedAt: createdAt } } }, createdAt);
+  const saved = { ...stop, id: 'saved', createdBy: 'Alex' };
+  const items = [saved];
+  const polls = [adopted, adopted, { ...active, id: 'pending' }];
+  const merged = mergeAdoptedItems(items, polls);
+  assert.deepEqual(merged, [saved, buildAdoptedItem(adopted)]);
+  assert.deepEqual(mergeAdoptedItems(merged, polls), merged);
+  assert.deepEqual(items, [saved]);
+});
 
 test('a vote counts and displays when the client clock is behind', () => {
   const now = createdAt + hour;

@@ -368,7 +368,7 @@ export function LiveMap({
           <div className="overflow-y-auto overscroll-contain [overflow-wrap:anywhere] pb-2">
             <div className="flex items-center justify-between gap-2 border-b border-dashed border-espresso/30">
               <h2 className="min-w-0 flex-1 font-serif font-bold text-lg">{selected.title}</h2>
-              {selected.confirmed === false ? (
+              {isRealMode && selected.fromPollId ? <span className="text-xs">已采纳 · 只读</span> : selected.confirmed === false ? (
                 <ConfirmChip disabled={!canEditTimelineItem(role, trip.status, selected.addedBy, memberId)}
                   onConfirm={() => onConfirmItem(selected)} />
               ) : (
@@ -404,7 +404,7 @@ export function LiveMap({
             </p>
           </div>
           <div className="flex shrink-0 gap-2 items-center font-bold border-t border-dashed border-espresso/30">
-            {canEditTimelineItem(role, trip.status, selected.addedBy, memberId) && <button className="size-11 shrink-0 cursor-pointer" onClick={() => onEditItem(selected)}>编辑</button>}
+            {!(isRealMode && selected.fromPollId) && canEditTimelineItem(role, trip.status, selected.addedBy, memberId) && <button className="size-11 shrink-0 cursor-pointer" onClick={() => onEditItem(selected)}>编辑</button>}
             <a className="inline-flex min-h-11 min-w-11 items-center gap-1 ml-auto text-[#983f2a]" target="_blank" rel="noopener noreferrer"
               href={`https://www.google.com/maps/search/?api=1&query=${selected.lat},${selected.lng}`}>打开 Google 地图 <ExternalLink size={13} /></a>
           </div>

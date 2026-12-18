@@ -1,4 +1,4 @@
-import { presentPoll, restorePoll } from './utils/polls';
+import { evaluatePoll, mergeAdoptedItems, presentPoll, restorePoll } from './utils/polls';
 import type { PendingSearchPlace } from './components/desk/LiveMap';
 import { buildPublicShare } from './utils/publicShare';
 import React, { useEffect, useState } from 'react';
@@ -187,17 +187,24 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   }, [toast]);
 
   const selectedTrip = trips.find(t => t.id === activeTripId) ?? trips[0];
+  const [snapshot, setSnapshot] = useState<{ tripId: string; polls: LocalPoll[] }>();
   const [pollClock, setPollClock] = useState(Date.now);
   useEffect(() => {
-    if (isRealMode) return;
+    if (isRealMode && !snapshot?.polls.length) return;
     const timer = window.setInterval(() => setPollClock(Date.now()), 60000);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [snapshot?.polls.length]);
   const activeTrip = React.useMemo(() => {
-    if (isRealMode || !selectedTrip?.polls.length) return selectedTrip;
+    if (!selectedTrip) return selectedTrip;
+    const source = snapshot?.tripId === selectedTrip.id ? snapshot.polls : selectedTrip.polls;
+    if (!source.length) return selectedTrip;
     const now = Math.max(pollClock, Date.now());
-    return { ...selectedTrip, polls: selectedTrip.polls.map(poll => presentPoll(poll, now)) };
-  }, [selectedTrip, pollClock]);
+    const polls = source.map(poll => presentPoll(poll, now));
+    const items = isRealMode
+      ? sortItineraryItems(mergeAdoptedItems(selectedTrip.items, polls))
+      : selectedTrip.items;
+    return { ...selectedTrip, polls, items };
+  }, [selectedTrip, snapshot, pollClock]);
   const currentMember = isRealMode
     ? activeTrip?.members.find(m => m.id === uid)
     : activeTrip?.members.find(m => m.role === demoRole) ?? activeTrip?.members[0];
@@ -223,7 +230,22 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     });
   }, [data, openTripId, uid]);
 
-  const editingItem = activeTrip?.items.find(item => item.id === itemModalState.editingItem?.id);
+  useEffect(() => {
+    if (!data || !openTripId || !uid) return;
+    const stop = data.subscribePolls(openTripId, polls => {
+      setSnapshot({ tripId: openTripId, polls });
+    }, () => {
+      setSnapshot(undefined);
+      setToast('无法读取投票，请稍后重试');
+    });
+    return () => {
+      stop();
+      setSnapshot(undefined);
+    };
+  }, [data, openTripId, uid]);
+
+  // Only persisted stops can be edited, deleted, checked in or made primary.
+  const editingItem = selectedTrip?.items.find(item => item.id === itemModalState.editingItem?.id);
   const canEditStop = role && editingItem &&
     canEditTimelineItem(role, activeTrip.status, editingItem.addedBy, currentMember?.id);
 
@@ -391,7 +413,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   ) => {
     if (!currentMember || !role || activeTrip.status !== 'active') return;
     if (payload.id) {
-      const target = activeTrip.items.find(item => item.id === payload.id);
+      const target = selectedTrip.items.find(item => item.id === payload.id);
       if (!target || !canEditTimelineItem(role, activeTrip.status, target.addedBy, currentMember.id)) return;
       if (target.day !== payload.day) setMapDayFilter(payload.day);
     }
@@ -432,7 +454,15 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   };
 
   const handleSubmitPollProposal = (proposal: PollProposalPayload) => {
-    if (!currentMember) return;
+    if (!currentMember || activeTrip.status !== 'active') return;
+    if (isRealMode) {
+      if (!data) return;
+      setItemModalState(s => ({ ...s, open: false }));
+      data.createPoll(activeTrip.id, proposal, currentMember, activeTrip.members)
+        .then(() => showToast('已发起 24 小时投票，可在计划本「讨论」中查看'))
+        .catch(() => showToast('发起投票失败，请稍后重试'));
+      return;
+    }
     const now = Date.now();
     updateActiveTrip((trip) => {
       if (trip.status === 'locked') return trip;
@@ -454,7 +484,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   };
 
   const handleToggleItemCompleted = (itemId: string) => {
-    const change = nextCompletion(activeTrip, itemId);
+    const change = nextCompletion(selectedTrip, itemId);
     if (!change) return;
     const { target, nextDone } = change;
     if (isRealMode) {
@@ -478,12 +508,12 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
 
   const handleSetDayPrimaryItem = (day: number, itemId: string) => {
     if (activeTrip.status === 'locked') return;
-    const target = activeTrip.items.find((it) => it.id === itemId);
+    const target = selectedTrip.items.find((it) => it.id === itemId);
     if (!target || target.day !== day) return;
     const success = `已将「${target.title}」设为 Day ${day} 全览地图主位置`;
     if (isRealMode) {
       if (!data || !role || !currentMember) return;
-      const changes = dayPrimaryChanges(activeTrip, target, role, currentMember.id);
+      const changes = dayPrimaryChanges(selectedTrip, target, role, currentMember.id);
       if (!changes) return showToast('需要有权编辑新旧两个景点，请联系组织者');
       data.setDayPrimary(activeTrip.id, changes)
         .then(() => showToast(success))
@@ -511,7 +541,19 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   };
 
   const handleVote = (pollId: string, choice: 'yes' | 'no') => {
-    if (!currentMember) return;
+    if (!currentMember || activeTrip.status !== 'active') return;
+    if (isRealMode) {
+      const poll = activeTrip.polls.find(p => p.id === pollId);
+      if (!data || !poll) return;
+      const now = Date.now();
+      if (evaluatePoll(poll, poll.votes, now).status !== 'active') {
+        setPollClock(now);
+        return;
+      }
+      data.castVote(activeTrip.id, pollId, currentMember.id, choice)
+        .catch(() => showToast('投票失败，请稍后重试'));
+      return;
+    }
     const result = applyPollVote(activeTrip, pollId, currentMember.id, choice, Date.now());
     if (result.trip === activeTrip) {
       setPollClock(Date.now());
@@ -528,7 +570,12 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   };
 
   const handleAddComment = (pollId: string, content: string) => {
-    if (!currentMember) return;
+    if (!currentMember || activeTrip.status !== 'active') return;
+    if (isRealMode) {
+      data?.addComment(activeTrip.id, pollId, currentMember, content)
+        .catch(() => showToast('发送讨论失败，请稍后重试'));
+      return;
+    }
     updateActiveTrip((trip) => {
       if (trip.status === 'locked') return trip;
       return {
