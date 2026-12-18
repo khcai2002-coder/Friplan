@@ -1,15 +1,15 @@
 import { Check, Paperclip, Plane } from 'lucide-react';
 import type { Member, Trip } from '../../types/trip';
-import { splitPerPerson } from '../../utils/money';
 import {
-  aggregateBudgetByCurrency, formatCurrencyAmount, receiptLabel,
-  formatPublicMemoProgress, getPlannerDays, getPublicMemoDoneMembers, isMemoTickedByMember,
+  getReceiptPage, getDeskPolls, formatCurrencyAmount, receiptLabel,
+  formatPublicMemoProgress, getDeskDays, getPublicMemoDoneMembers, isMemoTickedByMember,
 } from '../../utils/tripRules';
 import { formatBoardingPassDate, generateBarcodeBars, getTicketCountryMeta } from '../../utils/tripTicketMeta';
 import type { DeskDrawerType } from './DeskModuleDrawers';
 
 interface DeskObjectsProps {
   trip: Trip;
+  mapDayFilter: number | 'all';
   currentMember: Member;
   desktop: boolean;
   hidden: boolean;
@@ -18,60 +18,47 @@ interface DeskObjectsProps {
   onVote: (pollId: string, choice: 'yes' | 'no') => void;
 }
 
-function BudgetSummary({ trip }: { trip: Trip }) {
-  const groups = aggregateBudgetByCurrency(trip.items);
-  if (!groups.length) return null;
-
-  return groups.map(({ currency, total }) => {
-    const perPerson = splitPerPerson(total, trip.members.length);
-    return (
-      <span key={currency} className="flex flex-wrap justify-between gap-x-1 tabular-nums">
-        <span>{formatCurrencyAmount(currency, total)}</span>
-        <span>人均 {perPerson.toLocaleString('zh-CN')}</span>
-      </span>
-    );
-  });
-}
-
 const widgetScroll = 'overflow-y-auto overscroll-contain [scrollbar-width:thin] [scrollbar-color:#96724f_transparent]';
 
-function ReceiptPreview({ trip }: { trip: Trip }) {
-  const groups = aggregateBudgetByCurrency(trip.items);
-  if (!groups.length) return null;
-  return groups.map(({ currency, items, total }) => {
-    const perPerson = splitPerPerson(total, trip.members.length);
-    return (
-      <span key={currency} className="block py-2 tabular-nums text-sm">
+function ReceiptPreview({ trip, mapDayFilter, onOpen }: Pick<DeskObjectsProps, 'trip' | 'mapDayFilter' | 'onOpen'>) {
+  const { items, totals } = getReceiptPage(trip.items, mapDayFilter, trip.members.length);
+  return (
+    <button type="button" onClick={() => onOpen('receipt')}
+      className="flex flex-col flex-auto min-h-11 w-full text-xs lg:text-sm tabular-nums cursor-pointer focus-visible:-outline-offset-2">
+      <span className={`${widgetScroll} w-full max-h-36 lg:max-h-48 min-h-6`}>
+        {!items.length && <span className="leading-6">暂无费用</span>}
         {items.map(item => (
-          <span key={item.id} className="flex justify-between gap-2 py-1 text-left">
-            <span className="min-w-0 wrap-anywhere">
-              {receiptLabel(item)}
-              <span className="block truncate text-xs text-[#705C4E]" title={item.location}>{item.location}</span>
-            </span>
-            <span className="shrink-0">{formatCurrencyAmount(currency, item.costAmount)}</span>
+          <span key={item.id} className="flex items-center justify-between gap-1 min-h-6 lg:min-h-8">
+            <span className="truncate" title={receiptLabel(item)}>{receiptLabel(item)}</span>
+            <span className="shrink-0">{formatCurrencyAmount(item.currency.trim(), item.costAmount)}</span>
           </span>
         ))}
-        <span className="flex justify-between border-t border-dashed border-espresso/40 mt-1 pt-1 font-bold text-base">
-          <span>总计</span>{formatCurrencyAmount(currency, total)}
-        </span>
-        <span className="flex justify-between font-semibold text-terracotta-dark">
-          <span>人均</span>{formatCurrencyAmount(currency, perPerson)}
-        </span>
       </span>
-    );
-  });
+      {!!totals.length && (
+        <span className={`${widgetScroll} w-full min-h-[41px] border-t border-dashed border-espresso/40`}>
+          {totals.map(({ currency, total, perPerson }) => (
+            <span key={currency} className="block leading-5">
+              <span className="flex justify-between font-bold">总计 <span>{formatCurrencyAmount(currency, total)}</span></span>
+              <span className="flex justify-between text-terracotta-dark">人均 <span>{formatCurrencyAmount(currency, perPerson)}</span></span>
+            </span>
+          ))}
+        </span>
+      )}
+    </button>
+  );
 }
 
-function PlannerPreview({ trip, currentMember, onVote }: Pick<DeskObjectsProps, 'trip' | 'currentMember' | 'onVote'>) {
-  const days = getPlannerDays(trip.items, trip.daysCount);
-  const pending = trip.polls.filter(poll => poll.status === 'active');
+function PlannerPreview({ trip, mapDayFilter, currentMember, onVote }:
+  Pick<DeskObjectsProps, 'trip' | 'mapDayFilter' | 'currentMember' | 'onVote'>) {
+  const days = getDeskDays(trip.items, trip.daysCount, mapDayFilter);
+  const pending = getDeskPolls(trip.polls, mapDayFilter, currentMember.id);
   return (
     <>
       <ol aria-label="每日行程" tabIndex={0}
-        className={`${widgetScroll} text-sm ${pending.length ? 'max-h-[round(down,12dvh,27px)]' : ''}`}>
-        {days.map((stops, index) => (
-          <li key={index} className="flex gap-2 leading-[27px]">
-            <span className="shrink-0 font-bold text-terracotta-dark">Day {index + 1}</span>
+        className={`${widgetScroll} text-xs lg:text-sm min-h-[27px] ${pending.length ? 'max-h-[54px] lg:max-h-[round(down,12dvh,27px)]' : ''}`}>
+        {days.map(({ day, stops }) => (
+          <li key={day} className="flex gap-2 leading-[27px]">
+            {mapDayFilter === 'all' && <span className="shrink-0 font-bold text-terracotta-dark">Day {day}</span>}
             <div className="min-w-0">
               {stops.length === 0 ? '待安排' : stops.map(stop => (
                 <div key={stop.id} className="truncate" title={stop.title}>
@@ -83,23 +70,23 @@ function PlannerPreview({ trip, currentMember, onVote }: Pick<DeskObjectsProps, 
         ))}
       </ol>
       {pending.length > 0 && (
-        <div className={`${widgetScroll} border-t border-dashed border-espresso/30 mt-1 text-sm`}>
+        <div className={`${widgetScroll} border-t border-dashed border-espresso/30 mt-1 min-h-[73px] max-h-[145px] text-xs lg:text-sm`}>
           {pending.map(poll => (
-            <fieldset key={poll.id} disabled={trip.status === 'locked'} className="min-w-0 mt-1">
-              <legend className="wrap-anywhere text-balance">
+            <fieldset key={poll.id} disabled={trip.status === 'locked'} className="min-w-0 min-h-[72px] pt-1">
+              <legend className="w-full truncate leading-6" title={poll.title}>
                 <span className="font-bold text-terracotta-dark">待投票 · D{poll.day} </span>{poll.title}
               </legend>
-              <div className="flex gap-2 mt-1">
+              <div className="flex gap-1">
                 {(['yes', 'no'] as const).map(choice => {
                   const yes = choice === 'yes';
                   const votes = yes ? poll.yesVoterIds : poll.noVoterIds;
                   return (
-                    <button key={choice} type="button" aria-pressed={votes.includes(currentMember.id)}
+                    <button key={choice} type="button"
                       onClick={() => onVote(poll.id, choice)}
-                      className={`flex-1 min-h-11 rounded-lg border font-bold cursor-pointer disabled:cursor-not-allowed
-                        aria-pressed:text-white hover:underline focus-visible:-outline-offset-2 ${yes
-                          ? 'bg-[#edf3e7] text-[#385334] border-sage aria-pressed:bg-[#385334]'
-                          : 'bg-cream text-terracotta-dark border-kraft aria-pressed:bg-terracotta-dark'}`}>
+                      className={`flex-1 min-w-11 min-h-11 rounded-lg border font-bold cursor-pointer disabled:cursor-not-allowed
+                        hover:underline focus-visible:-outline-offset-2 ${yes
+                          ? 'bg-[#edf3e7] text-[#385334] border-sage'
+                          : 'bg-cream text-terracotta-dark border-kraft'}`}>
                       {yes ? '赞成' : '反对'} {votes.length}
                     </button>
                   );
@@ -113,10 +100,11 @@ function PlannerPreview({ trip, currentMember, onVote }: Pick<DeskObjectsProps, 
   );
 }
 
-export function DeskObjects({ trip, currentMember, desktop, hidden, onOpen, onToggleMemo, onVote }: DeskObjectsProps) {
+export function DeskObjects({ trip, mapDayFilter, currentMember, desktop, hidden, onOpen, onToggleMemo, onVote }: DeskObjectsProps) {
   const meta = getTicketCountryMeta(trip.destination);
   const memos = trip.memos.filter(m => m.scope === 'public');
   const done = memos.filter(m => isMemoTickedByMember(m, currentMember.id)).length;
+  const scope = mapDayFilter === 'all' ? '全部' : `Day ${mapDayFilter}`;
   const objects = [
     {
       id: 'boarding', title: trip.title, label: '登机牌',
@@ -137,11 +125,10 @@ export function DeskObjects({ trip, currentMember, desktop, hidden, onOpen, onTo
       </>,
     },
     {
-      id: 'receipt', title: 'Receipt', label: '预算',
+      id: 'receipt', title: `Receipt · ${scope}`, label: '预算',
       style: 'lg:bottom-6 lg:left-6 receipt-paper rotate-1 [--desk-tilt:2deg]',
       detail: <>
         <span aria-hidden className="receipt-jagged-top absolute inset-x-0 -top-1.5" />
-        {!desktop && <BudgetSummary trip={trip} />}
         <span aria-hidden className="receipt-jagged-bottom absolute inset-x-0 -bottom-1.5" />
       </>,
     },
@@ -155,15 +142,14 @@ export function DeskObjects({ trip, currentMember, desktop, hidden, onOpen, onTo
       </>,
     },
     {
-      id: 'planner', title: 'Planner', label: '日程',
-      style: 'lg:bottom-6 lg:right-6 planner-notebook planner-ruled-lines -rotate-1 [--desk-tilt:-2deg] rounded-r-xl pl-5',
+      id: 'planner', title: `Planner · ${scope}`, label: '日程',
+      style: 'lg:bottom-6 lg:right-6 planner-notebook planner-ruled-lines -rotate-1 [--desk-tilt:-2deg] rounded-r-xl pl-3 lg:pl-5',
       detail: <>
         <span aria-hidden className="absolute -left-1.5 inset-y-2 flex flex-col justify-between">
           {[0, 1, 2, 3, 4].map(i => (
             <span key={i} className="w-4 h-1.5 rounded-full border border-espresso bg-linear-to-b from-white to-stone-400" />
           ))}
         </span>
-        Day 1–{trip.daysCount}
       </>,
     },
   ] as const;
@@ -173,26 +159,20 @@ export function DeskObjects({ trip, currentMember, desktop, hidden, onOpen, onTo
       data-testid={desktop ? 'desktop-objects' : 'mobile-bottom-object-stack'}
       data-deck-hidden={hidden}
       className={hidden ? 'hidden' : 'grid shrink-0 grid-cols-2 gap-3 px-3 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] bg-cream-deep shadow-lg lg:absolute lg:inset-0 lg:pointer-events-none lg:bg-transparent'}>
-      {objects.map(({ id, title, label, style, detail }) => desktop && id !== 'boarding' ? (
-        <div key={id} className={`desktop-desk-object absolute pointer-events-auto flex flex-col w-64 xl:w-68 px-3 pb-2 text-espresso
-          ${id === 'receipt' ? 'max-h-[calc(100%-14rem)]' : 'max-h-[calc(50%-2.5rem)]'} ${style}`}>
-          <button type="button" data-testid={`desk-object-${id}`} onClick={() => onOpen(id)}
+      {objects.map(({ id, title, label, style, detail }) => id === 'receipt' || id === 'planner' || (desktop && id === 'memo') ? (
+        <div key={id} className={`min-w-0 pointer-events-auto flex flex-col px-1.5 pb-1 text-espresso lg:w-64 xl:w-68 lg:px-3 lg:pb-2
+          ${desktop ? 'desktop-desk-object absolute ' + (id === 'receipt' ? 'max-h-[calc(100%-14rem)]' : 'max-h-[calc(50%-2.5rem)]') : 'relative order-last max-h-[clamp(160px,24dvh,220px)]'} ${style}`}>
+          <button type="button" data-testid={`${desktop ? 'desk-object' : 'mobile-edge'}-${id}`} onClick={() => onOpen(id)}
             className="min-h-11 shrink-0 py-1 border-b border-dashed border-espresso/30 cursor-pointer hover:underline">
-            <span className="flex items-baseline justify-center gap-1.5 font-serif font-bold text-lg">
-              <span lang="en">{title}</span><span className="text-sm">{label}</span>
+            <span className="flex items-baseline justify-center gap-1.5 font-serif font-bold text-[13px] lg:text-lg">
+              <span lang="en">{title}</span><span className="sr-only lg:not-sr-only lg:text-sm">{label}</span>
             </span>
             <span className="flex items-center justify-center gap-3 text-sm font-semibold">
               <span>{detail}</span>
-              <span className="text-xs text-[#654d3d]">点击展开{label}</span>
+              <span className="hidden lg:inline text-xs text-[#654d3d]">点击展开{label}</span>
             </span>
           </button>
-          {id === 'receipt' && (
-            <div className={widgetScroll}>
-              <button type="button" onClick={() => onOpen(id)} className="w-full min-h-11 cursor-pointer divide-y divide-espresso/25 focus-visible:-outline-offset-2">
-                <ReceiptPreview trip={trip} />
-              </button>
-            </div>
-          )}
+          {id === 'receipt' && <ReceiptPreview key={scope} trip={trip} mapDayFilter={mapDayFilter} onOpen={onOpen} />}
           {id === 'memo' && (
             <div className={`${widgetScroll} divide-y divide-espresso/15 text-sm`}>
               {!memos.length && <p className="py-2 text-center">暂无公开待办</p>}
@@ -219,7 +199,7 @@ export function DeskObjects({ trip, currentMember, desktop, hidden, onOpen, onTo
               })}
             </div>
           )}
-          {id === 'planner' && <PlannerPreview trip={trip} currentMember={currentMember} onVote={onVote} />}
+          {id === 'planner' && <PlannerPreview key={scope} trip={trip} mapDayFilter={mapDayFilter} currentMember={currentMember} onVote={onVote} />}
         </div>
       ) : (
         <button key={id} type="button" data-testid={`${desktop ? 'desk-object' : 'mobile-edge'}-${id}`}

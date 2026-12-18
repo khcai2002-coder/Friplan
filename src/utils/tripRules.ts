@@ -6,6 +6,7 @@ import type {
   ItineraryItem,
   Member,
   MemoItem,
+  PollProposal,
   PollStatus,
   TextSegment,
   Trip,
@@ -406,6 +407,21 @@ export function aggregateReceiptByCategory(
     budgetCap,
     usagePercent,
   };
+}
+
+export function getDeskPolls(polls: PollProposal[], day: number | 'all', memberId: string) {
+  return polls.filter(poll =>
+    poll.status === 'active' && (day === 'all' || poll.day === day) &&
+    poll.proposerId !== memberId &&
+    !poll.yesVoterIds.includes(memberId) && !poll.noVoterIds.includes(memberId)
+  );
+}
+
+export function getDeskDays(items: ItineraryItem[], daysCount: number, day: number | 'all') {
+  const days = getPlannerDays(items, daysCount);
+  return day === 'all'
+    ? days.map((stops, index) => ({ day: index + 1, stops }))
+    : [{ day, stops: days[day - 1] ?? [] }];
 }
 
 /** Include every stop, even when another stop represents its day on the map. */

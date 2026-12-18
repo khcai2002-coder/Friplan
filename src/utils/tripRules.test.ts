@@ -15,6 +15,8 @@ import {
   formatPublicMemoProgress,
   getMajorityThreshold,
   getMapDisplayItems,
+  getDeskDays,
+  getDeskPolls,
   getPlannerDays,
   getPublicMemoDoneMembers,
   getTimelineProgress,
@@ -501,4 +503,40 @@ test('receipt totals round half up after summing each currency in cents', () => 
     { currency: 'EUR', total: 0.02, perPerson: 0.01 });
   assert.deepEqual(totals.find(row => row.currency === 'JPY'),
     { currency: 'JPY', total: 2000, perPerson: 500 });
+});
+
+test('desk preserves day numbers, free stops and empty days, and restores every stop on all days', () => {
+  const free = { ...sampleTrip.items[0], id: 'free', day: 2, costAmount: 0 };
+  const items = [free, ...sampleTrip.items];
+  assert.deepEqual(getDeskDays(items, 3, 2), [{ day: 2, stops: [free] }]);
+  assert.deepEqual(getDeskDays(items, 3, 3), [{ day: 3, stops: [] }]);
+  assert.deepEqual(getDeskDays(items, 3, 'all'), [
+    { day: 1, stops: sampleTrip.items }, { day: 2, stops: [free] }, { day: 3, stops: [] },
+  ]);
+});
+
+test('desk receipt recalculates each currency and split for the selected day', () => {
+  const later = { ...sampleTrip.items[0], id: 'later', day: 2, costAmount: 1.01 };
+  const items = [...sampleTrip.items, later];
+  assert.deepEqual(getReceiptPage(items, 2, 2), {
+    items: [later], totals: [{ currency: 'EUR', total: 1.01, perPerson: 0.51 }],
+  });
+  assert.deepEqual(getReceiptPage(items, 'all', 2).totals, [
+    { currency: 'MYR', total: 110, perPerson: 55 },
+    { currency: 'EUR', total: 19.01, perPerson: 9.51 },
+  ]);
+});
+
+test('desk shows all pending polls in scope except own proposals and either vote', () => {
+  const poll = sampleTrip.polls[0];
+  const other = { ...poll, id: 'other', day: 1 };
+  const polls = [
+    poll, other, { ...poll, id: 'mine', proposerId: 'u1' },
+    { ...poll, id: 'yes', yesVoterIds: ['u1'] }, { ...poll, id: 'no', noVoterIds: ['u1'] },
+    { ...poll, id: 'closed', status: 'rejected' as const },
+  ];
+  assert.deepEqual(getDeskPolls(polls, 'all', 'u1'), [poll, other]);
+  assert.deepEqual(getDeskPolls(polls, 2, 'u1'), [poll]);
+  assert.deepEqual(getDeskPolls([poll, other], 'all', 'u2'), []);
+  assert.equal(getDeskPolls(polls, 'all', 'u4').length, 5);
 });

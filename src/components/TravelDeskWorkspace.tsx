@@ -278,6 +278,7 @@ export function TravelDeskWorkspace({
         </div>
         <DeskObjects
           trip={trip}
+          mapDayFilter={mapDayFilter}
           currentMember={currentMember}
           onToggleMemo={onToggleMemo}
           onVote={onVote}
