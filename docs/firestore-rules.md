@@ -5,7 +5,8 @@ The [Firestore rules](../firestore.rules) enforce access even for requests made 
 
 - **Trips.** Only members can read a trip. The creator must sign in and set `organizerUid` to their own UID. Only that organizer can change the title, destination, start and end dates, day count, status, or album fields. Optional `albumUrl` and `albumLabel` must be strings of at most 500 characters each on creation and update. The label is plain text. The URL must be empty or begin with `http://` or `https://` and contain no whitespace. The organizer UID and invite token stay fixed. Nobody can delete a trip.
 - **Members.** Only members can read the roster. Each person creates their own record. The organizer must create theirs in the same batch as the trip. A friend needs a current invite for that exact trip. Members can change only their own `displayName`. Nobody can delete a member.
-- **Stops.** Only members can read `trips/{tripId}/items/{itemId}`. While active, members can add stops under their own UID and toggle `completed` on any stop. Only the adder or organizer can otherwise edit or delete a stop. The rules require the [stop fields](m-04.md#design-decisions) with their expected types and reject extra fields. Both `addedBy` and `createdAt` are immutable. Locked trips allow reads only for stops.
+- **Presence.** Members can read `trips/{tripId}/presence/{uid}`. On active trips they can create or update only their own document with exactly one field, `lastSeen`, set to the server timestamp. Nobody can delete it. The visible desk writes on open and at most once per minute. The header counts timestamps within the last 120 seconds. Hidden pages, locked trips and demo mode send no heartbeats.
+- **Stops.** Only members can read `trips/{tripId}/items/{itemId}`. While active, members can add stops under their own UID and toggle `completed` on any stop. Only the adder or organizer can otherwise edit or delete a stop. The rules require the [stop fields](m-04.md#design-decisions) with their expected types and allow an optional `costName` string of up to 40 characters and an optional boolean `isDayPrimary` (missing means false). Switching the all-days map anchor sets the new stop and clears the previous anchor for that day in one batch. Each changed stop requires edit permission, so only the organizer can switch between stops with different adders. They reject other extra fields. Both `addedBy` and `createdAt` are immutable. Locked trips allow reads only for stops.
 - **Invites.** Anyone signed in can look up a known token. Only the trip organizer can create or delete an invite or update its `tripTitle` string. The app saves a rename and the invite title in one batch. Nobody can list invites.
 - **Trip lists.** Each account alone can read and write its own `users/{uid}/trips` entries. These shortcuts grant no trip access or role.
 - **Search.** Signed-in users can get `config/search`. Clients cannot list configs or write this document. Set `enabled` to false to hide search or `typing` to false to disable suggestions only. Missing settings default to enabled.
@@ -38,8 +39,18 @@ with the indicated UID and real test document IDs. Playground writes are simulat
 1. On active trip Y, A adds a pending stop. Before joining Y, B cannot read or list its stops.
 2. B joins Y and adds a confirmed stop. Both sessions show both names and pending states live and after refresh.
 3. B edits their stop and toggles completion on A's. Deny B editing A's title, combining a title edit with completion, or deleting A's stop.
-4. Deny creates with a forged author or extra field. Deny changing the author or creation timestamp even as A.
+4. Allow creates and edits with `costName` omitted, empty or exactly 40 characters. Deny a 41-character name, a number or null. Check that B can toggle completion on A's older stop without adding `costName`, but cannot change its cost name. Deny creates with a forged author or extra field. Deny changing the author or creation timestamp even as A.
 5. A edits B's stop. B deletes it. A can also delete a stop added by B.
 6. On locked X, both can list stops. Deny creates, edits, completion changes and deletes for both accounts (use a stop created before locking).
 
 In real mode neither account should see a demo role switch on the trip list, desk header or Boarding Pass.
+
+## Presence checks
+
+1. Before B joins Y, deny B reading or writing its presence. After joining, open Y on both phones and check both show 2 online.
+2. Hide B for just over two minutes. A should see 1 online. Reopen B and check both show 2 again.
+3. Deny B writing A's document, adding fields, supplying a string or future date, or deleting either document. Deny both accounts writing presence on locked X.
+
+## Two-account map check
+
+On an active trip, have a friend switch between two stops they added on the same day. Verify the organizer sees the new anchor without refreshing. Edit its title, time and coordinates, then reload both phones and verify the edits and anchor persist. Have the organizer select their own stop that day. The friend should now be unable to switch back, and both phones should retain the organizer's choice.

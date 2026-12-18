@@ -15,9 +15,16 @@ import {
   formatPublicMemoProgress,
   getMajorityThreshold,
   getMapDisplayItems,
+  getDeskDays,
+  getDeskPolls,
+  getPlannerDays,
   getPublicMemoDoneMembers,
   getTimelineProgress,
+  dayPrimaryChanges,
   nextCompletion,
+  getReceiptPage,
+  receiptPages,
+  receiptLabel,
   isMemoTickedByMember,
   isPublicMemoFullyDone,
   toggleMemoForMember,
@@ -88,6 +95,7 @@ const sampleTrip: Trip = {
       time: '10:00',
       location: 'Pastéis de Belém',
       description: '现烤肉桂蛋挞',
+      costName: 'Pastries',
       costAmount: 24,
       currency: 'EUR',
       lat: 38.6975,
@@ -126,6 +134,14 @@ test('getMajorityThreshold requires strict majority (> 50%)', () => {
   assert.equal(getMajorityThreshold(2), 2);
 });
 
+test('receipt lines use the cost name or fall back to the stop title', () => {
+  const title = '山顶';
+  assert.equal(receiptLabel({ title, costName: '缆车票' }), '缆车票');
+  for (const costName of [undefined, '', '   ']) {
+    assert.equal(receiptLabel({ title, costName }), title);
+  }
+});
+
 test('aggregateBudgetByCurrency groups costs by 3-letter currency code', () => {
   const groups = aggregateBudgetByCurrency(sampleTrip.items, 'all');
   assert.equal(groups.length, 2);
@@ -142,6 +158,7 @@ test('applyPollVote auto-adopts proposal on strict majority and updates timeline
   assert.equal(res.adoptedTitle, '贝伦蛋挞百年老店');
   assert.equal(res.trip.polls[0].status, 'adopted');
   assert.equal(res.trip.items.length, 3);
+  assert.equal(res.trip.items[2].costName, 'Pastries');
   assert.equal(res.trip.items[2].title, '贝伦蛋挞百年老店');
 
   const updatedBudget = aggregateBudgetByCurrency(res.trip.items, 'all');
@@ -252,6 +269,17 @@ test('aggregateReceiptByCategory computes category rows, total, per-person estim
   assert.equal(receipt.availableCurrencies.length, 2);
   assert.equal(receipt.categories.length, 2);
   assert.ok(receipt.usagePercent > 0 && receipt.usagePercent <= 100);
+});
+
+test('planner shows moved and renamed stops alongside the map primary after reload', () => {
+  const primary = { ...sampleTrip.items[0], day: 2, time: '10:00', isDayPrimary: true };
+  const stop = { ...primary, id: 'other', day: 1, time: '12:00', title: 'Old', isDayPrimary: false };
+  assert.deepEqual(getPlannerDays([primary, stop], 2), [[stop], [primary]]);
+  const edited = { ...stop, day: 2, time: '09:00', title: 'New' };
+  const items = JSON.parse(JSON.stringify([primary, edited]));
+  assert.deepEqual(getMapDisplayItems(items, 'all'), [primary]);
+  assert.deepEqual(getPlannerDays(items, 2), [[], [edited, primary]]);
+  assert.deepEqual(getPlannerDays(items, 2)[1], getMapDisplayItems(items, 2));
 });
 
 test('getMapDisplayItems returns primary/first stop per day in all-days mode and full day stops in single-day mode', () => {
@@ -421,4 +449,110 @@ test('next stop follows day and time through out-of-order stamps and locking', (
   assert.equal(nextCompletion({ status: 'active', items }, 'a')?.nextDone, false);
   items[1].completed = nextCompletion({ status: 'active', items }, 'b')?.nextDone ?? false;
   check(3, null);
+});
+
+test('unmarked stops use the first time per day and route through day pins in order', () => {
+  const base = { ...sampleTrip.items[0], location: '', isDayPrimary: undefined };
+  const items = [
+    { ...base, id: 'd', day: 2, time: '08:00', lat: 40, lng: 30 },
+    { ...base, id: 'c', day: 1, time: '18:00', lat: 3, lng: 4 },
+    { ...base, id: 'a', day: 1, time: '9:00', lat: 0, lng: -2 },
+    { ...base, id: 'b', day: 1, time: '12:30', lat: 1, lng: 5 },
+  ];
+  const anchors = getMapDisplayItems(items, 'all');
+  assert.deepEqual(anchors.map(item => item.id), ['a', 'd']);
+  assert.deepEqual(computeMapCameraFocus(anchors), [[-2, 0], [30, 40]]);
+  const day = getMapDisplayItems(items, 1);
+  assert.deepEqual(day.map(item => item.id), ['a', 'b', 'c']);
+  const route = new URL(buildGoogleMapsDirectionsUrl(day.reverse(), 'City')).searchParams;
+  assert.equal(route.get('origin'), '0,-2');
+  assert.equal(route.get('waypoints'), '1,5');
+  assert.equal(route.get('destination'), '3,4');
+  const query = (n: number) => new URL(buildGoogleMapsDirectionsUrl(getMapDisplayItems(items, n), 'New City')).searchParams.get('query');
+  assert.equal(query(2), '40,30');
+  assert.equal(query(3), 'New City');
+});
+
+test('receipt pages start with all and include every available day', () => {
+  assert.deepEqual(receiptPages([]), ['all']);
+  assert.deepEqual(receiptPages([1, 2, 3]), ['all', 1, 2, 3]);
+});
+
+test('receipt pages show paid stops in order and keep empty days empty', () => {
+  const stop = sampleTrip.items[0];
+  const later = { ...stop, day: 2, currency: 'JPY', costAmount: 2000 };
+  const first = { ...stop, day: 1, currency: 'EUR', costAmount: 12.5 };
+  const items = [later, { ...first, costAmount: 0, currency: 'USD' }, first];
+  const all = getReceiptPage(items, 'all', 2);
+  assert.deepEqual(all.items, [first, later]);
+  assert.equal(all.totals.length, 2);
+  assert.deepEqual(getReceiptPage(items, 1, 2), {
+    items: [first],
+    totals: [{ currency: 'EUR', total: 12.5, perPerson: 6.25 }],
+  });
+  assert.deepEqual(getReceiptPage(items, 3, 2), { items: [], totals: [] });
+});
+
+test('receipt totals round half up after summing each currency in cents', () => {
+  const stop = sampleTrip.items[0];
+  const { totals } = getReceiptPage([
+    { ...stop, currency: ' eur ', costAmount: 0.01 },
+    { ...stop, currency: 'EUR', costAmount: 0.01 },
+    { ...stop, currency: 'JPY', costAmount: 2000 },
+  ], 'all', 4);
+  assert.deepEqual(totals.find(row => row.currency === 'EUR'),
+    { currency: 'EUR', total: 0.02, perPerson: 0.01 });
+  assert.deepEqual(totals.find(row => row.currency === 'JPY'),
+    { currency: 'JPY', total: 2000, perPerson: 500 });
+});
+
+test('desk preserves day numbers, free stops and empty days, and restores every stop on all days', () => {
+  const free = { ...sampleTrip.items[0], id: 'free', day: 2, costAmount: 0 };
+  const items = [free, ...sampleTrip.items];
+  assert.deepEqual(getDeskDays(items, 3, 2), [{ day: 2, stops: [free] }]);
+  assert.deepEqual(getDeskDays(items, 3, 3), [{ day: 3, stops: [] }]);
+  assert.deepEqual(getDeskDays(items, 3, 'all'), [
+    { day: 1, stops: sampleTrip.items }, { day: 2, stops: [free] }, { day: 3, stops: [] },
+  ]);
+});
+
+test('desk receipt recalculates each currency and split for the selected day', () => {
+  const later = { ...sampleTrip.items[0], id: 'later', day: 2, costAmount: 1.01 };
+  const items = [...sampleTrip.items, later];
+  assert.deepEqual(getReceiptPage(items, 2, 2), {
+    items: [later], totals: [{ currency: 'EUR', total: 1.01, perPerson: 0.51 }],
+  });
+  assert.deepEqual(getReceiptPage(items, 'all', 2).totals, [
+    { currency: 'MYR', total: 110, perPerson: 55 },
+    { currency: 'EUR', total: 19.01, perPerson: 9.51 },
+  ]);
+});
+
+test('desk shows all pending polls in scope except own proposals and either vote', () => {
+  const poll = sampleTrip.polls[0];
+  const other = { ...poll, id: 'other', day: 1 };
+  const polls = [
+    poll, other, { ...poll, id: 'mine', proposerId: 'u1' },
+    { ...poll, id: 'yes', yesVoterIds: ['u1'] }, { ...poll, id: 'no', noVoterIds: ['u1'] },
+    { ...poll, id: 'closed', status: 'rejected' as const },
+  ];
+  assert.deepEqual(getDeskPolls(polls, 'all', 'u1'), [poll, other]);
+  assert.deepEqual(getDeskPolls(polls, 2, 'u1'), [poll]);
+  assert.deepEqual(getDeskPolls([poll, other], 'all', 'u2'), []);
+  assert.equal(getDeskPolls(polls, 'all', 'u4').length, 5);
+});
+
+test('switching map anchors requires edit rights on both stops and leaves other days alone', () => {
+  const old = { ...sampleTrip.items[0], id: 'old', day: 1, addedBy: 'a', isDayPrimary: true };
+  const target = { ...old, id: 'new', addedBy: 'b', isDayPrimary: false };
+  const other = { ...old, id: 'other', day: 2 };
+  const trip = { status: 'active' as const, items: [old, target, other] };
+  const changes = [{ id: 'old', isDayPrimary: false }, { id: 'new', isDayPrimary: true }];
+  assert.equal(dayPrimaryChanges(trip, target, 'friend', 'a'), null);
+  assert.equal(dayPrimaryChanges(trip, target, 'friend', 'b'), null);
+  assert.deepEqual(dayPrimaryChanges(trip, target, 'organizer', 'c'), changes);
+  assert.equal(dayPrimaryChanges({ ...trip, status: 'locked' }, target, 'organizer', 'c'), null);
+  const own = { ...trip, items: [{ ...old, addedBy: 'b' }, target, other] };
+  assert.deepEqual(dayPrimaryChanges(own, target, 'friend', 'b'), changes);
+  assert.deepEqual(dayPrimaryChanges({ ...trip, items: [target, other] }, target, 'friend', 'b'), [changes[1]]);
 });

@@ -14,6 +14,7 @@ test('public snapshot contains only schedule fields and currency totals', () => 
   } as const;
   const later = { ...stop, day: 2, costAmount: 8 };
   const internal = {
+    costName: 'Private fare',
     lat: 38.71, lng: -9.13, createdBy: 'Alex', completed: true, description: 'Private note',
   };
   const trip: Trip = {

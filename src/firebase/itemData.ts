@@ -5,24 +5,24 @@ export type StopInput = Omit<ItineraryItem, 'id' | 'createdBy'> & { id?: string 
 
 export function itemDocToItem(snapshot: Pick<QueryDocumentSnapshot, 'id' | 'data'>): ItineraryItem {
   const {
-    day = 1, time = '', title = '', location = '', description = '', costAmount = 0,
+    day = 1, time = '', title = '', location = '', description = '', costName = '', costAmount = 0,
     currency = 'EUR', lat = 0, lng = 0, category = '其他', completed = false,
-    pending = false, addedBy = '',
+    pending = false, addedBy = '', isDayPrimary = false,
   } = snapshot.data();
   return {
-    id: snapshot.id, day, time, title, location, description, costAmount, currency,
-    lat, lng, category, completed, confirmed: !pending, addedBy, createdBy: '',
+    id: snapshot.id, day, time, title, location, description, costName, costAmount, currency,
+    lat, lng, category, completed, isDayPrimary, confirmed: !pending, addedBy, createdBy: '',
   };
 }
 
 export function itemFields(item: StopInput) {
-  const { day, time, title, location, description, costAmount, currency, lat, lng, category } = item;
+  const { day, time, title, location, description, costName = '', costAmount, currency, lat, lng, category } = item;
   return {
-    day, time, title, location, description, costAmount, currency, lat, lng, category,
+    day, time, title, location, description, costName, costAmount, currency, lat, lng, category,
     pending: item.confirmed === false,
   };
 }
 
 export function itemToDocData(item: StopInput, addedBy: string) {
-  return { ...itemFields(item), completed: item.completed ?? false, addedBy };
+  return { ...itemFields(item), completed: item.completed ?? false, isDayPrimary: item.isDayPrimary ?? false, addedBy };
 }
