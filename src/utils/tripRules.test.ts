@@ -422,3 +422,25 @@ test('next stop follows day and time through out-of-order stamps and locking', (
   items[1].completed = nextCompletion({ status: 'active', items }, 'b')?.nextDone ?? false;
   check(3, null);
 });
+
+test('unmarked stops use the first time per day and route through day pins in order', () => {
+  const base = { ...sampleTrip.items[0], location: '', isDayPrimary: undefined };
+  const items = [
+    { ...base, id: 'd', day: 2, time: '08:00', lat: 40, lng: 30 },
+    { ...base, id: 'c', day: 1, time: '18:00', lat: 3, lng: 4 },
+    { ...base, id: 'a', day: 1, time: '9:00', lat: 0, lng: -2 },
+    { ...base, id: 'b', day: 1, time: '12:30', lat: 1, lng: 5 },
+  ];
+  const anchors = getMapDisplayItems(items, 'all');
+  assert.deepEqual(anchors.map(item => item.id), ['a', 'd']);
+  assert.deepEqual(computeMapCameraFocus(anchors), [[-2, 0], [30, 40]]);
+  const day = getMapDisplayItems(items, 1);
+  assert.deepEqual(day.map(item => item.id), ['a', 'b', 'c']);
+  const route = new URL(buildGoogleMapsDirectionsUrl(day.reverse(), 'City')).searchParams;
+  assert.equal(route.get('origin'), '0,-2');
+  assert.equal(route.get('waypoints'), '1,5');
+  assert.equal(route.get('destination'), '3,4');
+  const query = (n: number) => new URL(buildGoogleMapsDirectionsUrl(getMapDisplayItems(items, n), 'New City')).searchParams.get('query');
+  assert.equal(query(2), '40,30');
+  assert.equal(query(3), 'New City');
+});

@@ -64,7 +64,7 @@ export function extractTextSegments(description: string): TextSegment[] {
 export function sortItineraryItems(items: ItineraryItem[]): ItineraryItem[] {
   return [...items].sort((a, b) => {
     if (a.day !== b.day) return a.day - b.day;
-    return a.time.localeCompare(b.time);
+    return a.time.localeCompare(b.time, 'en', { numeric: true });
   });
 }
 
@@ -190,31 +190,34 @@ export function applyPollVote(
  */
 export function buildGoogleMapsDirectionsUrl(
   items: ItineraryItem[],
-  destination: string
+  destination: string,
+  useCoordinates = true
 ): string {
   const ordered = sortItineraryItems(items);
   if (ordered.length === 0) {
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(destination)}`;
   }
+  const point = (item: ItineraryItem) => useCoordinates
+    ? `${item.lat},${item.lng}` : `${item.location}, ${destination}`;
   if (ordered.length === 1) {
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-      `${ordered[0].location} ${destination}`
+      useCoordinates ? point(ordered[0]) : `${ordered[0].location} ${destination}`
     )}`;
   }
 
-  const origin = `${ordered[0].location}, ${destination}`;
-  const dest = `${ordered[ordered.length - 1].location}, ${destination}`;
+  const origin = point(ordered[0]);
+  const dest = point(ordered[ordered.length - 1]);
   const waypoints = ordered
     .slice(1, -1)
     .slice(0, 8)
-    .map((item) => `${item.location}, ${destination}`)
+    .map(point)
     .join('|');
 
   const params = new URLSearchParams({
     api: '1',
     origin,
     destination: dest,
-    travelmode: 'transit',
+    ...(!useCoordinates && { travelmode: 'transit' }),
   });
   if (waypoints) {
     params.set('waypoints', waypoints);

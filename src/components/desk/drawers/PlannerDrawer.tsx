@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { StampButton } from '../StampButton';
+import { isRealMode } from '../../../firebase/config';
 import {
   Calendar,
   CheckCircle2,
@@ -24,7 +25,8 @@ import {
   extractTextSegments,
   formatCurrencyAmount,
   getMajorityThreshold,
-  sortItineraryItems,
+  buildGoogleMapsDirectionsUrl,
+  getMapDisplayItems,
 } from '../../../utils/tripRules';
 import { resolveItineraryIcon } from '../../ItineraryIcons';
 import type { DrawerProps } from '../DeskModuleDrawers';
@@ -81,7 +83,7 @@ export function PlannerDrawer({
   }, [mapDayFilter]);
 
   const dayScheduleItems = useMemo(
-    () => sortItineraryItems(trip.items).filter((it) => it.day === notebookDay),
+    () => getMapDisplayItems(trip.items, notebookDay),
     [trip.items, notebookDay]
   );
 
@@ -217,6 +219,13 @@ export function PlannerDrawer({
                   {formatDayShortDate(trip.startDate, notebookDay)} 行程规划
                 </h3>
               </div>
+              {isRealMode && dayScheduleItems.length > 0 && (
+                <a href={buildGoogleMapsDirectionsUrl(dayScheduleItems, trip.destination)}
+                  target="_blank" rel="noopener noreferrer"
+                  className="inline-flex min-h-11 items-center gap-1 text-xs font-bold text-terracotta-dark">
+                  打开 Google 地图 <ExternalLink size={14} />
+                </a>
+              )}
 
               {!isLocked && (
                 <button
