@@ -6,8 +6,8 @@ export function getMajorityThreshold(memberCount: number): number {
   return Math.max(1, Math.floor(memberCount / 2) + 1);
 }
 
-function inVotingWindow({ votedAt }: PollVote, createdAt: number, now: number) {
-  return votedAt >= createdAt && votedAt < createdAt + DAY && votedAt <= now;
+function inVotingWindow({ votedAt }: PollVote, createdAt: number) {
+  return votedAt >= createdAt && votedAt < createdAt + DAY;
 }
 
 // One current vote per member, keyed by voter ID. All times are Unix milliseconds.
@@ -22,7 +22,7 @@ export function evaluatePoll(
   let yes = 0;
   let no = 0;
   for (const vote of Object.values(votes)) {
-    if (!inVotingWindow(vote, poll.createdAt, now)) continue;
+    if (!inVotingWindow(vote, poll.createdAt)) continue;
     if (vote.choice === 'yes') yes++;
     else no++;
   }
@@ -46,7 +46,7 @@ export function buildAdoptedItem(poll: Poll): ItineraryItem {
 export function presentPoll(poll: LocalPoll, now: number): PollProposal {
   const { status, remainingMs } = evaluatePoll(poll, poll.votes, now);
   const minutes = Math.ceil(remainingMs / 60000);
-  const ids = Object.keys(poll.votes).filter(id => inVotingWindow(poll.votes[id], poll.createdAt, now));
+  const ids = Object.keys(poll.votes).filter(id => inVotingWindow(poll.votes[id], poll.createdAt));
   return {
     ...poll, status,
     remainingHours: Math.floor(minutes / 60), remainingMinutes: minutes % 60,

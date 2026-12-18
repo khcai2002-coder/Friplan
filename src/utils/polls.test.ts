@@ -43,6 +43,16 @@ const stop = {
 } as const;
 const proposal = { ...stop, id: 'abc', proposerId: 'a', proposerName: 'Alex' };
 
+test('a vote counts and displays when the client clock is behind', () => {
+  const now = createdAt + hour;
+  const poll = presentPoll({
+    ...proposal, createdAt, memberCount: 1, comments: [],
+    votes: { a: { choice: 'yes', votedAt: now + 1000 } },
+  }, now);
+  assert.equal(poll.status, 'adopted');
+  assert.deepEqual(poll.yesVoterIds, ['a']);
+});
+
 test('displayed voters exclude votes outside the voting window', () => {
   const poll = presentPoll({
     ...proposal, createdAt, memberCount: 4, comments: [],
