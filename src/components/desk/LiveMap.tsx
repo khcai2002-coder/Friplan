@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { GeoJSONSource, Map as LibreMap, Marker } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-import { StampButton } from './StampButton';
+import { ConfirmChip, StampButton } from './StampButton';
 import { RouteDiagram } from './RouteDiagram';
 import { shouldShowDiagram } from '../../utils/routeDiagram';
 import { Check, Clock, ExternalLink, MapPin, Minus, Plus, RotateCcw, Search, Tag, Wallet, X } from 'lucide-react';
@@ -29,6 +29,7 @@ interface LiveMapProps {
   selectedItemId: string | null;
   onSelectItem: (itemId: string | null) => void;
   onToggleItemCompleted: (itemId: string) => void;
+  onConfirmItem: (item: ItineraryItem) => void;
   onEditItem: (item: ItineraryItem) => void;
   onOpenPollFromMap?: () => void;
   searchPreview?: Place;
@@ -53,13 +54,18 @@ function fitStops(map: LibreMap, stops: Stop[], desktop: boolean, preset?: Retur
   }
   const bounds = computeMapCameraFocus(stops);
   if (!bounds) {
-    if (preset) map.jumpTo({ center: position(preset), zoom: preset.zoom, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
+    map.jumpTo({ center: preset ? position(preset) : [0, 0], zoom: preset?.zoom ?? 1, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
     return;
   }
+  if (bounds[0][0] === bounds[1][0] && bounds[0][1] === bounds[1][1]) {
+    map.jumpTo({ center: bounds[0], zoom: 15.5, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
+    return;
+  }
+  const side = Math.min(desktop ? 320 : 38, width * 0.4);
   map.fitBounds(bounds, {
     padding: {
       top: Math.min(104, height * 0.26), bottom: Math.min(120, height * 0.35),
-      left: desktop ? 320 : 38, right: desktop ? 320 : 38,
+      left: side, right: side,
     },
     absolutePadding: true, maxZoom: 15.5, duration: 0,
   });
@@ -196,7 +202,7 @@ export function LocationPicker({ point, zoom, onPick }: {
 
 export function LiveMap({
   trip, role, memberId, mapDayFilter, onChangeMapDayFilter, selectedItemId, onSelectItem,
-  onToggleItemCompleted, onEditItem, onOpenPollFromMap, searchPreview, onSelectSearchPlace, dimmed, variant,
+  onToggleItemCompleted, onConfirmItem, onEditItem, onOpenPollFromMap, searchPreview, onSelectSearchPlace, dimmed, variant,
 }: LiveMapProps) {
   const { container, engine, diagram } = usePaperMap(true);
   const note = useRef<HTMLDivElement>(null);
@@ -205,16 +211,17 @@ export function LiveMap({
   const overview = mapDayFilter === 'all';
 
   usePreviewPin(engine, searchPreview);
-  const stops = useMemo(() => sortItineraryItems(trip.items)
-    .filter(item => overview || item.day === mapDayFilter), [trip.items, mapDayFilter, overview]);
+  const displayed = useMemo(() => getMapDisplayItems(trip.items, mapDayFilter), [trip.items, mapDayFilter]);
+  const stops = useMemo(() => overview && !isRealMode ? sortItineraryItems(trip.items) : displayed,
+    [overview, trip.items, displayed]);
   const candidates = useMemo(() => trip.polls.filter(p => p.status === 'active' && p.day === mapDayFilter),
     [trip.polls, mapDayFilter]);
-  const pins = useMemo(() => [...getMapDisplayItems(trip.items, mapDayFilter), ...candidates]
-    .map(item => ({ item, element: document.createElement('div') })), [trip.items, mapDayFilter, candidates]);
+  const pins = useMemo(() => [...displayed, ...candidates]
+    .map(item => ({ item, element: document.createElement('div') })), [displayed, candidates]);
   const preset = getDestinationPreset(splitDestination(trip.destination));
   const lastOverviewDestination = useRef(trip.destination);
   const focus = useMemo(() => {
-    if (!overview) return [...stops, ...candidates];
+    if (!overview || isRealMode) return [...stops, ...candidates];
     if (preset && !('city' in preset)) return [];
     // On reopening a trip, only fit stops if some are near its destination.
     if (preset && !stops.some(s => Math.abs(s.lat - preset.lat) < 1 && Math.abs(s.lng - preset.lng) < 1)) return [];
@@ -242,7 +249,7 @@ export function LiveMap({
     if (!map) return;
     // Saving can leave nearby stops from the previous city. Wait for the
     // workspace to exit day view before applying the new destination.
-    const recenter = overview && preset && lastOverviewDestination.current !== trip.destination;
+    const recenter = !isRealMode && overview && preset && lastOverviewDestination.current !== trip.destination;
     if (overview) lastOverviewDestination.current = trip.destination;
     const fit = () => {
       if (searchPreview) {
@@ -361,18 +368,23 @@ export function LiveMap({
           <div className="overflow-y-auto overscroll-contain [overflow-wrap:anywhere] pb-2">
             <div className="flex items-center justify-between gap-2 border-b border-dashed border-espresso/30">
               <h2 className="min-w-0 flex-1 font-serif font-bold text-lg">{selected.title}</h2>
-              <StampButton
-                completed={!!selected.completed}
-                disabled={trip.status === 'locked'}
-                onToggle={() => onToggleItemCompleted(selected.id)}
-              />
+              {selected.confirmed === false ? (
+                <ConfirmChip disabled={!canEditTimelineItem(role, trip.status, selected.addedBy, memberId)}
+                  onConfirm={() => onConfirmItem(selected)} />
+              ) : (
+                <StampButton
+                  completed={!!selected.completed}
+                  disabled={trip.status === 'locked'}
+                  onToggle={() => onToggleItemCompleted(selected.id)}
+                />
+              )}
               <button className="grid size-11 shrink-0 place-items-center cursor-pointer" aria-label="关闭地点详情便签" onClick={() => onSelectItem(null)}><X size={18} /></button>
             </div>
             <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1.5 py-2 text-[13px] leading-5">
               {([
                 [Clock, 'Time', `Day ${selected.day} · ${selected.time}`],
                 [MapPin, 'Place', selected.location],
-                [Tag, 'Type', `${selected.category} · ${selected.confirmed === false ? '待确认' : '已确认'}`],
+                [Tag, 'Type', selected.confirmed === false ? selected.category : `${selected.category} · 已确认`],
                 [Wallet, 'Cost', formatCurrencyAmount(selected.currency, selected.costAmount)],
               ] as const).map(([Icon, label, value]) => (
                 <div key={label} className="contents">
@@ -398,8 +410,13 @@ export function LiveMap({
           </div>
         </div>
       )}
+      {!desktop && !diagram && isRealMode && !overview && !selected && !searchPreview && stops.length > 0 && (
+        <a className="absolute bottom-10 left-[calc(50%+80px)] grid size-11 place-items-center rounded-xl bg-[#fffaf0] shadow-md"
+          aria-label="打开 Google 地图" href={buildGoogleMapsDirectionsUrl(stops, trip.destination)}
+          target="_blank" rel="noopener noreferrer"><ExternalLink size={18} /></a>
+      )}
       {desktop && !diagram && !selected && <a className="absolute bottom-10 left-[calc(50%+80px)] rounded-full bg-[#fffaf0] shadow-md px-4 py-3 text-sm"
-        href={buildGoogleMapsDirectionsUrl(stops, trip.destination)} target="_blank" rel="noopener noreferrer">Google 地图路线</a>}
+        href={buildGoogleMapsDirectionsUrl(stops, trip.destination, isRealMode)} target="_blank" rel="noopener noreferrer">Google 地图路线</a>}
       {dimmed && <div aria-hidden className="absolute inset-0 bg-[#49382C]/22 pointer-events-none z-20" />}
     </section>
   );

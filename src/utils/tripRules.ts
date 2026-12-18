@@ -1,3 +1,4 @@
+import { groupCosts, splitPerPerson } from './money.ts';
 import { validateTripDates } from './tripDates.ts';
 import type {
   CurrencyBudgetGroup,
@@ -5,6 +6,7 @@ import type {
   ItineraryItem,
   Member,
   MemoItem,
+  PollProposal,
   PollStatus,
   TextSegment,
   Trip,
@@ -63,8 +65,28 @@ export function extractTextSegments(description: string): TextSegment[] {
 export function sortItineraryItems(items: ItineraryItem[]): ItineraryItem[] {
   return [...items].sort((a, b) => {
     if (a.day !== b.day) return a.day - b.day;
-    return a.time.localeCompare(b.time);
+    return a.time.localeCompare(b.time, 'en', { numeric: true });
   });
+}
+
+export function receiptLabel(item: Pick<ItineraryItem, 'costName' | 'title'>) {
+  return item.costName?.trim() || item.title;
+}
+
+export function receiptPages(availableDays: number[]): ('all' | number)[] {
+  return ['all', ...availableDays];
+}
+
+export function getReceiptPage(items: ItineraryItem[], page: 'all' | number, memberCount: number) {
+  const groups = aggregateBudgetByCurrency(items, page);
+  return {
+    items: sortItineraryItems(groups.flatMap(group => group.items)),
+    totals: groups.map(({ currency, total }) => ({
+      currency,
+      total,
+      perPerson: splitPerPerson(total, memberCount),
+    })),
+  };
 }
 
 /**
@@ -77,27 +99,13 @@ export function aggregateBudgetByCurrency(
   const filtered =
     dayFilter === 'all' ? items : items.filter((item) => item.day === dayFilter);
 
-  const map = new Map<string, CurrencyBudgetGroup>();
-
-  for (const item of filtered) {
-    const code = item.currency.trim().toUpperCase();
-    if (!code || item.costAmount <= 0) continue;
-    const existing = map.get(code);
-    if (existing) {
-      existing.total = Number((existing.total + item.costAmount).toFixed(2));
-      existing.itemCount += 1;
-      existing.items.push(item);
-    } else {
-      map.set(code, {
-        currency: code,
-        total: Number(item.costAmount.toFixed(2)),
-        itemCount: 1,
-        items: [item],
-      });
-    }
-  }
-
-  return Array.from(map.values()).sort((a, b) => b.total - a.total);
+  const groups = groupCosts(filtered, item => item.currency.trim().toUpperCase());
+  return Array.from(groups, ([currency, { cents, items }]) => ({
+    currency,
+    total: cents / 100,
+    itemCount: items.length,
+    items,
+  })).sort((a, b) => b.total - a.total);
 }
 
 /**
@@ -173,6 +181,7 @@ export function applyPollVote(
         title: target.title,
         location: target.location,
         description: target.description,
+        costName: target.costName ?? '',
         costAmount: target.costAmount,
         currency: target.currency,
         lat: target.lat,
@@ -203,31 +212,34 @@ export function applyPollVote(
  */
 export function buildGoogleMapsDirectionsUrl(
   items: ItineraryItem[],
-  destination: string
+  destination: string,
+  useCoordinates = true
 ): string {
   const ordered = sortItineraryItems(items);
   if (ordered.length === 0) {
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(destination)}`;
   }
+  const point = (item: ItineraryItem) => useCoordinates
+    ? `${item.lat},${item.lng}` : `${item.location}, ${destination}`;
   if (ordered.length === 1) {
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
-      `${ordered[0].location} ${destination}`
+      useCoordinates ? point(ordered[0]) : `${ordered[0].location} ${destination}`
     )}`;
   }
 
-  const origin = `${ordered[0].location}, ${destination}`;
-  const dest = `${ordered[ordered.length - 1].location}, ${destination}`;
+  const origin = point(ordered[0]);
+  const dest = point(ordered[ordered.length - 1]);
   const waypoints = ordered
     .slice(1, -1)
     .slice(0, 8)
-    .map((item) => `${item.location}, ${destination}`)
+    .map(point)
     .join('|');
 
   const params = new URLSearchParams({
     api: '1',
     origin,
     destination: dest,
-    travelmode: 'transit',
+    ...(!useCoordinates && { travelmode: 'transit' }),
   });
   if (waypoints) {
     params.set('waypoints', waypoints);
@@ -262,6 +274,14 @@ export interface TimelineProgress {
   nextStopTitle: string | null;
   nextStopTime: string | null;
   nextStopDay: number | null;
+}
+
+export function dayPrimaryChanges(trip: Pick<Trip, 'items' | 'status'>, target: ItineraryItem, role: UserRole, uid: string) {
+  const affected = trip.items.filter(item =>
+    item.day === target.day && (item.id === target.id || item.isDayPrimary)
+  );
+  if (!affected.every(item => canEditTimelineItem(role, trip.status, item.addedBy, uid))) return null;
+  return affected.map(item => ({ id: item.id, isDayPrimary: item.id === target.id }));
 }
 
 export function nextCompletion(trip: Pick<Trip, 'status' | 'items'>, itemId: string) {
@@ -299,6 +319,7 @@ export interface ReceiptCategoryRow {
 }
 
 export interface ReceiptSummary {
+  items: ItineraryItem[];
   currency: string;
   availableCurrencies: Array<{ currency: string; total: number; itemCount: number }>;
   categories: ReceiptCategoryRow[];
@@ -350,6 +371,7 @@ export function aggregateReceiptByCategory(
   if (groups.length === 0) {
     return {
       currency: preferredCurrency?.toUpperCase() || 'CNY',
+      items: [],
       availableCurrencies: [],
       categories: [],
       total: 0,
@@ -364,20 +386,7 @@ export function aggregateReceiptByCategory(
     (normalizedPref ? groups.find((g) => g.currency === normalizedPref) : undefined) ??
     groups[0];
 
-  const byCat = new Map<ItineraryCategory, { amount: number; itemCount: number }>();
-  for (const item of activeGroup.items) {
-    const prev = byCat.get(item.category);
-    if (prev) {
-      prev.amount = Number((prev.amount + item.costAmount).toFixed(2));
-      prev.itemCount += 1;
-    } else {
-      byCat.set(item.category, {
-        amount: Number(item.costAmount.toFixed(2)),
-        itemCount: 1,
-      });
-    }
-  }
-
+  const byCat = groupCosts(activeGroup.items, item => item.category);
   const categories: ReceiptCategoryRow[] = RECEIPT_CATEGORY_ORDER.filter((cat) =>
     byCat.has(cat)
   ).map((cat) => {
@@ -385,19 +394,19 @@ export function aggregateReceiptByCategory(
     return {
       category: cat,
       label: RECEIPT_CATEGORY_LABELS[cat],
-      amount: entry.amount,
-      itemCount: entry.itemCount,
+      amount: entry.cents / 100,
+      itemCount: entry.items.length,
     };
   });
 
-  const safeMembers = Math.max(1, memberCount);
-  const perPerson = Number((activeGroup.total / safeMembers).toFixed(2));
+  const perPerson = splitPerPerson(activeGroup.total, memberCount);
   const rawCap = activeGroup.total * 1.28;
   const roundStep = rawCap >= 5000 ? 500 : rawCap >= 500 ? 100 : 50;
   const budgetCap = Math.max(roundStep, Math.ceil(rawCap / roundStep) * roundStep);
   const usagePercent = Math.min(100, Math.round((activeGroup.total / budgetCap) * 100));
 
   return {
+    items: activeGroup.items,
     currency: activeGroup.currency,
     availableCurrencies,
     categories,
@@ -406,6 +415,30 @@ export function aggregateReceiptByCategory(
     budgetCap,
     usagePercent,
   };
+}
+
+export function getDeskPolls(polls: PollProposal[], day: number | 'all', memberId: string) {
+  return polls.filter(poll =>
+    poll.status === 'active' && (day === 'all' || poll.day === day) &&
+    poll.proposerId !== memberId &&
+    !poll.yesVoterIds.includes(memberId) && !poll.noVoterIds.includes(memberId)
+  );
+}
+
+export function getDeskDays(items: ItineraryItem[], daysCount: number, day: number | 'all') {
+  const days = getPlannerDays(items, daysCount);
+  return day === 'all'
+    ? days.map((stops, index) => ({ day: index + 1, stops }))
+    : [{ day, stops: days[day - 1] ?? [] }];
+}
+
+/** Include every stop, even when another stop represents its day on the map. */
+export function getPlannerDays(items: ItineraryItem[], daysCount: number) {
+  const ordered = sortItineraryItems(items);
+  const length = Math.max(1, daysCount, ordered.at(-1)?.day ?? 0);
+  const days = Array.from({ length }, () => [] as ItineraryItem[]);
+  for (const item of ordered) days[item.day - 1]?.push(item);
+  return days;
 }
 
 /**

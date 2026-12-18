@@ -89,6 +89,21 @@ function HandDrawnPaperPlane({ className = 'w-14 h-9' }: { className?: string })
 export function DeskHeader({
   trip, role, currentMember, onBackToTrips, onToggleRole,
 }: DeskHeaderProps) {
+  const [online, setOnline] = React.useState(0);
+  React.useEffect(() => {
+    if (!isRealMode) return;
+    let disposed = false;
+    let stop: (() => void) | undefined;
+    setOnline(0);
+    void import('../../firebase/presence').then(({ subscribePresence }) => {
+      if (!disposed) stop = subscribePresence(trip.id, currentMember.id, trip.status === 'locked', setOnline);
+    }).catch(() => { if (!disposed) setOnline(0); });
+    return () => {
+      disposed = true;
+      stop?.();
+    };
+  }, [trip.id, currentMember.id, trip.status]);
+
   const identity = role === 'organizer' ? '发起人' : '同行朋友';
   const MemberSummary = isRealMode ? 'div' : 'button';
   return (
@@ -108,7 +123,7 @@ export function DeskHeader({
         </h1>
         <div className="flex lg:justify-center items-center gap-1.5 text-[11px] lg:text-xs text-[#405c3c]">
           <span className="size-1.5 rounded-full bg-[#50784b]" />
-          <span>{trip.members.length}人在线 · 离线可用已同步</span>
+          <span>{isRealMode ? online : trip.members.length}人在线 · 离线可用已同步</span>
         </div>
       </div>
 

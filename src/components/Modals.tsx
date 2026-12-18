@@ -6,6 +6,7 @@ import { createSearchClient, readSearchConfig } from '../search/client';
 import { DestinationFields } from './DestinationFields';
 import { formatDestination, splitDestination } from '../utils/tripTicketMeta';
 import { validateTripDates } from '../utils/tripDates';
+import { parseCents } from '../utils/money';
 import { listCurrencies, searchCurrencies } from '../utils/currencies';
 import React, { useEffect, useState } from 'react';
 import {
@@ -283,6 +284,7 @@ export function AddOrEditItemModal({
     time: string;
     location: string;
     description: string;
+    costName?: string;
     costAmount: number;
     currency: string;
     category: ItineraryItem['category'];
@@ -332,6 +334,7 @@ export function AddOrEditItemModal({
       client?.cancel();
     };
   }, [picked, fillPlace]);
+  const [costName, setCostName] = useState(initialItem?.costName ?? '');
   const [costAmount, setCostAmount] = useState(
     initialItem ? String(initialItem.costAmount) : '30'
   );
@@ -367,9 +370,9 @@ export function AddOrEditItemModal({
       setError('请填写景点/事项名称以及地点位置');
       return;
     }
-    const parsedCost = Number(costAmount);
-    if (Number.isNaN(parsedCost) || parsedCost < 0) {
-      setError('请输入有效的预算数字');
+    const cents = parseCents(costAmount);
+    if (cents === null) {
+      setError('请输入非负预算金额，最多保留两位小数');
       return;
     }
 
@@ -381,7 +384,8 @@ export function AddOrEditItemModal({
       time,
       location: location.trim(),
       description: description.trim(),
-      costAmount: parsedCost,
+      costName: costName.trim(),
+      costAmount: cents / 100,
       currency: currency.trim().toUpperCase() || 'EUR',
       category: derivedCategory,
       icon: selectedIcon,
@@ -575,6 +579,20 @@ export function AddOrEditItemModal({
         </div>
 
         <div className="grid grid-cols-2 gap-2.5">
+          <div className="col-span-2">
+            <label htmlFor="item-cost-name" className="block text-xs font-semibold text-[#3B2E2A] mb-1">
+              费用名称
+            </label>
+            <input
+              id="item-cost-name"
+              type="text"
+              maxLength={40}
+              placeholder="选填，例如缆车票"
+              value={costName}
+              onChange={(e) => setCostName(e.target.value)}
+              className="w-full min-h-[44px] px-3 rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/20 text-sm text-[#3B2E2A]"
+            />
+          </div>
           <div>
             <label
               htmlFor="item-currency"
@@ -604,9 +622,8 @@ export function AddOrEditItemModal({
             </label>
             <input
               id="item-cost"
-              type="number"
-              min={0}
-              step="1"
+              type="text"
+              inputMode="decimal"
               value={costAmount}
               onChange={(e) => setCostAmount(e.target.value)}
               className="w-full min-h-[44px] px-3 rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/20 text-sm font-mono text-[#3B2E2A]"
