@@ -66,11 +66,12 @@ service cloud.firestore {
         function validItem() {
           let item = request.resource.data;
           return item.keys().hasOnly([
-            'day', 'time', 'title', 'location', 'description', 'costAmount', 'currency',
+            'day', 'time', 'title', 'location', 'description', 'costName', 'costAmount', 'currency',
             'lat', 'lng', 'category', 'completed', 'pending', 'addedBy', 'createdAt'
           ])
             && item.day is int && item.time is string && item.title is string
             && item.location is string && item.description is string
+            && (!('costName' in item) || (item.costName is string && item.costName.size() <= 40))
             && item.costAmount is number && item.currency is string
             && item.lat is number && item.lng is number && item.category is string
             && item.completed is bool && item.pending is bool && item.createdAt is timestamp;

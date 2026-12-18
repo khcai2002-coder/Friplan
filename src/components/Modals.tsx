@@ -284,6 +284,7 @@ export function AddOrEditItemModal({
     time: string;
     location: string;
     description: string;
+    costName?: string;
     costAmount: number;
     currency: string;
     category: ItineraryItem['category'];
@@ -333,6 +334,7 @@ export function AddOrEditItemModal({
       client?.cancel();
     };
   }, [picked, fillPlace]);
+  const [costName, setCostName] = useState(initialItem?.costName ?? '');
   const [costAmount, setCostAmount] = useState(
     initialItem ? String(initialItem.costAmount) : '30'
   );
@@ -382,6 +384,7 @@ export function AddOrEditItemModal({
       time,
       location: location.trim(),
       description: description.trim(),
+      costName: costName.trim(),
       costAmount: cents / 100,
       currency: currency.trim().toUpperCase() || 'EUR',
       category: derivedCategory,
@@ -576,6 +579,20 @@ export function AddOrEditItemModal({
         </div>
 
         <div className="grid grid-cols-2 gap-2.5">
+          <div className="col-span-2">
+            <label htmlFor="item-cost-name" className="block text-xs font-semibold text-[#3B2E2A] mb-1">
+              费用名称
+            </label>
+            <input
+              id="item-cost-name"
+              type="text"
+              maxLength={40}
+              placeholder="选填，例如缆车票"
+              value={costName}
+              onChange={(e) => setCostName(e.target.value)}
+              className="w-full min-h-[44px] px-3 rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/20 text-sm text-[#3B2E2A]"
+            />
+          </div>
           <div>
             <label
               htmlFor="item-currency"

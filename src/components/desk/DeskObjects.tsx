@@ -2,7 +2,7 @@ import { Check, Paperclip, Plane } from 'lucide-react';
 import type { Member, Trip } from '../../types/trip';
 import { splitPerPerson } from '../../utils/money';
 import {
-  aggregateBudgetByCurrency, formatCurrencyAmount,
+  aggregateBudgetByCurrency, formatCurrencyAmount, receiptLabel,
   formatPublicMemoProgress, getPlannerDays, getPublicMemoDoneMembers, isMemoTickedByMember,
 } from '../../utils/tripRules';
 import { formatBoardingPassDate, generateBarcodeBars, getTicketCountryMeta } from '../../utils/tripTicketMeta';
@@ -45,7 +45,7 @@ function ReceiptPreview({ trip }: { trip: Trip }) {
         {items.map(item => (
           <span key={item.id} className="flex justify-between gap-2 py-1 text-left">
             <span className="min-w-0 wrap-anywhere">
-              {item.title}
+              {receiptLabel(item)}
               <span className="block truncate text-xs text-[#705C4E]" title={item.location}>{item.location}</span>
             </span>
             <span className="shrink-0">{formatCurrencyAmount(currency, item.costAmount)}</span>

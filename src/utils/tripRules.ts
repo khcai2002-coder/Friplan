@@ -68,6 +68,10 @@ export function sortItineraryItems(items: ItineraryItem[]): ItineraryItem[] {
   });
 }
 
+export function receiptLabel(item: Pick<ItineraryItem, 'costName' | 'title'>) {
+  return item.costName?.trim() || item.title;
+}
+
 /**
  * Aggregates itinerary item costs grouped by uppercase 3-letter currency code.
  */
@@ -160,6 +164,7 @@ export function applyPollVote(
         title: target.title,
         location: target.location,
         description: target.description,
+        costName: target.costName ?? '',
         costAmount: target.costAmount,
         currency: target.currency,
         lat: target.lat,

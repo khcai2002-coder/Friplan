@@ -4,6 +4,7 @@ import { Plus } from 'lucide-react';
 import {
   aggregateReceiptByCategory,
   formatCurrencyAmount,
+  receiptLabel,
   sortItineraryItems,
 } from '../../../utils/tripRules';
 import type { DrawerProps } from '../DeskModuleDrawers';
@@ -197,7 +198,7 @@ export function ReceiptDrawer({
                       <span className="font-mono text-[10px] text-[#B85E47] mr-1">
                         D{it.day}
                       </span>
-                      {it.title}
+                      {receiptLabel(it)}
                     </p>
                     <p className="text-[10px] text-[#8A7462] truncate">
                       {it.category} · {it.location}

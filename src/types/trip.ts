@@ -44,6 +44,7 @@ export interface ItineraryItem {
   title: string;
   location: string;
   description: string;
+  costName?: string;
   costAmount: number;
   currency: string; // 3-letter ISO-style code: EUR, MYR, JPY, CNY
   lat: number;
@@ -78,6 +79,7 @@ export interface PollProposal {
   time: string;
   location: string;
   description: string;
+  costName?: string;
   costAmount: number;
   currency: string;
   lat: number;

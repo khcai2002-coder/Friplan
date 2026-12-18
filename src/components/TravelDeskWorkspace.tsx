@@ -33,6 +33,7 @@ export interface PollProposalPayload {
   time: string;
   location: string;
   description: string;
+  costName?: string;
   costAmount: number;
   currency: string;
   category: ItineraryItem['category'];

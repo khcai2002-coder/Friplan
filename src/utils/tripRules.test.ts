@@ -19,6 +19,7 @@ import {
   getPublicMemoDoneMembers,
   getTimelineProgress,
   nextCompletion,
+  receiptLabel,
   isMemoTickedByMember,
   isPublicMemoFullyDone,
   toggleMemoForMember,
@@ -89,6 +90,7 @@ const sampleTrip: Trip = {
       time: '10:00',
       location: 'Pastéis de Belém',
       description: '现烤肉桂蛋挞',
+      costName: 'Pastries',
       costAmount: 24,
       currency: 'EUR',
       lat: 38.6975,
@@ -127,6 +129,14 @@ test('getMajorityThreshold requires strict majority (> 50%)', () => {
   assert.equal(getMajorityThreshold(2), 2);
 });
 
+test('receipt lines use the cost name or fall back to the stop title', () => {
+  const title = '山顶';
+  assert.equal(receiptLabel({ title, costName: '缆车票' }), '缆车票');
+  for (const costName of [undefined, '', '   ']) {
+    assert.equal(receiptLabel({ title, costName }), title);
+  }
+});
+
 test('aggregateBudgetByCurrency groups costs by 3-letter currency code', () => {
   const groups = aggregateBudgetByCurrency(sampleTrip.items, 'all');
   assert.equal(groups.length, 2);
@@ -143,6 +153,7 @@ test('applyPollVote auto-adopts proposal on strict majority and updates timeline
   assert.equal(res.adoptedTitle, '贝伦蛋挞百年老店');
   assert.equal(res.trip.polls[0].status, 'adopted');
   assert.equal(res.trip.items.length, 3);
+  assert.equal(res.trip.items[2].costName, 'Pastries');
   assert.equal(res.trip.items[2].title, '贝伦蛋挞百年老店');
 
   const updatedBudget = aggregateBudgetByCurrency(res.trip.items, 'all');
