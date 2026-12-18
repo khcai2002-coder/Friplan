@@ -1,5 +1,6 @@
 import { Check, Paperclip, Plane } from 'lucide-react';
 import type { Member, Trip } from '../../types/trip';
+import { splitPerPerson } from '../../utils/money';
 import {
   aggregateBudgetByCurrency, aggregateReceiptByCategory, formatCurrencyAmount,
   formatPublicMemoProgress, getMapDisplayItems, getPublicMemoDoneMembers, isMemoTickedByMember,
@@ -19,10 +20,10 @@ interface DeskObjectsProps {
 
 function BudgetSummary({ trip }: { trip: Trip }) {
   const groups = aggregateBudgetByCurrency(trip.items);
-  if (!groups.length) return <>总计 0 · 人均 0</>;
+  if (!groups.length) return null;
 
   return groups.map(({ currency, total }) => {
-    const perPerson = Number((total / Math.max(1, trip.members.length)).toFixed(2));
+    const perPerson = splitPerPerson(total, trip.members.length);
     return (
       <span key={currency} className="flex flex-wrap justify-between gap-x-1 tabular-nums">
         <span>{formatCurrencyAmount(currency, total)}</span>
@@ -36,7 +37,7 @@ const widgetScroll = 'overflow-y-auto overscroll-contain [scrollbar-width:thin] 
 
 function ReceiptPreview({ trip }: { trip: Trip }) {
   const groups = aggregateBudgetByCurrency(trip.items);
-  if (!groups.length) return <>总计 0 · 人均 0</>;
+  if (!groups.length) return null;
   return groups.map(({ items }) => {
     const { currency, categories, total, perPerson } = aggregateReceiptByCategory(items, trip.members.length);
     return (

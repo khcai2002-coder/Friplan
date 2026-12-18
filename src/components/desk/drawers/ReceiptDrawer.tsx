@@ -1,3 +1,4 @@
+import { splitPerPerson } from '../../../utils/money';
 import { useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
 import {
@@ -32,13 +33,10 @@ export function ReceiptDrawer({
     [trip.items, trip.members.length, receiptCurrency, receiptDayFilter]
   );
 
-  const receiptFilteredItems = useMemo(() => {
-    const sorted = sortItineraryItems(trip.items);
-    const matching = sorted.filter((it) => it.currency.trim().toUpperCase() === receiptSummary.currency && it.costAmount > 0);
-    return receiptDayFilter === 'all'
-      ? matching
-      : matching.filter((it) => it.day === receiptDayFilter);
-  }, [trip.items, receiptDayFilter, receiptSummary.currency]);
+  const receiptFilteredItems = useMemo(
+    () => sortItineraryItems(receiptSummary.items),
+    [receiptSummary.items]
+  );
 
   if (!shell) return null;
   const { originAnim, closeButton } = shell;
@@ -46,7 +44,7 @@ export function ReceiptDrawer({
   const isLocked = trip.status === 'locked';
 
   const amountForView = (amount: number) =>
-    formatCurrencyAmount(receiptSummary.currency, perPerson ? amount / Math.max(1, trip.members.length) : amount);
+    formatCurrencyAmount(receiptSummary.currency, perPerson ? splitPerPerson(amount, trip.members.length) : amount);
 
   return shell.render(
     <div
@@ -133,7 +131,7 @@ export function ReceiptDrawer({
         </div>
 
         {/* Scrollable Receipt Body */}
-        <div className="px-5 py-3.5 overflow-y-auto space-y-4">
+        <div hidden={!receiptFilteredItems.length} className="px-5 py-3.5 overflow-y-auto space-y-4">
           {/* Category Breakdown */}
           <div className="space-y-1.5">
             <p className="font-mono text-[10px] tracking-[0.16em] text-[#8A7462] uppercase">

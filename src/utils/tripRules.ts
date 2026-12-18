@@ -1,3 +1,4 @@
+import { groupCosts, splitPerPerson } from './money.ts';
 import { validateTripDates } from './tripDates.ts';
 import type {
   CurrencyBudgetGroup,
@@ -77,27 +78,13 @@ export function aggregateBudgetByCurrency(
   const filtered =
     dayFilter === 'all' ? items : items.filter((item) => item.day === dayFilter);
 
-  const map = new Map<string, CurrencyBudgetGroup>();
-
-  for (const item of filtered) {
-    const code = item.currency.trim().toUpperCase();
-    if (!code || item.costAmount <= 0) continue;
-    const existing = map.get(code);
-    if (existing) {
-      existing.total = Number((existing.total + item.costAmount).toFixed(2));
-      existing.itemCount += 1;
-      existing.items.push(item);
-    } else {
-      map.set(code, {
-        currency: code,
-        total: Number(item.costAmount.toFixed(2)),
-        itemCount: 1,
-        items: [item],
-      });
-    }
-  }
-
-  return Array.from(map.values()).sort((a, b) => b.total - a.total);
+  const groups = groupCosts(filtered, item => item.currency.trim().toUpperCase());
+  return Array.from(groups, ([currency, { cents, items }]) => ({
+    currency,
+    total: cents / 100,
+    itemCount: items.length,
+    items,
+  })).sort((a, b) => b.total - a.total);
 }
 
 /**
@@ -299,6 +286,7 @@ export interface ReceiptCategoryRow {
 }
 
 export interface ReceiptSummary {
+  items: ItineraryItem[];
   currency: string;
   availableCurrencies: Array<{ currency: string; total: number; itemCount: number }>;
   categories: ReceiptCategoryRow[];
@@ -350,6 +338,7 @@ export function aggregateReceiptByCategory(
   if (groups.length === 0) {
     return {
       currency: preferredCurrency?.toUpperCase() || 'CNY',
+      items: [],
       availableCurrencies: [],
       categories: [],
       total: 0,
@@ -364,20 +353,7 @@ export function aggregateReceiptByCategory(
     (normalizedPref ? groups.find((g) => g.currency === normalizedPref) : undefined) ??
     groups[0];
 
-  const byCat = new Map<ItineraryCategory, { amount: number; itemCount: number }>();
-  for (const item of activeGroup.items) {
-    const prev = byCat.get(item.category);
-    if (prev) {
-      prev.amount = Number((prev.amount + item.costAmount).toFixed(2));
-      prev.itemCount += 1;
-    } else {
-      byCat.set(item.category, {
-        amount: Number(item.costAmount.toFixed(2)),
-        itemCount: 1,
-      });
-    }
-  }
-
+  const byCat = groupCosts(activeGroup.items, item => item.category);
   const categories: ReceiptCategoryRow[] = RECEIPT_CATEGORY_ORDER.filter((cat) =>
     byCat.has(cat)
   ).map((cat) => {
@@ -385,19 +361,19 @@ export function aggregateReceiptByCategory(
     return {
       category: cat,
       label: RECEIPT_CATEGORY_LABELS[cat],
-      amount: entry.amount,
-      itemCount: entry.itemCount,
+      amount: entry.cents / 100,
+      itemCount: entry.items.length,
     };
   });
 
-  const safeMembers = Math.max(1, memberCount);
-  const perPerson = Number((activeGroup.total / safeMembers).toFixed(2));
+  const perPerson = splitPerPerson(activeGroup.total, memberCount);
   const rawCap = activeGroup.total * 1.28;
   const roundStep = rawCap >= 5000 ? 500 : rawCap >= 500 ? 100 : 50;
   const budgetCap = Math.max(roundStep, Math.ceil(rawCap / roundStep) * roundStep);
   const usagePercent = Math.min(100, Math.round((activeGroup.total / budgetCap) * 100));
 
   return {
+    items: activeGroup.items,
     currency: activeGroup.currency,
     availableCurrencies,
     categories,
