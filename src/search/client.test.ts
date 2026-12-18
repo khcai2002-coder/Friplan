@@ -1,0 +1,143 @@
+﻿import test from 'node:test';
+import assert from 'node:assert/strict';
+import { setImmediate as flush } from 'node:timers/promises';
+import { createLimiter, createSearchClient, readSearchConfig } from './client.ts';
+import { createCache } from './cache.ts';
+import { guessCategory, type Place } from './providers.ts';
+
+const enabled = { enabled: true, typing: true };
+const photon = { features: [{
+  properties: { name: 'Ramiro', city: 'Lisbon', osm_key: 'amenity', osm_value: 'restaurant' },
+  geometry: { coordinates: [-9, 38] },
+}] };
+const rows = [{ display_name: 'Museum, Lisbon', category: 'tourism', type: 'museum', lat: '38', lon: '-9' }];
+const memory = () => createCache({ async get() { return undefined; }, async set() {} });
+
+test('category table', () => {
+  for (const [key, value, expected] of [
+    ['amenity', 'restaurant', '餐饮'], ['tourism', 'hotel', '住宿'],
+    ['aeroway', 'aerodrome', '机场'], ['railway', 'station', '交通'],
+    ['highway', 'bus_stop', '交通'], ['amenity', 'cafe', '咖啡馆'],
+    ['tourism', 'attraction', '景点'], ['tourism', 'museum', '景点'],
+    ['shop', 'books', '购物'], ['other', 'hotel', '其他'],
+  ]) assert.equal(guessCategory(key, value), expected);
+});
+
+test('independent rolling limits include exact boundary times', () => {
+  let time = 0;
+  const allow = createLimiter(() => time);
+  assert.equal(allow('nominatim'), true);
+  for (const [i, start] of [0, 399, 400, 800, 1200, 1999, 2000].entries()) {
+    time = start;
+    assert.equal(allow('photon'), [0, 2, 3, 6].includes(i));
+    if (time === 800) assert.equal(allow('nominatim'), false);
+  }
+  time = 1000;
+  assert.equal(allow('nominatim'), true);
+});
+
+test('persistent cache survives recreation, storage errors fall back to memory', async () => {
+  const saved = new Map<string, Place[]>();
+  const storage = {
+    async get(key: string) { return saved.get(key); },
+    async set(key: string, value: Place[]) { saved.set(key, value); },
+  };
+  await createCache(storage).set('a', []);
+  assert.deepEqual(await createCache(storage).get('a'), []);
+  const fail = async () => { throw Error(); };
+  const cache = createCache({ get: fail, set: fail });
+  assert.equal(await cache.get('b'), undefined);
+  await cache.set('b', []);
+  assert.deepEqual(await cache.get('b'), []);
+});
+
+test('debounce, abort stale results, map both providers and cache separately', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const urls: URL[] = [];
+  let started!: () => void;
+  const firstRequest = new Promise<void>(resolve => { started = resolve; });
+  const signals: AbortSignal[] = [];
+  const shown: Place[][] = [];
+  const show = (places: Place[]) => shown.push(places);
+  const client = createSearchClient(enabled, {
+    cache: memory(), allow: () => true,
+    request: async (url, options) => {
+      urls.push(url as URL);
+      started();
+      signals.push(options!.signal!);
+      return Response.json(urls.length < 3 ? photon : rows);
+    },
+  });
+  for (const q of ['Ram', 'Rami', 'Ramir']) {
+    client.suggest(q, show);
+    t.mock.timers.tick(399);
+  }
+  await flush();
+  assert.equal(urls.length, 0);
+  t.mock.timers.tick(1);
+  await firstRequest;
+  client.suggest('里斯本', show);
+  assert.equal(signals[0].aborted, true);
+  t.mock.timers.tick(400);
+  await flush();
+  assert.equal(urls[0].searchParams.get('q'), 'Ramir');
+  assert.equal(urls[1].searchParams.get('q'), '里斯本');
+  assert.equal(urls[1].hostname, 'photon.komoot.io');
+  assert.deepEqual(shown, [[{ name: 'Ramiro', address: 'Lisbon', lat: 38, lng: -9, category: '餐饮' }]]);
+  client.submit('里斯本', show);
+  await flush();
+  client.submit(' 里斯本 ', show);
+  await flush();
+  assert.equal(urls.length, 3);
+  assert.equal(urls[2].hostname, 'nominatim.openstreetmap.org');
+  assert.equal(urls[2].searchParams.get('format'), 'jsonv2');
+  assert.deepEqual(shown[1], [{ name: 'Museum', address: 'Museum, Lisbon', lat: 38, lng: -9, category: '景点' }]);
+  assert.deepEqual(shown[2], shown[1]);
+});
+
+test('429 and network errors silence typing while submit still works', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  for (const status of [429, 0]) {
+    let calls = 0;
+    const client = createSearchClient(enabled, {
+      cache: memory(), allow: createLimiter(),
+      request: async url => {
+        calls++;
+        if (String(url).includes('nominatim')) return Response.json(rows);
+        if (!status) throw Error();
+        return new Response(null, { status });
+      },
+    });
+    for (const q of ['Ram', 'Rami']) {
+      client.suggest(q, places => assert.deepEqual(places, []));
+      t.mock.timers.tick(400);
+      await flush();
+    }
+    const result = await new Promise<Place[]>(resolve => client.submit('Ram', resolve));
+    assert.equal(result.length, 1);
+    assert.equal(calls, 2);
+  }
+});
+
+test('demo, missing config, switches and short inputs', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  assert.deepEqual(await readSearchConfig(false, async () => assert.fail()), enabled);
+  assert.deepEqual(await readSearchConfig(true, async () => undefined), enabled);
+  for (const flags of [{ enabled: false }, { typing: false }, {}]) {
+    const config = await readSearchConfig(true, async () => flags);
+    const hosts: string[] = [];
+    const client = createSearchClient(config, {
+      cache: memory(), allow: () => true,
+      request: async url => { hosts.push((url as URL).hostname); return Response.json(rows); },
+    });
+    for (const q of ['', ' Ra ', 'Ram']) {
+      client.suggest(q, () => {});
+      t.mock.timers.tick(400);
+      await flush();
+      client.submit(q, () => {});
+      await flush();
+    }
+    assert.deepEqual(hosts, flags.enabled === false ? [] : flags.typing === false
+      ? ['nominatim.openstreetmap.org'] : ['photon.komoot.io', 'nominatim.openstreetmap.org']);
+  }
+});
