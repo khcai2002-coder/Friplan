@@ -1,5 +1,14 @@
 import { Check } from 'lucide-react';
 
+export function ConfirmChip({ disabled, onConfirm }: { disabled: boolean; onConfirm: () => void }) {
+  return (
+    <button type="button" disabled={disabled} onClick={onConfirm} aria-label="待确认，点击确认景点"
+      className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-full border border-dashed border-terracotta-dark bg-[#FAECE7] px-3 text-xs font-bold text-terracotta-dark cursor-pointer hover:bg-[#F5D9CE] disabled:cursor-not-allowed disabled:opacity-60">
+      <Check size={16} /> 待确认
+    </button>
+  );
+}
+
 interface StampButtonProps {
   completed: boolean;
   disabled: boolean;

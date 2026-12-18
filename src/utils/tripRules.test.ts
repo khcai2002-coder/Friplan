@@ -15,6 +15,7 @@ import {
   formatPublicMemoProgress,
   getMajorityThreshold,
   getMapDisplayItems,
+  getPlannerDays,
   getPublicMemoDoneMembers,
   getTimelineProgress,
   nextCompletion,
@@ -252,6 +253,17 @@ test('aggregateReceiptByCategory computes category rows, total, per-person estim
   assert.equal(receipt.availableCurrencies.length, 2);
   assert.equal(receipt.categories.length, 2);
   assert.ok(receipt.usagePercent > 0 && receipt.usagePercent <= 100);
+});
+
+test('planner shows moved and renamed stops alongside the map primary after reload', () => {
+  const primary = { ...sampleTrip.items[0], day: 2, time: '10:00', isDayPrimary: true };
+  const stop = { ...primary, id: 'other', day: 1, time: '12:00', title: 'Old', isDayPrimary: false };
+  assert.deepEqual(getPlannerDays([primary, stop], 2), [[stop], [primary]]);
+  const edited = { ...stop, day: 2, time: '09:00', title: 'New' };
+  const items = JSON.parse(JSON.stringify([primary, edited]));
+  assert.deepEqual(getMapDisplayItems(items, 'all'), [primary]);
+  assert.deepEqual(getPlannerDays(items, 2), [[], [edited, primary]]);
+  assert.deepEqual(getPlannerDays(items, 2)[1], getMapDisplayItems(items, 2));
 });
 
 test('getMapDisplayItems returns primary/first stop per day in all-days mode and full day stops in single-day mode', () => {

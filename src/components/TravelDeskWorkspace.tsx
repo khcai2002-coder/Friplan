@@ -45,6 +45,9 @@ interface TravelDeskWorkspaceProps {
   trip: Trip;
   searchPreview?: PendingSearchPlace;
   isEditingItem: boolean;
+  mapDayFilter: number | 'all';
+  setMapDayFilter: (day: number | 'all') => void;
+  onConfirmItem: (item: ItineraryItem) => void;
   role: UserRole;
   currentMember: Member;
   onBackToTrips: () => void;
@@ -77,6 +80,9 @@ export function TravelDeskWorkspace({
   trip,
   searchPreview,
   isEditingItem,
+  mapDayFilter,
+  setMapDayFilter,
+  onConfirmItem,
   role,
   currentMember,
   onBackToTrips,
@@ -99,8 +105,6 @@ export function TravelDeskWorkspace({
   onAddMemo,
   onDeletePrivateMemo,
 }: TravelDeskWorkspaceProps) {
-  // Unified map Day filter synced bidirectionally with Spiral Planner
-  const [mapDayFilter, setMapDayFilter] = useState<number | 'all'>('all');
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 64rem)').matches);
   useEffect(() => {
@@ -120,7 +124,7 @@ export function TravelDeskWorkspace({
   useEffect(() => {
     setMapDayFilter('all');
     setSelectedItemId(null);
-  }, [trip.id, trip.destination]);
+  }, [trip.id, trip.destination, setMapDayFilter]);
 
   useEffect(() => {
     setActiveDrawer(null);
@@ -259,6 +263,7 @@ export function TravelDeskWorkspace({
             selectedItemId={selectedItemId}
             onSelectItem={setSelectedItemId}
             onToggleItemCompleted={onToggleItemCompleted}
+            onConfirmItem={onConfirmItem}
             onEditItem={onEditItem}
             onOpenPollFromMap={() => openPlanner('polls')}
             searchPreview={searchPreview}
@@ -300,6 +305,7 @@ export function TravelDeskWorkspace({
         onCopyPureShareLink={onCopyPureShareLink}
         onUpdateTripMeta={onUpdateTripMeta}
         onOpenAddItem={(day) => onOpenAddItem(day ?? (mapDayFilter === 'all' ? 1 : mapDayFilter))}
+        onConfirmItem={onConfirmItem}
         onEditItem={item => {
           setPlannerInitialMode('schedule');
           onEditItem(item);

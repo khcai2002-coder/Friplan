@@ -115,6 +115,8 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     return () => window.removeEventListener('hashchange', onChange);
   }, []);
 
+  const [mapDayFilter, setMapDayFilter] = useState<number | 'all'>('all');
+
   // Modals
   const [showCreateTrip, setShowCreateTrip] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -204,7 +206,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
 
   const editingItem = activeTrip?.items.find(item => item.id === itemModalState.editingItem?.id);
   const canEditStop = role && editingItem &&
-    canEditTimelineItem(role, activeTrip.status, editingItem.addedBy, uid);
+    canEditTimelineItem(role, activeTrip.status, editingItem.addedBy, currentMember?.id);
 
   const updateActiveTrip = (updater: (trip: Trip) => Trip) => {
     setTrips((prev) =>
@@ -368,9 +370,14 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   const handleSaveDirectItem = (
     payload: Omit<ItineraryItem, 'id' | 'createdBy'> & { id?: string }
   ) => {
-    if (!currentMember) return;
+    if (!currentMember || !role || activeTrip.status !== 'active') return;
+    if (payload.id) {
+      const target = activeTrip.items.find(item => item.id === payload.id);
+      if (!target || !canEditTimelineItem(role, activeTrip.status, target.addedBy, currentMember.id)) return;
+      if (target.day !== payload.day) setMapDayFilter(payload.day);
+    }
     if (isRealMode) {
-      if (!data || activeTrip.status !== 'active' || (payload.id && !canEditStop)) return;
+      if (!data) return;
       setItemModalState(s => ({ ...s, open: false }));
       data.saveItem(activeTrip.id, payload, currentMember.id)
         .then(() => showToast(payload.id ? '已更新日程详情' : '已添加景点'))
@@ -691,6 +698,9 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
               editingItem: item,
             })
           }
+          mapDayFilter={mapDayFilter}
+          setMapDayFilter={setMapDayFilter}
+          onConfirmItem={item => handleSaveDirectItem({ ...item, confirmed: true })}
           onToggleItemCompleted={handleToggleItemCompleted}
           onSetDayPrimaryItem={handleSetDayPrimaryItem}
           onUpdateDailyNote={handleUpdateDailyNote}

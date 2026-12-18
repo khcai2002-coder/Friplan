@@ -2,8 +2,8 @@ import { Check, Paperclip, Plane } from 'lucide-react';
 import type { Member, Trip } from '../../types/trip';
 import { splitPerPerson } from '../../utils/money';
 import {
-  aggregateBudgetByCurrency, aggregateReceiptByCategory, formatCurrencyAmount,
-  formatPublicMemoProgress, getMapDisplayItems, getPublicMemoDoneMembers, isMemoTickedByMember,
+  aggregateBudgetByCurrency, formatCurrencyAmount,
+  formatPublicMemoProgress, getPlannerDays, getPublicMemoDoneMembers, isMemoTickedByMember,
 } from '../../utils/tripRules';
 import { formatBoardingPassDate, generateBarcodeBars, getTicketCountryMeta } from '../../utils/tripTicketMeta';
 import type { DeskDrawerType } from './DeskModuleDrawers';
@@ -38,14 +38,17 @@ const widgetScroll = 'overflow-y-auto overscroll-contain [scrollbar-width:thin] 
 function ReceiptPreview({ trip }: { trip: Trip }) {
   const groups = aggregateBudgetByCurrency(trip.items);
   if (!groups.length) return null;
-  return groups.map(({ items }) => {
-    const { currency, categories, total, perPerson } = aggregateReceiptByCategory(items, trip.members.length);
+  return groups.map(({ currency, items, total }) => {
+    const perPerson = splitPerPerson(total, trip.members.length);
     return (
       <span key={currency} className="block py-2 tabular-nums text-sm">
-        {categories.map(row => (
-          <span key={row.category} className="flex justify-between gap-1 py-0.5">
-            <span>{row.label}</span>
-            <span>{formatCurrencyAmount(currency, row.amount)}</span>
+        {items.map(item => (
+          <span key={item.id} className="flex justify-between gap-2 py-1 text-left">
+            <span className="min-w-0 wrap-anywhere">
+              {item.title}
+              <span className="block truncate text-xs text-[#705C4E]" title={item.location}>{item.location}</span>
+            </span>
+            <span className="shrink-0">{formatCurrencyAmount(currency, item.costAmount)}</span>
           </span>
         ))}
         <span className="flex justify-between border-t border-dashed border-espresso/40 mt-1 pt-1 font-bold text-base">
@@ -60,22 +63,24 @@ function ReceiptPreview({ trip }: { trip: Trip }) {
 }
 
 function PlannerPreview({ trip, currentMember, onVote }: Pick<DeskObjectsProps, 'trip' | 'currentMember' | 'onVote'>) {
-  const anchors = getMapDisplayItems(trip.items, 'all');
+  const days = getPlannerDays(trip.items, trip.daysCount);
   const pending = trip.polls.filter(poll => poll.status === 'active');
   return (
     <>
       <ol aria-label="每日行程" tabIndex={0}
         className={`${widgetScroll} text-sm ${pending.length ? 'max-h-[round(down,12dvh,27px)]' : ''}`}>
-        {Array.from({ length: trip.daysCount }, (_, index) => {
-          const day = index + 1;
-          const stop = anchors.find(item => item.day === day);
-          return (
-            <li key={day} className="flex gap-2 leading-[27px]">
-              <span className="shrink-0 font-bold text-terracotta-dark">Day {day}</span>
-              <span className="truncate" title={stop?.title}>{stop?.title ?? '待安排'}</span>
-            </li>
-          );
-        })}
+        {days.map((stops, index) => (
+          <li key={index} className="flex gap-2 leading-[27px]">
+            <span className="shrink-0 font-bold text-terracotta-dark">Day {index + 1}</span>
+            <div className="min-w-0">
+              {stops.length === 0 ? '待安排' : stops.map(stop => (
+                <div key={stop.id} className="truncate" title={stop.title}>
+                  <time className="tabular-nums">{stop.time}</time> {stop.title}
+                </div>
+              ))}
+            </div>
+          </li>
+        ))}
       </ol>
       {pending.length > 0 && (
         <div className={`${widgetScroll} border-t border-dashed border-espresso/30 mt-1 text-sm`}>

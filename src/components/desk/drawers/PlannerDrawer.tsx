@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { StampButton } from '../StampButton';
+import { ConfirmChip, StampButton } from '../StampButton';
 import { isRealMode } from '../../../firebase/config';
 import {
   Calendar,
@@ -54,6 +54,7 @@ export function PlannerDrawer({
   onChangeMapDayFilter,
   onClose,
   onOpenAddItem,
+  onConfirmItem,
   onEditItem,
   onToggleItemCompleted,
   onSetDayPrimaryItem,
@@ -67,20 +68,12 @@ export function PlannerDrawer({
   const [plannerMode, setPlannerMode] = useState<'schedule' | 'polls'>(
     plannerInitialMode
   );
-  const [notebookDay, setNotebookDay] = useState<number>(
-    mapDayFilter === 'all' ? 1 : mapDayFilter
-  );
+  const notebookDay = mapDayFilter === 'all' ? 1 : Math.min(mapDayFilter, availableDays.length);
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
 
   useEffect(() => {
     setPlannerMode(plannerInitialMode);
   }, [plannerInitialMode, activeDrawer]);
-
-  useEffect(() => {
-    if (mapDayFilter !== 'all') {
-      setNotebookDay(mapDayFilter);
-    }
-  }, [mapDayFilter]);
 
   const dayScheduleItems = useMemo(
     () => getMapDisplayItems(trip.items, notebookDay),
@@ -104,7 +97,6 @@ export function PlannerDrawer({
 
   const handleFlipDay = (nextDay: number) => {
     const clamped = Math.max(1, Math.min(availableDays.length, nextDay));
-    setNotebookDay(clamped);
     onChangeMapDayFilter(clamped);
   };
 
@@ -296,21 +288,21 @@ export function PlannerDrawer({
                             </span>
                             <span>{item.title}</span>
                           </button>
-                          <StampButton
-                            completed={!!item.completed}
-                            disabled={isLocked}
-                            onToggle={() => onToggleItemCompleted(item.id)}
-                          />
+                          {item.confirmed === false ? (
+                            <ConfirmChip disabled={!canEditTimelineItem(role, trip.status, item.addedBy, currentMember.id)}
+                              onConfirm={() => onConfirmItem(item)} />
+                          ) : (
+                            <StampButton
+                              completed={!!item.completed}
+                              disabled={isLocked}
+                              onToggle={() => onToggleItemCompleted(item.id)}
+                            />
+                          )}
                         </div>
 
                         <p className="mt-1 flex items-start gap-1 text-xs leading-5 text-[#705C4E]">
                           <MapPin className="mt-0.5 size-3.5 shrink-0" />
                           <span>{item.location}</span>
-                          {item.confirmed === false && (
-                            <span className="shrink-0 rounded bg-[#FAECE7] px-1.5 font-semibold text-terracotta-dark">
-                              待确认
-                            </span>
-                          )}
                         </p>
                         {item.addedBy && (
                           <p className="mt-1 text-xs text-[#705C4E]">

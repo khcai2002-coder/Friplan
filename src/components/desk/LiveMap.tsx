@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { GeoJSONSource, Map as LibreMap, Marker } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-import { StampButton } from './StampButton';
+import { ConfirmChip, StampButton } from './StampButton';
 import { Check, Clock, ExternalLink, MapPin, Minus, Plus, RotateCcw, Search, Tag, Wallet, X } from 'lucide-react';
 import { getDestinationPreset } from '../../data/destinations';
 import { splitDestination } from '../../utils/tripTicketMeta';
@@ -27,6 +27,7 @@ interface LiveMapProps {
   selectedItemId: string | null;
   onSelectItem: (itemId: string | null) => void;
   onToggleItemCompleted: (itemId: string) => void;
+  onConfirmItem: (item: ItineraryItem) => void;
   onEditItem: (item: ItineraryItem) => void;
   onOpenPollFromMap?: () => void;
   searchPreview?: Place;
@@ -148,7 +149,7 @@ export function LocationPicker({ point, zoom, onPick }: {
 
 export function LiveMap({
   trip, role, memberId, mapDayFilter, onChangeMapDayFilter, selectedItemId, onSelectItem,
-  onToggleItemCompleted, onEditItem, onOpenPollFromMap, searchPreview, onSelectSearchPlace, dimmed, variant,
+  onToggleItemCompleted, onConfirmItem, onEditItem, onOpenPollFromMap, searchPreview, onSelectSearchPlace, dimmed, variant,
 }: LiveMapProps) {
   const { container, engine } = usePaperMap();
   const note = useRef<HTMLDivElement>(null);
@@ -307,18 +308,23 @@ export function LiveMap({
           <div className="overflow-y-auto overscroll-contain [overflow-wrap:anywhere] pb-2">
             <div className="flex items-center justify-between gap-2 border-b border-dashed border-espresso/30">
               <h2 className="min-w-0 flex-1 font-serif font-bold text-lg">{selected.title}</h2>
-              <StampButton
-                completed={!!selected.completed}
-                disabled={trip.status === 'locked'}
-                onToggle={() => onToggleItemCompleted(selected.id)}
-              />
+              {selected.confirmed === false ? (
+                <ConfirmChip disabled={!canEditTimelineItem(role, trip.status, selected.addedBy, memberId)}
+                  onConfirm={() => onConfirmItem(selected)} />
+              ) : (
+                <StampButton
+                  completed={!!selected.completed}
+                  disabled={trip.status === 'locked'}
+                  onToggle={() => onToggleItemCompleted(selected.id)}
+                />
+              )}
               <button className="grid size-11 shrink-0 place-items-center cursor-pointer" aria-label="关闭地点详情便签" onClick={() => onSelectItem(null)}><X size={18} /></button>
             </div>
             <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1.5 py-2 text-[13px] leading-5">
               {([
                 [Clock, 'Time', `Day ${selected.day} · ${selected.time}`],
                 [MapPin, 'Place', selected.location],
-                [Tag, 'Type', `${selected.category} · ${selected.confirmed === false ? '待确认' : '已确认'}`],
+                [Tag, 'Type', selected.confirmed === false ? selected.category : `${selected.category} · 已确认`],
                 [Wallet, 'Cost', formatCurrencyAmount(selected.currency, selected.costAmount)],
               ] as const).map(([Icon, label, value]) => (
                 <div key={label} className="contents">

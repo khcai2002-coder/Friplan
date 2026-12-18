@@ -387,6 +387,15 @@ export function aggregateReceiptByCategory(
   };
 }
 
+/** Include every stop, even when another stop represents its day on the map. */
+export function getPlannerDays(items: ItineraryItem[], daysCount: number) {
+  const ordered = sortItineraryItems(items);
+  const length = Math.max(1, daysCount, ordered.at(-1)?.day ?? 0);
+  const days = Array.from({ length }, () => [] as ItineraryItem[]);
+  for (const item of ordered) days[item.day - 1]?.push(item);
+  return days;
+}
+
 /**
  * Selects which itinerary items to display on the map:
  * - 'all': shows each day's designated primary stop (`isDayPrimary`), falling back to that day's first stop.
