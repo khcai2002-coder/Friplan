@@ -1,3 +1,4 @@
+import { isAlbumUrl } from '../firebase/tripData';
 import { LocationPicker, MapSearch, type PendingSearchPlace } from './desk/LiveMap';
 import { stopFields } from '../search/providers';
 import { isRealMode } from '../firebase/config';
@@ -698,10 +699,51 @@ export function AddOrEditItemModal({
 export function AlbumNoticeModal({
   trip,
   onClose,
+  onSave,
 }: {
   trip: Trip;
   onClose: () => void;
+  onSave?: (url: string, label: string) => Promise<void>;
 }) {
+  const [url, setUrl] = useState(trip.albumUrl);
+  const [label, setLabel] = useState(trip.albumLabel);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  if (onSave) return (
+    <ModalBackdrop title="设置团队云相册" onClose={onClose}>
+      <form className="space-y-4 text-sm" onSubmit={async event => {
+        event.preventDefault();
+        const link = url.trim();
+        if (link && !isAlbumUrl(link)) {
+          setError('请输入以 http:// 或 https:// 开头的有效链接');
+          return;
+        }
+        setSaving(true);
+        setError('');
+        try {
+          await onSave(link, link ? label.trim() : '');
+          onClose();
+        } catch {
+          setSaving(false);
+          setError('保存失败，请稍后重试');
+        }
+      }}>
+        <label className="block">相册链接（留空可移除）
+          <input className="mt-1 w-full rounded-xl border p-3" inputMode="url" placeholder="https://"
+            maxLength={500} value={url} onChange={event => setUrl(event.target.value)} />
+        </label>
+        <label className="block">相册名称（选填）
+          <input className="mt-1 w-full rounded-xl border p-3" maxLength={500}
+            value={label} onChange={event => setLabel(event.target.value)} />
+        </label>
+        {error && <p role="alert" className="text-red-700">{error}</p>}
+        <button type="submit" disabled={saving} className="w-full rounded-xl bg-[#C85A32] p-3 text-white">
+          {saving ? '保存中…' : '保存相册'}
+        </button>
+      </form>
+    </ModalBackdrop>
+  );
+  if (!isAlbumUrl(trip.albumUrl)) return null;
   return (
     <ModalBackdrop title="跳转外部网盘 / 共享相册" onClose={onClose}>
       <div className="space-y-4">

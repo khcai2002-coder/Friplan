@@ -432,18 +432,29 @@ export function BoardingPassDrawer({
               <span>复制纯行程链接</span>
             </button>
 
-            <button
-              type="button"
-              data-testid="boarding-open-album"
-              onClick={() => {
-                onClose();
-                onOpenAlbumNotice();
-              }}
-              className="min-h-[42px] px-3 rounded-xl bg-[#FBF7EE] border border-[#49382C]/20 text-xs font-semibold text-[#49382C] hover:bg-[#F5EDDC] inline-flex items-center justify-center gap-1.5 cursor-pointer"
-            >
-              <FolderOpen className="w-3.5 h-3.5 text-[#4C6D73]" />
-              <span>外链团队云相册</span>
-            </button>
+            {isRealMode && trip.albumUrl && (
+              <a href={trip.albumUrl} target="_blank" rel="noopener noreferrer"
+                data-testid="boarding-open-album"
+                className="min-h-[42px] px-3 rounded-xl bg-[#FBF7EE] border border-[#49382C]/20 text-xs font-semibold text-[#49382C] inline-flex items-center justify-center gap-1.5">
+                <FolderOpen className="w-3.5 h-3.5 shrink-0 text-[#4C6D73]" />
+                <span className="truncate">{trip.albumLabel || '外链团队云相册'}</span>
+              </a>
+            )}
+            {(!isRealMode || role === 'organizer' || !trip.albumUrl) && (
+              <button
+                type="button"
+                disabled={isRealMode && role !== 'organizer'}
+                data-testid={isRealMode ? 'boarding-edit-album' : 'boarding-open-album'}
+                onClick={() => {
+                  onClose();
+                  onOpenAlbumNotice();
+                }}
+                className="min-h-[42px] px-3 rounded-xl bg-[#FBF7EE] border border-[#49382C]/20 text-xs font-semibold text-[#49382C] hover:bg-[#F5EDDC] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <FolderOpen className="w-3.5 h-3.5 text-[#4C6D73]" />
+                <span>{!isRealMode ? '外链团队云相册' : role === 'organizer' ? '设置相册' : '暂未设置相册'}</span>
+              </button>
+            )}
 
             {canLockTrip(role, trip.status) ? (
               <button

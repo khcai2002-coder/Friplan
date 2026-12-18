@@ -17,6 +17,7 @@ import {
   getMapDisplayItems,
   getPublicMemoDoneMembers,
   getTimelineProgress,
+  nextCompletion,
   isMemoTickedByMember,
   isPublicMemoFullyDone,
   toggleMemoForMember,
@@ -399,3 +400,25 @@ test('mobile keyboard viewport threshold', () => {
 });
 
 
+
+test('next stop follows day and time through out-of-order stamps and locking', () => {
+  const stop = (id: string, day: number, time: string) =>
+    ({ ...sampleTrip.items[0], id, day, time, completed: false });
+  const items = [stop('c', 2, '07:00'), stop('b', 1, '12:00'), stop('a', 1, '09:00')];
+  function check(count: number, next: string | null) {
+    const progress = getTimelineProgress(items);
+    assert.equal(progress.totalCount, 3);
+    assert.equal(progress.completedCount, count);
+    assert.equal(progress.nextStopId, next);
+  }
+  check(0, 'a');
+  items[2].completed = true;
+  check(1, 'b');
+  items[0].completed = true;
+  check(2, 'b');
+  assert.equal(nextCompletion({ status: 'locked', items }, 'b'), null);
+  check(2, 'b');
+  assert.equal(nextCompletion({ status: 'active', items }, 'a')?.nextDone, false);
+  items[1].completed = nextCompletion({ status: 'active', items }, 'b')?.nextDone ?? false;
+  check(3, null);
+});

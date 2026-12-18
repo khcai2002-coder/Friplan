@@ -8,10 +8,19 @@ export function generateInviteToken(): string {
   return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_');
 }
 
+export function isAlbumUrl(value: unknown): value is string {
+  if (typeof value !== 'string' || value.length > 500 || !/^https?:\/\/[^\s/]+\S*$/.test(value)) return false;
+  try {
+    return !!new URL(value).hostname;
+  } catch {
+    return false;
+  }
+}
+
 export function docToTrip(
   tripDoc: Snapshot, memberDocs: Snapshot[], inviteToken: string, now = new Date()
 ): Trip {
-  const { title, destination, startDate, endDate, daysCount, status, coverImage } = tripDoc.data();
+  const { title, destination, startDate, endDate, daysCount, status, coverImage, albumUrl, albumLabel } = tripDoc.data();
   // Compare calendar dates in the user's timezone without daylight-saving offsets.
   const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
   const days = (Date.parse(startDate) - today) / 86_400_000;
@@ -21,7 +30,9 @@ export function docToTrip(
 
   return {
     id: tripDoc.id, title, destination, startDate, endDate, daysCount, status, countdownLabel,
-    coverImage: coverImage || '', albumUrl: '', albumLabel: '', inviteCode: inviteToken,
+    coverImage: coverImage || '', inviteCode: inviteToken,
+    albumUrl: isAlbumUrl(albumUrl) ? albumUrl : '',
+    albumLabel: typeof albumLabel === 'string' && albumLabel.length <= 500 ? albumLabel : '',
     members: memberDocs.map(member => {
       const { displayName, role, avatarBg } = member.data();
       return {

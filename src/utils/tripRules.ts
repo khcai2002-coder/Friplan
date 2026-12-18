@@ -264,11 +264,20 @@ export interface TimelineProgress {
   nextStopDay: number | null;
 }
 
+export function nextCompletion(trip: Pick<Trip, 'status' | 'items'>, itemId: string) {
+  if (trip.status !== 'active') return null;
+  const item = trip.items.find(it => it.id === itemId);
+  return item ? { target: item, nextDone: !item.completed } : null;
+}
+
+export function selectNextStop(items: ItineraryItem[]) {
+  return sortItineraryItems(items).find(item => !item.completed) ?? null;
+}
+
 export function getTimelineProgress(items: ItineraryItem[]): TimelineProgress {
-  const ordered = sortItineraryItems(items);
-  const totalCount = ordered.length;
-  const completedCount = ordered.filter((item) => Boolean(item.completed)).length;
-  const nextStop = ordered.find((item) => !item.completed) ?? null;
+  const totalCount = items.length;
+  const completedCount = items.filter(item => item.completed).length;
+  const nextStop = selectNextStop(items);
 
   return {
     completedCount,
