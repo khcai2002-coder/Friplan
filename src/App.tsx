@@ -215,13 +215,17 @@ export default function App() {
     );
   };
 
-  const copyTextSafely = async (text: string, successMessage: string, failureMessage?: string) => {
+  const copyTextSafely = async (text: string, successMessage: string | null, failureMessage?: string) => {
     try {
       await navigator.clipboard.writeText(text);
     } catch {
-      if (failureMessage) return showToast(failureMessage);
+      if (failureMessage) {
+        showToast(failureMessage);
+        return false;
+      }
     }
-    showToast(successMessage);
+    if (successMessage) showToast(successMessage);
+    return true;
   };
 
   const handleLogin = (method: 'google' | 'email') => {
@@ -660,10 +664,7 @@ export default function App() {
           currentMember={currentMember}
           onBackToTrips={() => setScreen('P1')}
           onToggleRole={handleToggleRole}
-          onCopyInviteLink={link => isRealMode
-            ? copyTextSafely(link, '已复制邀请链接', '复制失败，请长按邀请链接手动复制')
-            : copyTextSafely(link, `已复制邀请链接（邀请码 ${activeTrip.inviteCode}）`)
-          }
+          onCopyInviteLink={link => copyTextSafely(link, null, '复制失败，请长按邀请链接手动复制')}
           onOpenAlbumNotice={() => setShowAlbumNotice(true)}
           onRequestLockTrip={() => setShowLockConfirm(true)}
           onOpenPureSharePreview={() => setScreen('PURE_SHARE')}
