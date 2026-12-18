@@ -375,7 +375,7 @@ function MapSearch({ onPick }: { onPick: (place: Place) => void }) {
         setMessage('搜索中…');
         client.submit(query, places => {
           setResults(places);
-          setMessage(places.length ? '' : [...query.trim()].length < 3 ? '请输入至少三个字符' : '暂无结果，请稍后重试');
+          setMessage(places.length ? '' : query.trim() ? '暂无结果，请稍后重试' : '请输入地点名称');
         });
       }}
       onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) clear(); }}

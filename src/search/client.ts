@@ -33,6 +33,8 @@ export function createLimiter(now = Date.now) {
 const sharedLimit = createLimiter();
 const sharedCache = createCache();
 
+const cjk = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+
 export function createSearchClient(
   config: { enabled: boolean; typing: boolean },
   { request = fetch, allow = sharedLimit, cache = sharedCache } = {},
@@ -50,7 +52,8 @@ export function createSearchClient(
     cancel();
     const query = input.trim();
     const typing = provider === 'photon';
-    if (!config.enabled || [...query].length < 3 || (typing && (!config.typing || quiet))) {
+    const minimum = typing ? (cjk.test(query) ? 2 : 3) : 1;
+    if (!config.enabled || [...query].length < minimum || (typing && (!config.typing || quiet))) {
       show([]);
       return;
     }

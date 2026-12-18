@@ -372,14 +372,16 @@ test('public memos track per-member doneBy ticks independently and require all m
   assert.equal(isMemoTickedByMember(toggledPriv, 'u1'), true);
 });
 
-test('place search rejects short queries and caps Photon results at five', async () => {
+test('place search rejects short suggestions and blank submissions and caps Photon results at five', async () => {
   const { createSearchClient } = await import('../search/client.ts');
   const { mapPhoton } = await import('../search/providers.ts');
   const client = createSearchClient({ enabled: true, typing: true }, {
     allow: () => assert.fail('short query reached provider'),
   });
-  for (const query of ['', '   ', '贝', 'a', ' 贝 ', '贝伦']) {
+  for (const query of ['', '   ', '贝', 'a', ' 贝 ', 'ab']) {
     client.suggest(query, results => assert.deepEqual(results, []));
+  }
+  for (const query of ['', '   ']) {
     client.submit(query, results => assert.deepEqual(results, []));
   }
   const features = Array.from({ length: 6 }, (_, i) => ({

@@ -89,6 +89,42 @@ test('persistent cache survives recreation, storage errors fall back to memory',
   assert.deepEqual(await cache.get('b'), []);
 });
 
+test('Photon suggests from two characters with CJK and three otherwise', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const queries: string[] = [];
+  const client = createSearchClient(enabled, {
+    cache: memory(), allow: () => true,
+    request: async url => {
+      queries.push((url as URL).searchParams.get('q')!);
+      return Response.json(photon);
+    },
+  });
+  const eligible = ['曼谷', 'かな', 'カナ', '서울', 'A谷', 'Ram'];
+  for (const input of [' Ra ', '曼', '𠀀', ...eligible]) {
+    client.suggest(input, () => {});
+    t.mock.timers.tick(400);
+    await flush();
+  }
+  assert.deepEqual(queries, eligible);
+});
+
+test('Enter submits one trimmed character to Nominatim and ignores blanks', async () => {
+  const urls: URL[] = [];
+  const client = createSearchClient(enabled, {
+    cache: memory(), allow: () => true,
+    request: async url => {
+      urls.push(url as URL);
+      return Response.json(rows);
+    },
+  });
+  for (const input of [' ', ' A ']) {
+    await new Promise<Place[]>(resolve => client.submit(input, resolve));
+  }
+  assert.equal(urls.length, 1);
+  assert.equal(urls[0].hostname, 'nominatim.openstreetmap.org');
+  assert.equal(urls[0].searchParams.get('q'), 'A');
+});
+
 test('debounce, abort stale results, map both providers and cache separately', async t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const urls: URL[] = [];
@@ -176,6 +212,7 @@ test('demo, missing config, switches and short inputs', async t => {
       await flush();
     }
     assert.deepEqual(hosts, flags.enabled === false ? [] : flags.typing === false
-      ? ['nominatim.openstreetmap.org'] : ['photon.komoot.io', 'nominatim.openstreetmap.org']);
+      ? ['nominatim.openstreetmap.org', 'nominatim.openstreetmap.org']
+      : ['nominatim.openstreetmap.org', 'photon.komoot.io', 'nominatim.openstreetmap.org']);
   }
 });
