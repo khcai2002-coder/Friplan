@@ -95,7 +95,6 @@ export function PlannerDrawer({
   const { originAnim, closeButton } = shell;
 
   const isLocked = trip.status === 'locked';
-  const canEdit = canEditTimelineItem(role, trip.status);
 
   const activePolls = trip.polls.filter((p) => p.status === 'active');
   const endedPolls = trip.polls.filter((p) => p.status !== 'active');
@@ -304,6 +303,11 @@ export function PlannerDrawer({
                             </span>
                           )}
                         </p>
+                        {item.addedBy && (
+                          <p className="mt-1 text-xs text-[#705C4E]">
+                            {trip.members.find(member => member.id === item.addedBy)?.name ?? '旅伴'} 添加
+                          </p>
+                        )}
                         {note && (
                           <p className="mt-1 line-clamp-2 text-xs leading-5 text-[#5E4A3D]">{note}</p>
                         )}
@@ -352,7 +356,7 @@ export function PlannerDrawer({
                             </span>
                           </button>
 
-                          {canEdit && (
+                          {canEditTimelineItem(role, trip.status, item.addedBy, currentMember.id) && (
                             <button
                               type="button"
                               onClick={() => onEditItem(item)}

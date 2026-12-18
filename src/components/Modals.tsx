@@ -257,6 +257,7 @@ export function AddOrEditItemModal({
   initialPlace,
   defaultSubmissionMode = 'direct',
   onClose,
+  onDeleteItem,
   onSaveDirect,
   onSubmitPoll,
 }: {
@@ -269,6 +270,7 @@ export function AddOrEditItemModal({
   initialPlace?: PendingSearchPlace;
   defaultSubmissionMode?: 'direct' | 'poll';
   onClose: () => void;
+  onDeleteItem?: () => void;
   onSaveDirect: (item: Omit<ItineraryItem, 'id' | 'createdBy'> & { id?: string }) => void;
   onSubmitPoll: (proposal: {
     title: string;
@@ -762,6 +764,12 @@ export function AddOrEditItemModal({
         {error && <p className="text-xs text-[#8F3524] font-medium">{error}</p>}
 
         <div className="pt-2 flex gap-2.5">
+          {onDeleteItem && (
+            <button type="button" className="text-sm text-terracotta-dark"
+              onClick={() => { if (window.confirm('确定删除这个景点？')) onDeleteItem(); }}>
+              删除景点
+            </button>
+          )}
           <StickerButton type="submit" variant="primary" size="md" className="flex-1">
             {mode === 'edit'
               ? '保存修改'

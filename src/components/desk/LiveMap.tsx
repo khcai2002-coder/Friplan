@@ -30,6 +30,7 @@ export type MapSearchSelection =
 interface LiveMapProps {
   trip: Trip;
   role: UserRole;
+  memberId: string;
   mapDayFilter: number | 'all';
   onChangeMapDayFilter: (day: number | 'all') => void;
   selectedItemId: string | null;
@@ -92,7 +93,7 @@ function spaceStickers(map: LibreMap, markers: Marker[], desktop: boolean) {
 }
 
 export function LiveMap({
-  trip, role, mapDayFilter, onChangeMapDayFilter, selectedItemId, onSelectItem,
+  trip, role, memberId, mapDayFilter, onChangeMapDayFilter, selectedItemId, onSelectItem,
   onToggleItemCompleted, onEditItem, onOpenPollFromMap, onSelectSearchPlace, dimmed, variant,
 }: LiveMapProps) {
   const container = useRef<HTMLDivElement>(null);
@@ -300,7 +301,7 @@ export function LiveMap({
             </p>
           </div>
           <div className="flex shrink-0 gap-2 items-center font-bold border-t border-dashed border-espresso/30">
-            {canEditTimelineItem(role, trip.status) && <button className="size-11 shrink-0 cursor-pointer" onClick={() => onEditItem(selected)}>编辑</button>}
+            {canEditTimelineItem(role, trip.status, selected.addedBy, memberId) && <button className="size-11 shrink-0 cursor-pointer" onClick={() => onEditItem(selected)}>编辑</button>}
             <a className="inline-flex min-h-11 min-w-11 items-center gap-1 ml-auto text-[#983f2a]" target="_blank" rel="noopener noreferrer"
               href={`https://www.google.com/maps/search/?api=1&query=${selected.lat},${selected.lng}`}>打开 Google 地图 <ExternalLink size={13} /></a>
           </div>

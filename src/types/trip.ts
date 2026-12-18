@@ -57,6 +57,7 @@ export interface ItineraryItem {
   /** When true, represents this Day in the "All Days" map overview */
   isDayPrimary?: boolean;
   createdBy: string;
+  addedBy?: string;
   fromPollId?: string;
 }
 

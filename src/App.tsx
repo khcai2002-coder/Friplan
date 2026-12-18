@@ -23,6 +23,7 @@ import { LoginTripListScreen } from './components/LoginTripListScreen';
 import { JoinTripScreen } from './components/JoinTripScreen';
 import { parseJoinHash } from './utils/invite';
 import { isRealMode } from './firebase/config';
+import { deleteItem, saveItem, setCompleted, subscribeItems } from './firebase/items';
 import { useAuth } from './firebase/AuthProvider';
 import { createTrip, setTripLocked, subscribeMyTrips, updateTripFields } from './firebase/trips';
 import {
@@ -143,7 +144,7 @@ export default function App() {
     if (!isRealMode || !uid) return;
     return subscribeMyTrips(uid, incoming => {
       setTrips(previous => {
-        // Desk contents stay local across trip and member snapshots.
+        // Preserve the separate stop snapshot and local desk state.
         const local = new Map(previous.map(trip => [trip.id, trip]));
         return incoming.map(trip => {
           const old = local.get(trip.id);
@@ -184,6 +185,28 @@ export default function App() {
     ? 'P1' : requestedScreen;
   const canEdit = screen === 'P2' && role && canEditTimelineItem(role, activeTrip.status);
   const canLock = screen === 'P2' && role && canLockTrip(role, activeTrip.status);
+
+  const openTripId = isRealMode && screen !== 'P1' && !hash.startsWith('#/join') ? activeTripId : '';
+  useEffect(() => {
+    if (!openTripId || !uid) return;
+    function replaceItems(items: ItineraryItem[]) {
+      setTrips(previous => previous.map(trip => {
+        if (trip.id !== openTripId) return trip;
+        const primary = new Set(trip.items.filter(item => item.isDayPrimary).map(item => item.id));
+        return { ...trip, items: sortItineraryItems(items.map(item =>
+          primary.has(item.id) ? { ...item, isDayPrimary: true } : item
+        )) };
+      }));
+    }
+    return subscribeItems(openTripId, replaceItems, () => {
+      replaceItems([]);
+      setToast('无法读取景点，请稍后重试');
+    });
+  }, [openTripId, uid]);
+
+  const editingItem = activeTrip?.items.find(item => item.id === itemModalState.editingItem?.id);
+  const canEditStop = role && editingItem &&
+    canEditTimelineItem(role, activeTrip.status, editingItem.addedBy, uid);
 
   const updateActiveTrip = (updater: (trip: Trip) => Trip) => {
     setTrips((prev) =>
@@ -343,7 +366,15 @@ export default function App() {
   const handleSaveDirectItem = (
     payload: Omit<ItineraryItem, 'id' | 'createdBy'> & { id?: string }
   ) => {
-    if (!currentMember || (isRealMode && payload.id && !canEdit)) return;
+    if (!currentMember) return;
+    if (isRealMode) {
+      if (activeTrip.status !== 'active' || (payload.id && !canEditStop)) return;
+      setItemModalState(s => ({ ...s, open: false }));
+      saveItem(activeTrip.id, payload, currentMember.id)
+        .then(() => showToast(payload.id ? '已更新日程详情' : '已添加景点'))
+        .catch(() => showToast('保存景点失败，请稍后重试'));
+      return;
+    }
     updateActiveTrip((trip) => {
       if (trip.status === 'locked') return trip;
       if (payload.id) {
@@ -404,6 +435,11 @@ export default function App() {
     const target = activeTrip.items.find((it) => it.id === itemId);
     if (!target) return;
     const nextDone = !target.completed;
+    if (isRealMode) {
+      setCompleted(activeTrip.id, itemId, nextDone)
+        .catch(() => showToast('更新打卡失败，请稍后重试'));
+      return;
+    }
     updateActiveTrip((trip) => ({
       ...trip,
       items: trip.items.map((it) =>
@@ -711,7 +747,7 @@ export default function App() {
         />
       )}
 
-      {screen === 'P2' && itemModalState.open && (itemModalState.mode === 'add' || canEdit) && (
+      {screen === 'P2' && itemModalState.open && (itemModalState.mode === 'add' ? (!isRealMode || activeTrip.status === 'active') : canEditStop) && (
         <AddOrEditItemModal
           mode={itemModalState.mode}
           daysCount={activeTrip.daysCount}
@@ -722,6 +758,12 @@ export default function App() {
           initialDay={itemModalState.initialDay}
           defaultSubmissionMode={itemModalState.defaultSubmit}
           onClose={() => setItemModalState((s) => ({ ...s, open: false }))}
+          onDeleteItem={isRealMode && editingItem && canEditStop ? () => {
+            setItemModalState(s => ({ ...s, open: false }));
+            deleteItem(activeTrip.id, editingItem.id)
+              .then(() => showToast('已删除景点'))
+              .catch(() => showToast('删除景点失败，请稍后重试'));
+          } : undefined}
           onSaveDirect={handleSaveDirectItem}
           onSubmitPoll={handleSubmitPollProposal}
         />

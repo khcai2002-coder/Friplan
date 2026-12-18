@@ -29,6 +29,40 @@ service cloud.firestore {
           'title', 'destination', 'startDate', 'endDate', 'daysCount', 'status'
         ]);
 
+      match /items/{itemId} {
+        function activeMember() {
+          return isMember(tripId)
+            && get(/databases/$(database)/documents/trips/$(tripId)).data.status == 'active';
+        }
+
+        function canManage() {
+          return resource.data.addedBy == request.auth.uid
+            || get(/databases/$(database)/documents/trips/$(tripId)).data.organizerUid == request.auth.uid;
+        }
+
+        function validItem() {
+          let item = request.resource.data;
+          return item.keys().hasOnly([
+            'day', 'time', 'title', 'location', 'description', 'costAmount', 'currency',
+            'lat', 'lng', 'category', 'completed', 'pending', 'addedBy', 'createdAt'
+          ])
+            && item.day is int && item.time is string && item.title is string
+            && item.location is string && item.description is string
+            && item.costAmount is number && item.currency is string
+            && item.lat is number && item.lng is number && item.category is string
+            && item.completed is bool && item.pending is bool && item.createdAt is timestamp;
+        }
+
+        allow read: if isMember(tripId);
+        allow create: if activeMember() && request.resource.data.addedBy == request.auth.uid
+          && validItem();
+        allow update: if activeMember() && validItem()
+          && request.resource.data.addedBy == resource.data.addedBy
+          && request.resource.data.createdAt == resource.data.createdAt
+          && (canManage() || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['completed']));
+        allow delete: if activeMember() && canManage();
+      }
+
       match /members/{uid} {
         allow read: if isMember(tripId);
         allow create: if signedIn() && uid == request.auth.uid && (
