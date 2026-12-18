@@ -37,3 +37,17 @@ test('invite tokens are long, URL-safe and distinct', () => {
   for (const token of tokens) assert.match(token, /^[A-Za-z0-9_-]{24,}$/);
   assert.equal(new Set(tokens).size, tokens.length);
 });
+
+test('album fields accept HTTP(S) and suppress unsafe or oversized data', () => {
+  const read = (albumUrl: unknown, albumLabel: unknown) =>
+    docToTrip({ id: trip.id, data: () => ({ ...fields, albumUrl, albumLabel }) }, [], '');
+  for (const url of ['http://example.org', 'https://example.org/'.padEnd(500, 'a')]) {
+    const album = read(url, '旅行相册');
+    assert.equal(album.albumUrl, url);
+    assert.equal(album.albumLabel, '旅行相册');
+  }
+  for (const url of [42, 'javascript:alert(1)', 'https://', 'https://bad host', 'https://x/'.padEnd(501, 'a')]) {
+    assert.equal(read(url, '').albumUrl, '');
+  }
+  for (const label of [42, 'a'.repeat(501)]) assert.equal(read('', label).albumLabel, '');
+});

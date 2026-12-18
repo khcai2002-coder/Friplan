@@ -27,11 +27,20 @@ service cloud.firestore {
     }
 
     match /trips/{tripId} {
+      function validAlbum() {
+        let url = request.resource.data.get('albumUrl', '');
+        let label = request.resource.data.get('albumLabel', '');
+        return url is string && url.size() <= 500
+          && (url == '' || url.matches('^https?://[^/\\s]+\\S*$'))
+          && label is string && label.size() <= 500;
+      }
+
       allow read: if isMember(tripId);
-      allow create: if signedIn() && request.resource.data.organizerUid == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.organizerUid == request.auth.uid && validAlbum();
       allow update: if signedIn() && resource.data.organizerUid == request.auth.uid
+        && validAlbum()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'title', 'destination', 'startDate', 'endDate', 'daysCount', 'status'
+          'title', 'destination', 'startDate', 'endDate', 'daysCount', 'status', 'albumUrl', 'albumLabel'
         ]);
 
       match /items/{itemId} {

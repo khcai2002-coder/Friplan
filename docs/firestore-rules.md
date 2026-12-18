@@ -3,7 +3,7 @@
 The app uses the signed-in account's member record for its role on each trip.
 The [Firestore rules](../firestore.rules) enforce access even for requests made outside the app.
 
-- **Trips.** Only members can read a trip. The creator must sign in and set `organizerUid` to their own UID. Only that organizer can change the title, destination, start and end dates, day count or status. The organizer UID and invite token stay fixed. Nobody can delete a trip.
+- **Trips.** Only members can read a trip. The creator must sign in and set `organizerUid` to their own UID. Only that organizer can change the title, destination, start and end dates, day count, status, or album fields. Optional `albumUrl` and `albumLabel` must be strings of at most 500 characters each on creation and update. The label is plain text. The URL must be empty or begin with `http://` or `https://` and contain no whitespace. The organizer UID and invite token stay fixed. Nobody can delete a trip.
 - **Members.** Only members can read the roster. Each person creates their own record. The organizer must create theirs in the same batch as the trip. A friend needs a current invite for that exact trip. Members can change only their own `displayName`. Nobody can delete a member.
 - **Stops.** Only members can read `trips/{tripId}/items/{itemId}`. While active, members can add stops under their own UID and toggle `completed` on any stop. Only the adder or organizer can otherwise edit or delete a stop. The rules require the [stop fields](m-04.md#design-decisions) with their expected types and reject extra fields. Both `addedBy` and `createdAt` are immutable. Locked trips allow reads only for stops.
 - **Invites.** Anyone signed in can look up a known token. Only the trip organizer can create or delete an invite or update its `tripTitle` string. The app saves a rename and the invite title in one batch. Nobody can list invites.
@@ -30,6 +30,8 @@ with the indicated UID and real test document IDs. Playground writes are simulat
 | 9 | A renames Y. B opens Y's original link before joining. | Allow the batch. Show Y's new title on the name form. |
 | 10 | B tries to edit only X's invite `tripTitle` as a friend. | Deny the write. |
 | 11 | A tries to change the invite title together with `tripId`, `organizerName` or `createdAt`, or adds a field. | Deny each write. Only a title change is allowed. |
+| 12 | A saves an HTTPS album and label on X. B opens it and tries to change either field. | Allow A and open externally for B. Deny both B writes. |
+| 13 | A tries a non-string or 501 characters in either field, then a javascript: URL, then clears both with empty strings. | Deny invalid writes. Allow clearing. |
 
 ## Stop checks
 

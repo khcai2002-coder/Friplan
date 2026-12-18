@@ -98,6 +98,10 @@ export async function updateTripFields(trip: Pick<Trip, 'id' | 'title' | 'invite
   await batch.commit();
 }
 
+export function saveAlbum(tripId: string, albumUrl: string, albumLabel: string) {
+  return updateDoc(doc(db(), 'trips', tripId), { albumUrl, albumLabel });
+}
+
 export function setTripLocked(tripId: string, locked: boolean) {
   return updateDoc(doc(db(), 'trips', tripId), { status: locked ? 'locked' : 'active' });
 }

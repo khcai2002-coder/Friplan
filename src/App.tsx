@@ -25,7 +25,8 @@ import { parseJoinHash } from './utils/invite';
 import { isRealMode } from './firebase/config';
 import { deleteItem, saveItem, setCompleted, subscribeItems } from './firebase/items';
 import { useAuth } from './firebase/AuthProvider';
-import { createTrip, setTripLocked, subscribeMyTrips, updateTripFields } from './firebase/trips';
+import { createTrip, saveAlbum, setTripLocked, subscribeMyTrips, updateTripFields } from './firebase/trips';
+import { nextCompletion } from './utils/tripRules';
 import {
   TravelDeskWorkspace,
   type PollProposalPayload,
@@ -431,10 +432,9 @@ export default function App() {
   };
 
   const handleToggleItemCompleted = (itemId: string) => {
-    if (activeTrip.status === 'locked') return;
-    const target = activeTrip.items.find((it) => it.id === itemId);
-    if (!target) return;
-    const nextDone = !target.completed;
+    const change = nextCompletion(activeTrip, itemId);
+    if (!change) return;
+    const { target, nextDone } = change;
     if (isRealMode) {
       setCompleted(activeTrip.id, itemId, nextDone)
         .catch(() => showToast('更新打卡失败，请稍后重试'));
@@ -735,6 +735,10 @@ export default function App() {
 
       {screen === 'P2' && showAlbumNotice && (
         <AlbumNoticeModal
+          key={activeTrip.id}
+          onSave={isRealMode && role === 'organizer'
+            ? (url, label) => saveAlbum(activeTrip.id, url, label)
+            : undefined}
           trip={activeTrip}
           onClose={() => setShowAlbumNotice(false)}
         />
