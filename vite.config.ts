@@ -16,6 +16,7 @@ export default defineConfig({
       },
     },
   ],
+  build: { assetsInlineLimit: file => file.endsWith('.woff2') ? false : undefined },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, '.'),

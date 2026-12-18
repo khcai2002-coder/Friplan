@@ -2,7 +2,7 @@
 import { fetchPlaces, type Place, type Provider } from './providers.ts';
 
 async function readFirestore() {
-  const { db } = await import('../firebase/config.ts');
+  const { db } = await import('../firebase/db.ts');
   const { doc, getDoc } = await import('firebase/firestore');
   return (await getDoc(doc(db(), 'config', 'search'))).data();
 }

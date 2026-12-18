@@ -2,7 +2,6 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { GeoJSONSource, Map as LibreMap, Marker } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-import 'maplibre-gl/dist/maplibre-gl.css';
 import { StampButton } from './StampButton';
 import { Check, Clock, ExternalLink, MapPin, Minus, Plus, RotateCcw, Search, Tag, Wallet, X } from 'lucide-react';
 import { getDestinationPreset } from '../../data/destinations';
@@ -91,7 +90,7 @@ function usePaperMap() {
   useEffect(() => {
     let disposed = false;
     let instance: LibreMap | undefined;
-    void import('maplibre-gl').then(lib => {
+    void Promise.all([import('maplibre-gl'), import('maplibre-gl/dist/maplibre-gl.css')]).then(([lib]) => {
       if (disposed) return;
       lib.setWorkerUrl(workerUrl);
       instance = new lib.Map({
