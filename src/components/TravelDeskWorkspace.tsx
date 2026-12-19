@@ -3,6 +3,7 @@ import type {
   ItineraryIconKey,
   ItineraryItem,
   Member,
+  MemoOwners,
   Trip,
   UserRole,
 } from '../types/trip';
@@ -71,7 +72,7 @@ interface TravelDeskWorkspaceProps {
   onAddMemo: (
     scope: 'public' | 'private',
     text: string,
-    assigneeId?: string,
+    owners: MemoOwners,
     reminderTime?: string
   ) => void;
   onDeletePrivateMemo: (memoId: string) => void;

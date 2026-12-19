@@ -1,11 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Bell, Check, EyeOff, Plus, Trash2, UserCheck, Users } from 'lucide-react';
 import {
-  formatPublicMemoProgress,
-  getPublicMemoDoneMembers,
+  canTick, memoProgress,
   isMemoTickedByMember,
   isPublicMemoFullyDone,
-} from '../../../utils/tripRules';
+} from '../../../utils/todos';
+import type { MemoItem } from '../../../types/trip';
 import type { DrawerProps } from '../DeskModuleDrawers';
 
 export function MemoDrawer({
@@ -19,12 +19,12 @@ export function MemoDrawer({
   // Memo add bar states
   const [newMemoScope, setNewMemoScope] = useState<'public' | 'private'>('public');
   const [newMemoText, setNewMemoText] = useState('');
-  const [newMemoAssigneeId, setNewMemoAssigneeId] = useState<string>(currentMember.id);
+  const [selected, setSelected] = useState<string[]>([]);
   const [newMemoReminder, setNewMemoReminder] = useState('');
 
   useEffect(() => {
-    setNewMemoAssigneeId(currentMember.id);
-  }, [currentMember.id]);
+    setSelected([]);
+  }, [currentMember.id, trip.id]);
 
   if (!shell) return null;
   const { originAnim, closeButton } = shell;
@@ -41,16 +41,72 @@ export function MemoDrawer({
     (m) => m.scope === 'private' && m.ownerId === currentMember.id
   );
 
-  const resolveMember = (id?: string, name?: string) => {
-    if (id) {
-      const m = trip.members.find((x) => x.id === id);
-      if (m) return m;
-    }
-    if (name) {
-      const m = trip.members.find((x) => x.name === name);
-      if (m) return m;
-    }
-    return null;
+  const renderPublicMemo = (memo: MemoItem) => {
+    const owners = memo.ownerMode === 'some'
+      ? memo.ownerIds?.map(id => trip.members.find(m => m.id === id)?.name ?? id).join('、')
+      : '全部';
+    const tickedByMe = isMemoTickedByMember(memo, currentMember.id);
+    const { doneMembers, label, complete } = memoProgress(memo, trip.members);
+    return (
+      <div
+        key={memo.id}
+        data-testid={`memo-drawer-row-${memo.id}`}
+        className="flex items-start gap-2 rounded-lg p-1.5 hover:bg-[#49382C]/5"
+      >
+        {canTick(memo, currentMember.id, trip.status) && (
+          <button
+            type="button"
+            data-testid={`memo-drawer-toggle-${memo.id}`}
+            onClick={() => onToggleMemo(memo.id)}
+            aria-pressed={tickedByMe}
+            aria-label={`${tickedByMe ? '取消我的勾选' : '勾选我的完成'}：${memo.text}`}
+            className={`mt-0.5 w-4 h-4 rounded-[4px] border-2 flex items-center justify-center shrink-0 cursor-pointer transition-colors disabled:opacity-50 ${
+              tickedByMe
+                ? 'bg-[#5C7756] border-[#5C7756] text-[#FBF7EE]'
+                : 'border-[#49382C]/50 bg-[#FBF7EE] hover:border-[#5C7756]'
+            }`}
+          >
+            {tickedByMe && <Check className="w-3 h-3 stroke-[3]" />}
+          </button>
+        )}
+        <div className="min-w-0 flex-1">
+          <p className={complete ? "text-xs text-[#5A6D55] line-through" : "text-xs font-semibold text-[#49382C] leading-snug"}>
+            {memo.text}
+          </p>
+          <div className="flex flex-wrap items-center gap-1.5 mt-1">
+            <span className="inline-flex items-center gap-1">
+              {doneMembers.length > 0 && (
+                <span className="inline-flex items-center -space-x-1">
+                  {doneMembers.map((m) => (
+                    <span
+                      key={m.id}
+                      title={`${m.name} 已完成`}
+                      className="w-4 h-4 rounded-full inline-flex items-center justify-center text-[8.5px] font-bold text-[#FBF7EE] border border-[#FBF5D6]"
+                      style={{ backgroundColor: m.avatarBg }}
+                    >
+                      {m.name.slice(0, 1)}
+                    </span>
+                  ))}
+                </span>
+              )}
+              <span
+                data-testid={`memo-drawer-progress-${memo.id}`}
+                className="font-mono text-[10px] font-bold text-[#5C7756] tabular-nums"
+              >
+                {label}
+              </span>
+            </span>
+            <span className="text-[10px] text-[#5F4B3E]">负责：{owners}</span>
+            {memo.reminderTime && (
+              <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-[#B85E47] bg-[#FBF7EE]/85 px-1.5 py-0.5 rounded">
+                <Bell className="w-2.5 h-2.5" />
+                <span>{memo.reminderTime}</span>
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+    );
   };
 
   const handleCreateMemo = (e: React.FormEvent) => {
@@ -60,7 +116,7 @@ export function MemoDrawer({
     onAddMemo(
       newMemoScope,
       cleaned,
-      newMemoScope === 'public' ? newMemoAssigneeId : currentMember.id,
+      { ownerMode: selected.length ? 'some' : 'all', ownerIds: selected },
       newMemoReminder.trim() || undefined
     );
     setNewMemoText('');
@@ -109,88 +165,12 @@ export function MemoDrawer({
                 所有公开行前事项都已搞定！
               </p>
             ) : (
-              publicPendingMemos.map((memo) => {
-                const assignee = resolveMember(memo.assigneeId);
-                const tickedByMe = isMemoTickedByMember(memo, currentMember.id);
-                const doneMembers = getPublicMemoDoneMembers(memo, trip.members);
-                return (
-                  <div
-                    key={memo.id}
-                    data-testid={`memo-drawer-row-${memo.id}`}
-                    className="flex items-start gap-2 rounded-lg p-1.5 hover:bg-[#49382C]/5"
-                  >
-                    <button
-                      type="button"
-                      data-testid={`memo-drawer-toggle-${memo.id}`}
-                      disabled={isLocked}
-                      onClick={() => onToggleMemo(memo.id)}
-                      aria-pressed={tickedByMe}
-                      aria-label={`${tickedByMe ? '取消我的勾选' : '勾选我的完成'}：${memo.text}`}
-                      className={`mt-0.5 w-4 h-4 rounded-[4px] border-2 flex items-center justify-center shrink-0 cursor-pointer transition-colors disabled:opacity-50 ${
-                        tickedByMe
-                          ? 'bg-[#5C7756] border-[#5C7756] text-[#FBF7EE]'
-                          : 'border-[#49382C]/50 bg-[#FBF7EE] hover:border-[#5C7756]'
-                      }`}
-                    >
-                      {tickedByMe && <Check className="w-3 h-3 stroke-[3]" />}
-                    </button>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-semibold text-[#49382C] leading-snug">
-                        {memo.text}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                        <span className="inline-flex items-center gap-1">
-                          {doneMembers.length > 0 && (
-                            <span className="inline-flex items-center -space-x-1">
-                              {doneMembers.map((m) => (
-                                <span
-                                  key={m.id}
-                                  title={`${m.name} 已完成`}
-                                  className="w-4 h-4 rounded-full inline-flex items-center justify-center text-[8.5px] font-bold text-[#FBF7EE] border border-[#FBF5D6]"
-                                  style={{ backgroundColor: m.avatarBg }}
-                                >
-                                  {m.name.slice(0, 1)}
-                                </span>
-                              ))}
-                            </span>
-                          )}
-                          <span
-                            data-testid={`memo-drawer-progress-${memo.id}`}
-                            className="font-mono text-[10px] font-bold text-[#5C7756] tabular-nums"
-                          >
-                            {formatPublicMemoProgress(
-                              doneMembers.length,
-                              trip.members.length
-                            )}
-                          </span>
-                        </span>
-                        {assignee && (
-                          <span className="inline-flex items-center gap-1 text-[10px] font-medium text-[#5F4B3E]">
-                            <span
-                              className="w-3.5 h-3.5 rounded-full inline-flex items-center justify-center text-[8px] font-bold text-[#FBF7EE]"
-                              style={{ backgroundColor: assignee.avatarBg }}
-                            >
-                              {assignee.name.slice(0, 1)}
-                            </span>
-                            <span>负责：{assignee.name}</span>
-                          </span>
-                        )}
-                        {memo.reminderTime && (
-                          <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-[#B85E47] bg-[#FBF7EE]/85 px-1.5 py-0.5 rounded">
-                            <Bell className="w-2.5 h-2.5" />
-                            <span>{memo.reminderTime}</span>
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })
+              publicPendingMemos.map(renderPublicMemo)
             )}
           </div>
         </section>
 
-        {/* Sticky Note 2: Sage-Green Completed Todos (Only when ALL members ticked) */}
+        {/* Sticky Note 2: Sage-Green Completed Todos (Only when all owners ticked) */}
         <section
           data-testid="memo-sticky-public-done"
           className="memo-sticky-sage rounded-sm p-4 relative"
@@ -209,73 +189,10 @@ export function MemoDrawer({
           <div className="space-y-2.5">
             {publicDoneMemos.length === 0 ? (
               <p className="text-xs text-[#5C7756] py-3 text-center">
-                全员勾选完成后会自动移至此便签
+                所有负责人完成后会自动移至此便签
               </p>
             ) : (
-              publicDoneMemos.map((memo) => {
-                const assignee = resolveMember(memo.assigneeId);
-                const tickedByMe = isMemoTickedByMember(memo, currentMember.id);
-                const doneMembers = getPublicMemoDoneMembers(memo, trip.members);
-                return (
-                  <div
-                    key={memo.id}
-                    data-testid={`memo-drawer-row-${memo.id}`}
-                    className="flex items-start gap-2 rounded-lg p-1.5 hover:bg-[#5C7756]/8"
-                  >
-                    <button
-                      type="button"
-                      data-testid={`memo-drawer-toggle-${memo.id}`}
-                      disabled={isLocked}
-                      onClick={() => onToggleMemo(memo.id)}
-                      aria-pressed={tickedByMe}
-                      aria-label={`取消我的完成勾选：${memo.text}`}
-                      className="mt-0.5 w-4 h-4 rounded-[4px] bg-[#5C7756] border border-[#5C7756] text-[#FBF7EE] flex items-center justify-center shrink-0 cursor-pointer disabled:opacity-50"
-                    >
-                      {tickedByMe && <Check className="w-3 h-3 stroke-[3]" />}
-                    </button>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium text-[#5A6D55] line-through leading-snug">
-                        {memo.text}
-                      </p>
-                      <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                        <span className="inline-flex items-center gap-1">
-                          <span className="inline-flex items-center -space-x-1">
-                            {doneMembers.map((m) => (
-                              <span
-                                key={m.id}
-                                title={`${m.name} 已完成`}
-                                className="w-4 h-4 rounded-full inline-flex items-center justify-center text-[8.5px] font-bold text-[#FBF7EE] border border-[#E7EFE0]"
-                                style={{ backgroundColor: m.avatarBg }}
-                              >
-                                {m.name.slice(0, 1)}
-                              </span>
-                            ))}
-                          </span>
-                          <span
-                            data-testid={`memo-drawer-progress-${memo.id}`}
-                            className="font-mono text-[10px] font-bold text-[#3A4D36] tabular-nums"
-                          >
-                            {formatPublicMemoProgress(
-                              doneMembers.length,
-                              trip.members.length
-                            )}
-                          </span>
-                        </span>
-                        {assignee && (
-                          <span className="text-[10px] text-[#4C6247]">
-                            负责：{assignee.name}
-                          </span>
-                        )}
-                        {memo.reminderTime && (
-                          <span className="font-mono text-[9.5px] text-[#5C7756]">
-                            {memo.reminderTime}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })
+              publicDoneMemos.map(renderPublicMemo)
             )}
           </div>
         </section>
@@ -388,18 +305,21 @@ export function MemoDrawer({
             </div>
 
             {newMemoScope === 'public' && (
-              <select
-                aria-label="选择负责人"
-                value={newMemoAssigneeId}
-                onChange={(e) => setNewMemoAssigneeId(e.target.value)}
-                className="min-h-[34px] px-2.5 rounded-lg bg-[#F5EDDC] border border-[#D8C4A4] text-xs font-semibold text-[#49382C]"
-              >
-                {trip.members.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    负责人：{m.name}
-                  </option>
+              <fieldset className="flex flex-wrap items-center gap-1 text-xs text-[#49382C]">
+                <legend>负责人（可多选）</legend>
+                <button type="button" aria-pressed={!selected.length} onClick={() => setSelected([])}
+                  className="min-h-10 px-3 rounded-lg bg-[#F5EDDC] aria-pressed:bg-[#49382C] aria-pressed:text-white">
+                  全部
+                </button>
+                {trip.members.map(m => (
+                  <button key={m.id} type="button" aria-pressed={selected.includes(m.id)}
+                    onClick={() => setSelected(ids => ids.includes(m.id)
+                      ? ids.filter(id => id !== m.id) : [...ids, m.id])}
+                    className="min-h-10 px-3 rounded-lg bg-[#F5EDDC] aria-pressed:bg-[#49382C] aria-pressed:text-white">
+                    {m.name}
+                  </button>
                 ))}
-              </select>
+              </fieldset>
             )}
 
             <input
@@ -415,6 +335,7 @@ export function MemoDrawer({
             <input
               type="text"
               data-testid="memo-drawer-input"
+              maxLength={newMemoScope === 'public' ? 200 : undefined}
               value={newMemoText}
               onChange={(e) => setNewMemoText(e.target.value)}
               placeholder={

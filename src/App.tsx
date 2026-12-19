@@ -7,6 +7,7 @@ import type {
   LegacyPoll,
   LocalPoll,
   ScreenId,
+  MemoOwners,
   Trip,
   UserRole,
 } from './types/trip';
@@ -20,13 +21,13 @@ import {
   canLockTrip,
   dayPrimaryChanges,
   sortItineraryItems,
-  toggleMemoForMember,
 } from './utils/tripRules';
 import { mockCityCenter } from './data/mockPlaces';
 import { LoginTripListScreen } from './components/LoginTripListScreen';
 import { parseJoinHash } from './utils/invite';
 import { isRealMode } from './firebase/config';
 import { useAuth } from './firebase/AuthProvider';
+import { pendingTodos, toggleMemoForMember } from './utils/todos';
 import { nextCompletion } from './utils/tripRules';
 import {
   TravelDeskWorkspace,
@@ -68,6 +69,9 @@ function normalizeTripData(trip: SavedTrip): Trip {
           text: memo.text,
           scope: 'public' as const,
           doneBy,
+          ownerMode: memo.ownerMode ?? 'all',
+          ownerIds: memo.ownerIds ?? [],
+          createdBy: memo.createdBy,
           assigneeId: memo.assigneeId,
           reminderTime: memo.reminderTime,
         };
@@ -371,6 +375,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           text: '确认机票与住宿入住时间',
           scope: 'public',
           doneBy: [],
+          ownerMode: 'all', ownerIds: [], createdBy: currentMember.id,
         },
       ],
     };
@@ -434,7 +439,8 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           items: sortItineraryItems(
             trip.items.map((it) =>
               it.id === payload.id
-                ? { ...it, ...payload, id: it.id, createdBy: it.createdBy }
+                ? { ...it, ...payload, id: it.id, createdBy: it.createdBy, addedBy: it.addedBy,
+                    wasPending: it.wasPending || it.confirmed === false }
                 : it
             )
           ),
@@ -443,6 +449,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       const newItem: ItineraryItem = {
         ...payload,
         id: `item-${Date.now()}`,
+        addedBy: currentMember.id,
         createdBy: currentMember.name,
       };
       return {
@@ -616,7 +623,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       return {
         ...trip,
         memos: trip.memos.map((m) =>
-          m.id === memoId ? toggleMemoForMember(m, currentMember.id) : m
+          m.id === memoId ? toggleMemoForMember(m, currentMember.id, trip.status) : m
         ),
       };
     });
@@ -625,7 +632,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   const handleAddMemo = (
     scope: 'public' | 'private',
     text: string,
-    assigneeId?: string,
+    owners: MemoOwners,
     reminderTime?: string
   ) => {
     if (!currentMember) return;
@@ -640,7 +647,8 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
                 text,
                 scope: 'public',
                 doneBy: [],
-                assigneeId: assigneeId ?? currentMember.id,
+                ...owners,
+                createdBy: currentMember.id,
                 reminderTime: reminderTime?.trim() || undefined,
               }
             : {
@@ -745,7 +753,10 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
 
       {screen === 'P2' && currentMember && role && (
         <TravelDeskWorkspace
-          trip={activeTrip}
+          trip={isRealMode ? activeTrip : {
+            ...activeTrip,
+            memos: [...activeTrip.memos, ...pendingTodos(activeTrip.items, activeTrip.members)],
+          }}
           searchPreview={itemModalState.open ? itemModalState.initialPlace : undefined}
           isEditingItem={itemModalState.open && itemModalState.mode === 'edit'}
           role={role}

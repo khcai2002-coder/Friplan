@@ -55,6 +55,8 @@ export interface ItineraryItem {
   completed?: boolean;
   /** False for tentative/unconfirmed stops (renders semi-transparent sticker) */
   confirmed?: boolean;
+  /** Demo history for confirmed stops that previously needed confirmation. */
+  wasPending?: boolean;
   /** When true, represents this Day in the "All Days" map overview */
   isDayPrimary?: boolean;
   createdBy: string;
@@ -113,7 +115,16 @@ export interface PollProposal extends LocalPoll {
 
 export type LegacyPoll = Omit<PollProposal, 'createdAt' | 'memberCount' | 'votes'>;
 
-export interface MemoItem {
+export interface MemoOwners {
+  ownerMode: 'all' | 'some';
+  ownerIds: string[];
+}
+
+// Legacy demo memos without owner fields are shared by everyone.
+export interface MemoItem extends Partial<MemoOwners> {
+  createdBy?: string;
+  sourceItemId?: string;
+  derived?: boolean;
   id: string;
   text: string;
   scope: 'public' | 'private';

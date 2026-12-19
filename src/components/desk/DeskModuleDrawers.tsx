@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo } from 'react';
 import { X } from 'lucide-react';
-import type { ItineraryItem, Member, Trip, UserRole } from '../../types/trip';
+import type { ItineraryItem, Member, MemoOwners, Trip, UserRole } from '../../types/trip';
 import type { TripMetaUpdatePayload } from '../TravelDeskWorkspace';
 import { BoardingPassDrawer } from './drawers/BoardingPassDrawer';
 import { ReceiptDrawer } from './drawers/ReceiptDrawer';
@@ -40,7 +40,7 @@ interface DeskModuleDrawersProps {
   onAddMemo: (
     scope: 'public' | 'private',
     text: string,
-    assigneeId?: string,
+    owners: MemoOwners,
     reminderTime?: string
   ) => void;
   onDeletePrivateMemo: (memoId: string) => void;
