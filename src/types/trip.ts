@@ -123,6 +123,7 @@ export interface MemoOwners {
 // Legacy demo memos without owner fields are shared by everyone.
 export interface MemoItem extends Partial<MemoOwners> {
   createdBy?: string;
+  createdAt?: number;
   sourceItemId?: string;
   derived?: boolean;
   id: string;
