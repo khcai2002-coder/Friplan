@@ -47,8 +47,14 @@ export function MemoDrawer({
 
   const isLocked = trip.status === 'locked';
 
-  const activePolls = trip.polls.filter((p) => p.status === 'active');
-  const endedPolls = trip.polls.filter((p) => p.status !== 'active');
+  const polls = trip.polls.map(poll => {
+    const stop = poll.status === 'adopted' && poll.changes?.length
+      ? trip.items.find(item => item.fromPollId === poll.id) : undefined;
+    const changeLabel = stop?.cancelled ? '已取消' : stop?.changed ? '已修改' : undefined;
+    return { ...poll, ...stop, id: poll.id, changeLabel };
+  });
+  const activePolls = polls.filter(p => p.status === 'active');
+  const endedPolls = polls.filter(p => p.status !== 'active');
 
   const discussionPolls = isRealMode ? [...activePolls, ...endedPolls] : activePolls;
 
@@ -279,7 +285,7 @@ export function MemoDrawer({
                         <Clock className="w-3 h-3" />
                         <span>投票中 · 剩余 {poll.remainingHours}h {poll.remainingMinutes}m</span>
                       </>
-                    ) : poll.status === 'adopted' ? '已采纳'
+                    ) : poll.status === 'adopted' ? poll.changeLabel ?? '已采纳'
                       : poll.status === 'expired' ? '已结束 (超时)' : '已结束 (未通过)'}
                   </span>
                 </div>
@@ -422,7 +428,7 @@ export function MemoDrawer({
                 <span className="inline-flex items-center gap-1 font-bold text-[#5C7756] shrink-0">
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   <span>
-                    {p.status === 'adopted' ? '已自动采纳' : p.status === 'expired' ? '超时' : '未通过'}
+                    {p.status === 'adopted' ? p.changeLabel ?? '已自动采纳' : p.status === 'expired' ? '超时' : '未通过'}
                   </span>
                 </span>
               </div>

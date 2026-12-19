@@ -39,6 +39,8 @@ test('pending and acknowledged parents stay visible once while votes and comment
   assert.deepEqual(poll().yesVoterIds, ['kk']);
   assert.equal(state.synced, false);
   at('p/comments').next([], true);
+  assert.equal(state.synced, false);
+  at('p/changes').next([], true);
   assert.equal(state.synced, true);
   votes.next([{ id: 'kk', data: () => ({ choice: 'no', votedAt: timestamp }) }], false);
   assert.equal(poll().status, 'rejected');
@@ -51,10 +53,31 @@ test('pending and acknowledged parents stay visible once while votes and comment
   stop();
 });
 
+test('an adopted poll waits for changes, then receives edits and cancellations live', () => {
+  const { at, state, listeners, stop } = setup();
+  at().next([parent], true);
+  at('p/comments').next([], true);
+  at('p/votes').next(['a', 'b'].map(id => ({ id, data: () => ({ choice: 'yes', votedAt: timestamp }) })), true);
+  const poll = () => presentPoll(state.polls[0], 2000);
+  const changes = at('p/changes');
+  changes.next([], false);
+  assert.equal(poll().status, 'loading');
+  const edit = { id: 'e', data: () => ({ kind: 'edit', title: 'Lunch', createdAt: timestamp }) };
+  changes.next([edit], true);
+  assert.equal(poll().status, 'adopted');
+  assert.equal(state.synced, true);
+  changes.next([edit, { id: 'c', data: () => ({ kind: 'cancel' }) }], false);
+  assert.deepEqual(poll().changes?.map(c => c.kind), ['edit', 'cancel']);
+  assert.equal(poll().status, 'adopted');
+  assert.equal(state.synced, false);
+  stop();
+  assert.equal(listeners.size, 0);
+});
+
 test('each listener reports errors, preserves proposals and retries at most three times', t => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const { at, state, listeners, errors, stop } = setup();
-  for (const path of ['p/votes', 'p/comments', '', '']) {
+  for (const path of ['p/votes', 'p/comments', 'p/changes', '']) {
     at().next([parent], true);
     at(path).error('permission-denied');
     assert.equal(state.polls.length, 1);

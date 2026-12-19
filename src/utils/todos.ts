@@ -51,10 +51,10 @@ export function isPublicMemoFullyDone(memo: MemoItem, members: Member[]) {
 }
 
 type Stop = Pick<ItineraryItem, 'id' | 'title' | 'confirmed' | 'wasPending' | 'addedBy' | 'createdBy'
-  | 'pendingNote' | 'day' | 'time' | 'location'>;
+  | 'pendingNote' | 'day' | 'time' | 'location' | 'cancelled'>;
 
 export function pendingTodos(items: Stop[], members: Member[] = []): MemoItem[] {
-  return items.filter(item => item.confirmed === false || item.wasPending).map(item => {
+  return items.filter(item => !item.cancelled && (item.confirmed === false || item.wasPending)).map(item => {
     // Older demo stops stored the adder's display name.
     const creator = item.addedBy ?? members.find(m => m.name === item.createdBy)?.id ?? item.createdBy;
     return {

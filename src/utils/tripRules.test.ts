@@ -1,4 +1,5 @@
 import { buildPublicShare } from './publicShare.ts';
+import { pendingTodos } from './todos.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -295,6 +296,27 @@ test('aggregateReceiptByCategory computes category rows, total, per-person estim
   assert.equal(receipt.availableCurrencies.length, 2);
   assert.equal(receipt.categories.length, 2);
   assert.ok(receipt.usagePercent > 0 && receipt.usagePercent <= 100);
+});
+
+test('cancelled stops remain in the planner but leave routes, pins, primary, money, progress and tasks', () => {
+  const stop = sampleTrip.items[1];
+  const cancelled = { ...sampleTrip.items[0], cancelled: true, isDayPrimary: true, confirmed: false };
+  const items = [cancelled, stop];
+  const trip = { ...sampleTrip, items };
+  assert.deepEqual(getPlannerDays(items, 1), [items]);
+  for (const page of ['all', 1] as const) {
+    assert.deepEqual(getMapDisplayItems(items, page), [stop]);
+    assert.deepEqual(getReceiptPage(items, page, 2), getReceiptPage([stop], page, 2));
+  }
+  assert.equal(dayPrimaryChanges(trip, cancelled, 'organizer', 'u1'), null);
+  assert.deepEqual(dayPrimaryChanges(trip, stop, 'organizer', 'u1'), [{ id: stop.id, isDayPrimary: true }]);
+  assert.equal(buildGoogleMapsDirectionsUrl(items, 'City'), buildGoogleMapsDirectionsUrl([stop], 'City'));
+  assert.deepEqual(buildPublicShare(trip), buildPublicShare({ ...trip, items: [stop] }));
+  assert.deepEqual(getTimelineProgress(items), getTimelineProgress([stop]));
+  assert.equal(nextCompletion(trip, cancelled.id), null);
+  const todos = pendingTodos(items);
+  assert.deepEqual(todos, []);
+  assert.equal(countMyOpenTasks(trip, 'u1', [{ ...trip.polls[0], status: 'adopted' }], todos), 0);
 });
 
 test('planner shows moved and renamed stops alongside the map primary after reload', () => {

@@ -631,7 +631,7 @@ export function AddOrEditItemModal({
           )}
         </div>
 
-        {(mode === 'edit' || submitMode === 'direct') && (
+        {submitMode === 'direct' && !initialItem?.fromPollId && (
           <label className="flex min-h-11 items-center gap-2 rounded-xl bg-[#F5EDDC]/80 border border-[#D8C4A4] px-3 py-2 cursor-pointer">
             <input
               type="checkbox"
@@ -647,7 +647,7 @@ export function AddOrEditItemModal({
           </label>
         )}
 
-        {!confirmed && (mode === 'edit' || submitMode === 'direct') && (
+        {!confirmed && submitMode === 'direct' && !initialItem?.fromPollId && (
           <label className="block text-xs font-semibold text-[#49382C]">
             要确认什么（例：营业时间、是否订位）
             <input

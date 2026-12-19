@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  changeDocToChange, changeToDocData,
   commentDocToComment, commentToDocData, pollDocToPoll, pollToDocData, voteDocToVote, voteToDocData,
 } from './pollData.ts';
 
@@ -8,11 +9,25 @@ const author = { id: 'u', name: 'Sam', role: 'friend' as const, avatarBg: '', mo
 const timestamp = { toMillis: () => 123456 };
 const snapshot = (data: Record<string, unknown>) => ({ id: 'p', data: () => data });
 
+const fields = {
+  day: 2, time: '12:00', title: 'Lunch', location: 'Cafe', description: 'Patio',
+  costName: 'Set', costAmount: 20, currency: 'MYR', lat: 3, lng: 101, category: '餐饮' as const,
+};
+
+test('changes allow proposal fields only on edits and use the current author and server time', () => {
+  const input = { ...fields, byUid: 'other', byName: 'Fake', icon: 'pin', createdAt: 1, pending: true };
+  for (const kind of ['edit', 'cancel'] as const) {
+    const data = changeToDocData(author, { ...input, kind });
+    assert.deepEqual(data, { kind, byUid: 'u', byName: 'Sam', ...(kind === 'edit' ? fields : {}) });
+    assert.deepEqual(changeDocToChange(snapshot({ ...fields, ...data, createdAt: timestamp })), {
+      ...data, id: 'p', createdAt: 123456,
+    });
+  }
+  assert.equal(changeDocToChange(snapshot({ kind: 'cancel', createdAt: null })).createdAt, 0);
+  assert.throws(() => changeDocToChange(snapshot({ kind: 'delete' })), /Invalid poll change/);
+});
+
 test('poll writes freeze the roster and exclude client state and forged attribution', () => {
-  const fields = {
-    day: 2, time: '12:00', title: 'Lunch', location: 'Cafe', description: 'Patio',
-    costName: 'Set', costAmount: 20, currency: 'MYR', lat: 3, lng: 101, category: '餐饮' as const,
-  };
   const input = { ...fields, proposerUid: 'other', memberCount: 9, status: 'adopted', votes: {}, createdAt: 1 };
   const members = [author, { ...author, id: 'b' }];
   const data = pollToDocData(input, author, members);

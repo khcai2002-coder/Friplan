@@ -8,12 +8,13 @@ export function parseCents(value: string | number): number | null {
   return Number.isSafeInteger(cents) ? cents : null;
 }
 
-export function groupCosts<T extends { costAmount: number }, K extends string>(
+export function groupCosts<T extends { costAmount: number; cancelled?: boolean }, K extends string>(
   items: T[],
   keyFor: (item: T) => K
 ) {
   const groups = new Map<K, { cents: number; items: T[] }>();
   for (const item of items) {
+    if (item.cancelled) continue;
     const cents = parseCents(item.costAmount);
     const key = keyFor(item);
     if (!key || !cents) continue;

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { ConfirmChip, StampButton } from '../StampButton';
+import { AdoptedActions, AdoptedTag } from '../AdoptedStop';
 import { isRealMode } from '../../../firebase/config';
 import {
   Calendar,
@@ -17,7 +18,7 @@ import {
   extractTextSegments,
   formatCurrencyAmount,
   buildGoogleMapsDirectionsUrl,
-  getMapDisplayItems,
+  sortItineraryItems,
 } from '../../../utils/tripRules';
 import { resolveItineraryIcon } from '../../ItineraryIcons';
 import type { DrawerProps } from '../DeskModuleDrawers';
@@ -45,6 +46,7 @@ export function PlannerDrawer({
   onOpenAddItem,
   onConfirmItem,
   onEditItem,
+  onCancelProposal,
   onToggleItemCompleted,
   onSetDayPrimaryItem,
   onUpdateDailyNote,
@@ -52,14 +54,13 @@ export function PlannerDrawer({
 }: DrawerProps) {
   const notebookDay = mapDayFilter === 'all' ? 1 : Math.min(mapDayFilter, availableDays.length);
   const dayScheduleItems = useMemo(
-    () => getMapDisplayItems(trip.items, notebookDay),
+    () => sortItineraryItems(trip.items.filter(item => item.day === notebookDay)),
     [trip.items, notebookDay]
   );
 
   const primaryDayItemId = useMemo(() => {
-    if (dayScheduleItems.length === 0) return null;
-    const explicit = dayScheduleItems.find((it) => it.isDayPrimary);
-    return (explicit ?? dayScheduleItems[0]).id;
+    const stops = dayScheduleItems.filter(item => !item.cancelled);
+    return (stops.find(item => item.isDayPrimary) ?? stops[0])?.id;
   }, [dayScheduleItems]);
 
   if (!shell) return null;
@@ -135,7 +136,7 @@ export function PlannerDrawer({
                   {formatDayShortDate(trip.startDate, notebookDay)} 行程规划
                 </h3>
               </div>
-              {isRealMode && dayScheduleItems.length > 0 && (
+              {isRealMode && primaryDayItemId && (
                 <a href={buildGoogleMapsDirectionsUrl(dayScheduleItems, trip.destination)}
                   target="_blank" rel="noopener noreferrer"
                   className="inline-flex min-h-11 items-center gap-1 text-xs font-bold text-terracotta-dark">
@@ -166,8 +167,15 @@ export function PlannerDrawer({
             ) : (
               <ol className="-mx-2 sm:mx-0">
                 {dayScheduleItems.map((item) => {
+                  if (item.cancelled) return (
+                    <li key={item.id} className="mb-3 flex items-center gap-3 rounded-xl border border-dashed border-[#D8C4A4] bg-[#FBF7EE] p-3 text-sm text-[#705C4E]">
+                      <del className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                        <time className="font-mono">{item.time}</time> {item.title} · {item.location}
+                      </del>
+                      <AdoptedTag item={item} />
+                    </li>
+                  );
                   const { Icon, colorClass } = resolveItineraryIcon(item.category, item.icon);
-                  const readOnly = isRealMode && !!item.fromPollId;
                   const isPrimary = item.id === primaryDayItemId;
                   const segments = extractTextSegments(item.description);
                   const note = segments
@@ -213,7 +221,7 @@ export function PlannerDrawer({
                             </span>
                             <span>{item.title}</span>
                           </button>
-                          {readOnly ? <span className="shrink-0 text-xs">已采纳 · 只读</span> : item.confirmed === false ? (
+                          {item.fromPollId ? <AdoptedTag item={item} /> : item.confirmed === false ? (
                             <ConfirmChip disabled={!canEditTimelineItem(role, trip.status, item.addedBy, currentMember.id)}
                               onConfirm={() => onConfirmItem(item)} />
                           ) : (
@@ -256,7 +264,10 @@ export function PlannerDrawer({
                           ))}
                         </div>
 
-                        {!readOnly && <div className="flex flex-wrap items-center gap-2 mt-2">
+                        {item.fromPollId ? (
+                          <AdoptedActions trip={trip} item={item} memberId={currentMember.id}
+                            onEditItem={onEditItem} onCancelProposal={onCancelProposal} />
+                        ) : <div className="flex flex-wrap items-center gap-2 mt-2">
                           <button
                             type="button"
                             data-testid={`set-day-primary-${item.id}`}

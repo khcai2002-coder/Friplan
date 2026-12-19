@@ -63,6 +63,7 @@ interface TravelDeskWorkspaceProps {
   onUpdateTripMeta: (patch: TripMetaUpdatePayload) => void;
   onOpenAddItem: (day: number, place?: PendingSearchPlace) => void;
   onEditItem: (item: ItineraryItem) => void;
+  onCancelProposal: (item: ItineraryItem) => void;
   onToggleItemCompleted: (itemId: string) => void;
   onSetDayPrimaryItem: (day: number, itemId: string) => void;
   onUpdateDailyNote: (day: number, note: string) => void;
@@ -98,6 +99,7 @@ export function TravelDeskWorkspace({
   onUpdateTripMeta,
   onOpenAddItem,
   onEditItem,
+  onCancelProposal,
   onToggleItemCompleted,
   onSetDayPrimaryItem,
   onUpdateDailyNote,
@@ -260,6 +262,7 @@ export function TravelDeskWorkspace({
             onToggleItemCompleted={onToggleItemCompleted}
             onConfirmItem={onConfirmItem}
             onEditItem={onEditItem}
+            onCancelProposal={onCancelProposal}
             onOpenMemoFromMap={() => setActiveDrawer('memo')}
             searchPreview={searchPreview}
             onSelectSearchPlace={trip.status === 'locked' ? undefined : place => {
@@ -301,6 +304,7 @@ export function TravelDeskWorkspace({
         onOpenAddItem={(day) => onOpenAddItem(day ?? (mapDayFilter === 'all' ? 1 : mapDayFilter))}
         onConfirmItem={onConfirmItem}
         onEditItem={onEditItem}
+        onCancelProposal={onCancelProposal}
         onToggleItemCompleted={onToggleItemCompleted}
         onSetDayPrimaryItem={onSetDayPrimaryItem}
         onUpdateDailyNote={onUpdateDailyNote}

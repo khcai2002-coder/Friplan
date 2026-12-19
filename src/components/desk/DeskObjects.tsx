@@ -60,7 +60,10 @@ function PlannerPreview({ trip, mapDayFilter }:
           <div className="min-w-0">
             {stops.length === 0 ? '待安排' : stops.map(stop => (
               <div key={stop.id} className="truncate" title={stop.title}>
-                <time className="tabular-nums">{stop.time}</time> {stop.title}
+                {stop.cancelled ? '已取消 ' : stop.changed ? '已修改 ' : ''}
+                <span className={stop.cancelled ? 'line-through' : ''}>
+                  <time className="tabular-nums">{stop.time}</time> {stop.title}
+                </span>
               </div>
             ))}
           </div>

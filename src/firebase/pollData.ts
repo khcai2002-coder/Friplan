@@ -1,8 +1,8 @@
 import type { QueryDocumentSnapshot } from 'firebase/firestore';
-import type { Member, Poll, PollComment, PollVote } from '../types/trip';
+import type { Member, Poll, PollChange, PollChangeInput, PollComment, PollVote, ProposalFields } from '../types/trip';
 
 type Snapshot = Pick<QueryDocumentSnapshot, 'id' | 'data'>;
-export type PollInput = Omit<Poll, 'id' | 'createdAt' | 'memberCount' | 'proposerId' | 'proposerName'>;
+export type PollInput = ProposalFields;
 export type Author = Pick<Member, 'id' | 'name'>;
 
 function millis(value: unknown): number {
@@ -10,24 +10,44 @@ function millis(value: unknown): number {
     ? value.toMillis() : 0;
 }
 
-export function pollDocToPoll(snapshot: Snapshot): Poll {
+function readProposal(data: ReturnType<Snapshot['data']>): ProposalFields {
   const {
     day = 1, time = '', title = '', location = '', description = '', costName = '', costAmount = 0,
-    currency = 'EUR', lat = 0, lng = 0, category = '其他', proposerUid = '', proposerName = '',
-    memberCount = 1, createdAt,
-  } = snapshot.data({ serverTimestamps: 'estimate' });
+    currency = 'EUR', lat = 0, lng = 0, category = '其他',
+  } = data;
+  return { day, time, title, location, description, costName, costAmount, currency, lat, lng, category };
+}
+
+export function pollDocToPoll(snapshot: Snapshot): Poll {
+  const data = snapshot.data({ serverTimestamps: 'estimate' });
+  const { proposerUid = '', proposerName = '', memberCount = 1, createdAt } = data;
   return {
-    id: snapshot.id, day, time, title, location, description, costName, costAmount, currency, lat, lng,
-    category, proposerId: proposerUid, proposerName, memberCount, createdAt: millis(createdAt),
+    id: snapshot.id, ...readProposal(data), proposerId: proposerUid, proposerName, memberCount, createdAt: millis(createdAt),
   };
 }
 
 export function pollToDocData(input: PollInput, proposer: Author, members: readonly Member[]) {
-  const { day, time, title, location, description, costName = '', costAmount, currency, lat, lng, category } = input;
   return {
-    day, time, title, location, description, costName, costAmount, currency, lat, lng, category,
+    ...readProposal(input),
     proposerUid: proposer.id, proposerName: proposer.name, memberCount: members.length,
   };
+}
+
+export function changeToDocData(author: Author, input: PollChangeInput) {
+  const by = { byUid: author.id, byName: author.name };
+  const { kind } = input;
+  if (kind === 'cancel') return { kind, ...by };
+  if (kind === 'edit') return { kind, ...by, ...readProposal(input) };
+  throw new Error('Invalid poll change');
+}
+
+export function changeDocToChange(snapshot: Snapshot): PollChange {
+  const data = snapshot.data({ serverTimestamps: 'estimate' });
+  const { kind, byUid = '', byName = '', createdAt } = data;
+  const meta = { id: snapshot.id, byUid, byName, createdAt: millis(createdAt) };
+  if (kind === 'cancel') return { kind, ...meta };
+  if (kind === 'edit') return { kind, ...meta, ...readProposal(data) };
+  throw new Error('Invalid poll change');
 }
 
 export function voteDocToVote(snapshot: Snapshot): PollVote {

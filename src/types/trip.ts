@@ -63,6 +63,8 @@ export interface ItineraryItem {
   createdBy: string;
   addedBy?: string;
   fromPollId?: string;
+  changed?: boolean;
+  cancelled?: boolean;
 }
 
 export interface PollComment {
@@ -100,7 +102,18 @@ export interface Poll {
   proposerName: string;
 }
 
+export type ProposalFields = Omit<Poll, 'id' | 'createdAt' | 'memberCount' | 'proposerId' | 'proposerName' | 'icon'>;
+export type PollChangeInput = { kind: 'cancel' } | ({ kind: 'edit' } & ProposalFields);
+export type PollChange = PollChangeInput & {
+  id: string;
+  byUid: string;
+  byName: string;
+  createdAt: number;
+};
+
 export interface LocalPoll extends Poll {
+  changes?: PollChange[];
+  changesPending?: boolean;
   votesPending?: boolean;
   votes: Record<string, PollVote>;
   comments: PollComment[];

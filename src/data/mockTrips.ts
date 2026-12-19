@@ -32,19 +32,20 @@ export const INITIAL_TRIPS: (Omit<Trip, 'polls'> & { polls: LegacyPoll[] })[] = 
         avatarBg: '#B85E47',
         mockEmail: 'xiaolin.demo@friplan.example',
       },
-      {
-        id: 'm-amu',
-        name: '阿木',
-        role: 'friend',
-        avatarBg: '#C98B4B',
-        mockEmail: 'amu.demo@friplan.example',
-      },
+      // The demo role switch picks the first friend. Let them manage their adopted dinner.
       {
         id: 'm-xiaoting',
         name: '晓婷',
         role: 'friend',
         avatarBg: '#5C7756',
         mockEmail: 'xiaoting.demo@friplan.example',
+      },
+      {
+        id: 'm-amu',
+        name: '阿木',
+        role: 'friend',
+        avatarBg: '#C98B4B',
+        mockEmail: 'amu.demo@friplan.example',
       },
       {
         id: 'm-haozi',

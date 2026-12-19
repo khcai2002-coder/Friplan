@@ -1,8 +1,8 @@
 import type { Trip } from '../types/trip';
-import { aggregateBudgetByCurrency, sortItineraryItems } from './tripRules.ts';
+import { aggregateBudgetByCurrency, routeStops } from './tripRules.ts';
 
 export function buildPublicShare(trip: Trip) {
-  const items = sortItineraryItems(trip.items);
+  const items = routeStops(trip.items);
   return {
     title: trip.title,
     destination: trip.destination,
