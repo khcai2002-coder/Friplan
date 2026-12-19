@@ -1,7 +1,7 @@
 import { Check, Paperclip, Plane } from 'lucide-react';
 import type { Member, MemoItem, Trip } from '../../types/trip';
 import {
-  getReceiptPage, getDeskPolls, formatCurrencyAmount, receiptLabel,
+  getReceiptPage, countMyOpenTasks, taskBadgeText, formatCurrencyAmount, receiptLabel,
   getDeskDays,
 } from '../../utils/tripRules';
 import { canTick, memoProgress, ownerIds, isMemoTickedByMember } from '../../utils/todos';
@@ -16,7 +16,6 @@ interface DeskObjectsProps {
   hidden: boolean;
   onOpen: (drawer: NonNullable<DeskDrawerType>) => void;
   onToggleMemo: (memo: MemoItem) => void;
-  onVote: (pollId: string, choice: 'yes' | 'no') => void;
 }
 
 const widgetScroll = 'overflow-y-auto overscroll-contain [scrollbar-width:thin] [scrollbar-color:#96724f_transparent]';
@@ -49,63 +48,34 @@ function ReceiptPreview({ trip, mapDayFilter, onOpen }: Pick<DeskObjectsProps, '
   );
 }
 
-function PlannerPreview({ trip, mapDayFilter, currentMember, onVote }:
-  Pick<DeskObjectsProps, 'trip' | 'mapDayFilter' | 'currentMember' | 'onVote'>) {
+function PlannerPreview({ trip, mapDayFilter }:
+  Pick<DeskObjectsProps, 'trip' | 'mapDayFilter'>) {
   const days = getDeskDays(trip.items, trip.daysCount, mapDayFilter);
-  const pending = getDeskPolls(trip.polls, mapDayFilter, currentMember.id);
   return (
-    <>
-      <ol aria-label="每日行程" tabIndex={0}
-        className={`${widgetScroll} text-xs lg:text-sm min-h-[27px] ${pending.length ? 'max-h-[54px] lg:max-h-[round(down,12dvh,27px)]' : ''}`}>
-        {days.map(({ day, stops }) => (
-          <li key={day} className="flex gap-2 leading-[27px]">
-            {mapDayFilter === 'all' && <span className="shrink-0 font-bold text-terracotta-dark">Day {day}</span>}
-            <div className="min-w-0">
-              {stops.length === 0 ? '待安排' : stops.map(stop => (
-                <div key={stop.id} className="truncate" title={stop.title}>
-                  <time className="tabular-nums">{stop.time}</time> {stop.title}
-                </div>
-              ))}
-            </div>
-          </li>
-        ))}
-      </ol>
-      {pending.length > 0 && (
-        <div className={`${widgetScroll} border-t border-dashed border-espresso/30 mt-1 min-h-[73px] max-h-[145px] text-xs lg:text-sm`}>
-          {pending.map(poll => (
-            <fieldset key={poll.id} disabled={trip.status === 'locked'} className="min-w-0 min-h-[72px] pt-1">
-              <legend className="w-full truncate leading-6" title={poll.title}>
-                <span className="font-bold text-terracotta-dark">待投票 · D{poll.day} </span>{poll.title}
-              </legend>
-              <div className="flex gap-1">
-                {(['yes', 'no'] as const).map(choice => {
-                  const yes = choice === 'yes';
-                  const votes = yes ? poll.yesVoterIds : poll.noVoterIds;
-                  return (
-                    <button key={choice} type="button"
-                      onClick={() => onVote(poll.id, choice)}
-                      className={`flex-1 min-w-11 min-h-11 rounded-lg border font-bold cursor-pointer disabled:cursor-not-allowed
-                        hover:underline focus-visible:-outline-offset-2 ${yes
-                          ? 'bg-[#edf3e7] text-[#385334] border-sage'
-                          : 'bg-cream text-terracotta-dark border-kraft'}`}>
-                      {yes ? '赞成' : '反对'} {votes.length}
-                    </button>
-                  );
-                })}
+    <ol aria-label="每日行程" tabIndex={0}
+      className={`${widgetScroll} text-xs lg:text-sm min-h-[27px]`}>
+      {days.map(({ day, stops }) => (
+        <li key={day} className="flex gap-2 leading-[27px]">
+          {mapDayFilter === 'all' && <span className="shrink-0 font-bold text-terracotta-dark">Day {day}</span>}
+          <div className="min-w-0">
+            {stops.length === 0 ? '待安排' : stops.map(stop => (
+              <div key={stop.id} className="truncate" title={stop.title}>
+                <time className="tabular-nums">{stop.time}</time> {stop.title}
               </div>
-            </fieldset>
-          ))}
-        </div>
-      )}
-    </>
+            ))}
+          </div>
+        </li>
+      ))}
+    </ol>
   );
 }
 
-export function DeskObjects({ trip, mapDayFilter, currentMember, desktop, hidden, onOpen, onToggleMemo, onVote }: DeskObjectsProps) {
+export function DeskObjects({ trip, mapDayFilter, currentMember, desktop, hidden, onOpen, onToggleMemo }: DeskObjectsProps) {
   const meta = getTicketCountryMeta(trip.destination);
   const memos = trip.memos.filter(m => m.scope === 'public');
   const mine = memos.filter(m => ownerIds(m, trip.members).includes(currentMember.id));
   const done = mine.filter(m => isMemoTickedByMember(m, currentMember.id)).length;
+  const openTasks = countMyOpenTasks(trip, currentMember.id, trip.polls, memos);
   const scope = mapDayFilter === 'all' ? '全部' : `Day ${mapDayFilter}`;
   const objects = [
     {
@@ -138,6 +108,12 @@ export function DeskObjects({ trip, mapDayFilter, currentMember, desktop, hidden
       id: 'memo', title: 'Memo', label: '备忘录',
       style: 'lg:top-6 lg:right-6 memo-sticky-paper memo-curled-corner rotate-1 [--desk-tilt:3deg] rounded-sm',
       detail: <>
+        {openTasks > 0 && (
+          <span className="absolute -top-2 -right-1 min-w-5 rounded-full bg-red-700 px-1 text-center text-xs leading-5 font-bold text-white">
+            <span aria-hidden="true">{taskBadgeText(openTasks)}</span>
+            <span className="sr-only">{openTasks} 件待办</span>
+          </span>
+        )}
         <Paperclip aria-hidden className="absolute -top-2 left-2 size-5 lg:size-7 -rotate-45" />
         <Check aria-hidden className="inline size-4 mr-1 text-[#385334]" />
         我已完成 {done}/{mine.length}
@@ -201,7 +177,7 @@ export function DeskObjects({ trip, mapDayFilter, currentMember, desktop, hidden
               })}
             </div>
           )}
-          {id === 'planner' && <PlannerPreview key={scope} trip={trip} mapDayFilter={mapDayFilter} currentMember={currentMember} onVote={onVote} />}
+          {id === 'planner' && <PlannerPreview key={scope} trip={trip} mapDayFilter={mapDayFilter} />}
         </div>
       ) : (
         <button key={id} type="button" data-testid={`${desktop ? 'desk-object' : 'mobile-edge'}-${id}`}

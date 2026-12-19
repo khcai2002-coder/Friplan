@@ -1,3 +1,4 @@
+import { canTick, isMemoTickedByMember } from './todos.ts';
 import { buildAdoptedItem, evaluatePoll, presentPoll } from './polls.ts';
 export { getMajorityThreshold } from './polls.ts';
 import { groupCosts, splitPerPerson } from './money.ts';
@@ -368,6 +369,20 @@ export function getDeskPolls(polls: PollProposal[], day: number | 'all', memberI
     poll.status === 'active' && (day === 'all' || poll.day === day) &&
     !poll.yesVoterIds.includes(memberId) && !poll.noVoterIds.includes(memberId)
   );
+}
+
+export function countMyOpenTasks(
+  trip: Pick<Trip, 'status'>, memberId: string, polls: Trip['polls'], memos: Trip['memos']
+): number {
+  if (trip.status === 'locked') return 0;
+  const openMemos = memos.filter(memo =>
+    memo.scope === 'public' && canTick(memo, memberId, trip.status) && !isMemoTickedByMember(memo, memberId)
+  );
+  return getDeskPolls(polls, 'all', memberId).length + openMemos.length;
+}
+
+export function taskBadgeText(count: number): string {
+  return count === 0 ? '' : count > 9 ? '9+' : String(count);
 }
 
 export function getDeskDays(items: ItineraryItem[], daysCount: number, day: number | 'all') {

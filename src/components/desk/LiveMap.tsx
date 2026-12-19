@@ -31,7 +31,7 @@ interface LiveMapProps {
   onToggleItemCompleted: (itemId: string) => void;
   onConfirmItem: (item: ItineraryItem) => void;
   onEditItem: (item: ItineraryItem) => void;
-  onOpenPollFromMap?: () => void;
+  onOpenMemoFromMap?: () => void;
   searchPreview?: Place;
   onSelectSearchPlace?: (place: Place) => void;
   dimmed?: boolean;
@@ -202,7 +202,7 @@ export function LocationPicker({ point, zoom, onPick }: {
 
 export function LiveMap({
   trip, role, memberId, mapDayFilter, onChangeMapDayFilter, selectedItemId, onSelectItem,
-  onToggleItemCompleted, onConfirmItem, onEditItem, onOpenPollFromMap, searchPreview, onSelectSearchPlace, dimmed, variant,
+  onToggleItemCompleted, onConfirmItem, onEditItem, onOpenMemoFromMap, searchPreview, onSelectSearchPlace, dimmed, variant,
 }: LiveMapProps) {
   const { container, engine, diagram } = usePaperMap(true);
   const note = useRef<HTMLDivElement>(null);
@@ -325,7 +325,7 @@ export function LiveMap({
             aria-label={`${label} Day ${item.day} · ${item.title}${done ? ' 已打卡' : tentative ? ' 待定' : ''}`}
             data-testid={`map-marker-${idx + 1}`} data-day={item.day}
             onClick={() => {
-              if (poll) onOpenPollFromMap?.();
+              if (poll) onOpenMemoFromMap?.();
               else if (overview) onChangeMapDayFilter(item.day);
               else onSelectItem(active ? null : item.id);
             }}

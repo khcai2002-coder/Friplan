@@ -11,7 +11,6 @@ export type DeskDrawerType = 'boarding' | 'receipt' | 'memo' | 'planner' | null;
 
 interface DeskModuleDrawersProps {
   activeDrawer: DeskDrawerType;
-  plannerInitialMode?: 'schedule' | 'polls';
   trip: Trip;
   role: UserRole;
   currentMember: Member;

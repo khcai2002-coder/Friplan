@@ -493,9 +493,9 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
         .then(async pollId => {
           try {
             await data.castVote(activeTrip.id, pollId, currentMember.id, 'yes');
-            showToast('已发起 24 小时投票，可在计划本「讨论」中查看');
+            showToast('已发起 24 小时投票，可在「备忘录」中查看');
           } catch {
-            showToast('提议已创建，自动赞成失败，请在「讨论」中投票');
+            showToast('提议已创建，自动赞成失败，请在「备忘录」中投票');
           }
         })
         .catch(() => showToast('发起投票失败，请稍后重试'));
@@ -518,7 +518,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       return applyPollVote(next, poll.id, currentMember.id, 'yes', now).trip;
     });
     setItemModalState((s) => ({ ...s, open: false }));
-    showToast(`已发起 24 小时投票「${proposal.title}」，可在计划本「投票」标签查看`);
+    showToast(`已发起 24 小时投票「${proposal.title}」，可在「备忘录」查看`);
   };
 
   const handleToggleItemCompleted = (itemId: string) => {

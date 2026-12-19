@@ -17,6 +17,8 @@ import {
   getMapDisplayItems,
   getDeskDays,
   getDeskPolls,
+  countMyOpenTasks,
+  taskBadgeText,
   getPlannerDays,
   getPublicMemoDoneMembers,
   getTimelineProgress,
@@ -565,7 +567,7 @@ test('demo creator starts with one yes and can replace it with no while active',
   assert.equal(changed.polls[0].status, 'rejected');
 });
 
-test('desk shows all pending polls in scope including own proposals unless already voted', () => {
+test('pending poll filter includes all open polls in scope including own proposals unless already voted', () => {
   const poll = sampleTrip.polls[0];
   const other = { ...poll, id: 'other', day: 1 };
   const mine = { ...poll, id: 'mine', proposerId: 'u1' };
@@ -593,4 +595,42 @@ test('switching map anchors requires edit rights on both stops and leaves other 
   const own = { ...trip, items: [{ ...old, addedBy: 'b' }, target, other] };
   assert.deepEqual(dayPrimaryChanges(own, target, 'friend', 'b'), changes);
   assert.deepEqual(dayPrimaryChanges({ ...trip, items: [target, other] }, target, 'friend', 'b'), [changes[1]]);
+});
+
+test('memo badge counts unvoted active polls across days and excludes either vote', () => {
+  const poll = sampleTrip.polls[0];
+  for (const vote of [{ yesVoterIds: ['u1'] }, { noVoterIds: ['u1'] }]) {
+    const polls = [poll, { ...poll, id: 'second', day: 1, ...vote }];
+    assert.equal(countMyOpenTasks(sampleTrip, 'u1', polls, []), 1);
+  }
+});
+
+test('memo badge adds only my unticked public tasks, including all-member tasks', () => {
+  const all = { ...sampleTrip.memos[0], ownerMode: 'all' as const };
+  const mine = { ...all, ownerMode: 'some' as const, ownerIds: ['u1', 'u2'] };
+  const count = (memo: Trip['memos'][number]) => countMyOpenTasks(sampleTrip, 'u1', [], [memo]);
+  assert.equal(count(mine), 1);
+  assert.equal(count({ ...mine, ownerIds: ['u2'] }), 0);
+  assert.equal(count(all), 1);
+  assert.equal(count({ ...mine, doneBy: ['u1'] }), 0);
+  assert.equal(count({ ...mine, derived: true }), 0);
+  assert.equal(count(sampleTrip.memos[1]), 0);
+});
+
+test('resolved and loading polls never count, and locking hides all tasks', () => {
+  const poll = sampleTrip.polls[0];
+  for (const status of ['adopted', 'rejected', 'expired', 'loading'] as const) {
+    assert.equal(countMyOpenTasks(sampleTrip, 'u1', [{ ...poll, status }], []), 0);
+  }
+  assert.equal(countMyOpenTasks({ status: 'locked' }, 'u1', [poll], sampleTrip.memos), 0);
+  assert.equal(taskBadgeText(0), '');
+});
+
+test('memo badge caps only the displayed count above nine', () => {
+  const memos = Array.from({ length: 11 }, (_, i) => ({ ...sampleTrip.memos[0], id: String(i) }));
+  const total = countMyOpenTasks(sampleTrip, 'u1', [sampleTrip.polls[0]], memos);
+  assert.equal(total, 12);
+  assert.equal(taskBadgeText(total), '9+');
+  assert.equal(taskBadgeText(9), '9');
+  assert.equal(taskBadgeText(10), '9+');
 });
