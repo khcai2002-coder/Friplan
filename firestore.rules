@@ -67,7 +67,7 @@ service cloud.firestore {
           let item = request.resource.data;
           return item.keys().hasOnly([
             'day', 'time', 'title', 'location', 'description', 'costName', 'costAmount', 'currency',
-            'lat', 'lng', 'category', 'completed', 'pending', 'addedBy', 'createdAt', 'isDayPrimary'
+            'lat', 'lng', 'category', 'completed', 'pending', 'pendingNote', 'addedBy', 'createdAt', 'isDayPrimary'
           ])
             && item.day is int && item.time is string && item.title is string
             && item.location is string && item.description is string
@@ -75,7 +75,8 @@ service cloud.firestore {
             && item.costAmount is number && item.currency is string
             && item.lat is number && item.lng is number && item.category is string
             && (!('isDayPrimary' in item) || item.isDayPrimary is bool)
-            && item.completed is bool && item.pending is bool && item.createdAt is timestamp;
+            && item.completed is bool && item.pending is bool && item.createdAt is timestamp
+            && (!('pendingNote' in item) || (item.pending && item.pendingNote is string && item.pendingNote.size() <= 120));
         }
 
         allow read: if isMember(tripId);

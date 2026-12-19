@@ -13,6 +13,8 @@ export function MemoDrawer({
   shell,
   trip,
   currentMember,
+  onFocusMapItem,
+  onClose,
   onToggleMemo,
   onAddMemo,
   onDeleteMemo,
@@ -53,6 +55,31 @@ export function MemoDrawer({
       : '全部';
     const tickedByMe = isMemoTickedByMember(memo, currentMember.id);
     const { doneMembers, label, complete } = memoProgress(memo, trip.members);
+    const { sourceItemId, stopDetails } = memo;
+    if (memo.derived && sourceItemId && stopDetails) {
+      const { day, time, location, pendingNote } = stopDetails;
+      return (
+        <details key={memo.id} data-testid={`memo-drawer-row-${memo.id}`}
+          className="rounded-lg p-1.5 text-xs text-[#49382C] break-words open:bg-[#FBF7EE]/60">
+          <summary className="min-h-11 cursor-pointer font-semibold">
+            <span className={complete ? 'line-through text-[#5A6D55]' : ''}>{memo.text}</span>
+            <span data-testid={`memo-drawer-progress-${memo.id}`}
+              className="block mt-1 text-[10px] text-[#5C7756]">{label} · 负责：{owners}</span>
+          </summary>
+          <div className="space-y-1 leading-relaxed">
+            {!complete && <p>要确认：{pendingNote || '未填写'}</p>}
+            <p>第 {day} 天 · {time || '时间待定'} · {location || '地点待定'}</p>
+            <button type="button" className="min-h-11 px-3 rounded-lg bg-[#49382C] text-[#FBF7EE] cursor-pointer"
+              onClick={() => {
+                onFocusMapItem(sourceItemId, day);
+                onClose();
+              }}>
+              在地图上查看
+            </button>
+          </div>
+        </details>
+      );
+    }
     return (
       <div
         key={memo.id}

@@ -50,7 +50,8 @@ export function isPublicMemoFullyDone(memo: MemoItem, members: Member[]) {
   return memo.scope === 'private' ? !!memo.completed : memoProgress(memo, members).complete;
 }
 
-type Stop = Pick<ItineraryItem, 'id' | 'title' | 'confirmed' | 'wasPending' | 'addedBy' | 'createdBy'>;
+type Stop = Pick<ItineraryItem, 'id' | 'title' | 'confirmed' | 'wasPending' | 'addedBy' | 'createdBy'
+  | 'pendingNote' | 'day' | 'time' | 'location'>;
 
 export function pendingTodos(items: Stop[], members: Member[] = []): MemoItem[] {
   return items.filter(item => item.confirmed === false || item.wasPending).map(item => {
@@ -60,6 +61,10 @@ export function pendingTodos(items: Stop[], members: Member[] = []): MemoItem[] 
       id: `pending-${item.id}`, text: `确认「${item.title}」`, scope: 'public',
       ownerMode: 'some', ownerIds: [creator], createdBy: creator,
       derived: true, sourceItemId: item.id, doneBy: item.confirmed === false ? [] : [creator],
+      stopDetails: {
+        day: item.day, time: item.time, location: item.location,
+        pendingNote: item.confirmed === false ? item.pendingNote : undefined,
+      },
     };
   });
 }

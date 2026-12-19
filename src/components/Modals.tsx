@@ -345,6 +345,7 @@ export function AddOrEditItemModal({
   const [confirmed, setConfirmed] = useState<boolean>(
     initialItem?.confirmed !== false
   );
+  const [pendingNote, setPendingNote] = useState(initialItem?.pendingNote ?? '');
   const [description, setDescription] = useState(initialItem?.description ?? '');
   const [error, setError] = useState('');
 
@@ -401,6 +402,7 @@ export function AddOrEditItemModal({
         id: initialItem?.id,
         completed: initialItem?.completed ?? false,
         confirmed,
+        pendingNote: confirmed ? undefined : pendingNote.trim() || undefined,
         isDayPrimary: initialItem?.isDayPrimary,
       });
     }
@@ -663,11 +665,26 @@ export function AddOrEditItemModal({
             <input
               type="checkbox"
               checked={!confirmed}
-              onChange={(event) => setConfirmed(!event.target.checked)}
+              onChange={(event) => {
+                setConfirmed(!event.target.checked);
+                if (!event.target.checked) setPendingNote('');
+              }}
               className="size-4 accent-[#B85E47]"
             />
             <span className="text-xs font-semibold text-[#49382C]">待确认</span>
             <span className="text-[11px] text-[#7C6552]">在地图和日程中半透明显示</span>
+          </label>
+        )}
+
+        {!confirmed && (mode === 'edit' || submitMode === 'direct') && (
+          <label className="block text-xs font-semibold text-[#49382C]">
+            要确认什么（例：营业时间、是否订位）
+            <input
+              maxLength={120}
+              value={pendingNote}
+              onChange={event => setPendingNote(event.target.value)}
+              className="mt-1 w-full min-h-11 rounded-xl bg-[#F5EDDC]/80 border border-[#D8C4A4] px-3 text-sm"
+            />
           </label>
         )}
 

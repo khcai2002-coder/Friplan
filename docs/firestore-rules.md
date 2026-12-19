@@ -55,6 +55,7 @@ with the indicated UID and real test document IDs. Playground writes are simulat
 ## Stop checks
 
 1. On active trip Y, A adds a pending stop. Before joining Y, B cannot read or list its stops.
+   The stop allowlist permits optional `pendingNote` only when `pending == true`. Allow strings up to 120 characters on create and edit. Deny 121 characters, non-strings and notes on confirmed stops. Check that confirming removes the field.
 2. B joins Y and adds a confirmed stop. Both sessions show both names and pending states live and after refresh.
 3. B edits their stop and toggles completion on A's. Deny B editing A's title, combining a title edit with completion, or deleting A's stop.
 4. Allow creates and edits with `costName` omitted, empty or exactly 40 characters. Deny a 41-character name, a number or null. Check that B can toggle completion on A's older stop without adding `costName`, but cannot change its cost name. Deny creates with a forged author or extra field. Deny changing the author or creation timestamp even as A.

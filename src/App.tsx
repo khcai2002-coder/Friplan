@@ -462,6 +462,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
             trip.items.map((it) =>
               it.id === payload.id
                 ? { ...it, ...payload, id: it.id, createdBy: it.createdBy, addedBy: it.addedBy,
+                    pendingNote: payload.confirmed === false ? payload.pendingNote : undefined,
                     wasPending: it.wasPending || it.confirmed === false }
                 : it
             )

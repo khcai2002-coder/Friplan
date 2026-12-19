@@ -55,6 +55,7 @@ export interface ItineraryItem {
   completed?: boolean;
   /** False for tentative/unconfirmed stops (renders semi-transparent sticker) */
   confirmed?: boolean;
+  pendingNote?: string;
   /** Demo history for confirmed stops that previously needed confirmation. */
   wasPending?: boolean;
   /** When true, represents this Day in the "All Days" map overview */
@@ -125,6 +126,7 @@ export interface MemoItem extends Partial<MemoOwners> {
   createdBy?: string;
   createdAt?: number;
   sourceItemId?: string;
+  stopDetails?: Pick<ItineraryItem, 'day' | 'time' | 'location' | 'pendingNote'>;
   derived?: boolean;
   id: string;
   text: string;
