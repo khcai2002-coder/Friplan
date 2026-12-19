@@ -3,6 +3,8 @@ import type {
   ItineraryIconKey,
   ItineraryItem,
   Member,
+  MemoItem,
+  MemoOwners,
   Trip,
   UserRole,
 } from '../types/trip';
@@ -67,14 +69,14 @@ interface TravelDeskWorkspaceProps {
   onOpenNewPoll: () => void;
   onVote: (pollId: string, choice: 'yes' | 'no') => void;
   onAddComment: (pollId: string, content: string) => void;
-  onToggleMemo: (memoId: string) => void;
+  onToggleMemo: (memo: MemoItem) => void;
   onAddMemo: (
     scope: 'public' | 'private',
     text: string,
-    assigneeId?: string,
+    owners: MemoOwners,
     reminderTime?: string
   ) => void;
-  onDeletePrivateMemo: (memoId: string) => void;
+  onDeleteMemo: (memo: MemoItem) => void;
 }
 
 export function TravelDeskWorkspace({
@@ -104,7 +106,7 @@ export function TravelDeskWorkspace({
   onAddComment,
   onToggleMemo,
   onAddMemo,
-  onDeletePrivateMemo,
+  onDeleteMemo,
 }: TravelDeskWorkspaceProps) {
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 64rem)').matches);
@@ -321,7 +323,7 @@ export function TravelDeskWorkspace({
         onAddComment={onAddComment}
         onToggleMemo={onToggleMemo}
         onAddMemo={onAddMemo}
-        onDeletePrivateMemo={onDeletePrivateMemo}
+        onDeleteMemo={onDeleteMemo}
       />
     </div>
   );

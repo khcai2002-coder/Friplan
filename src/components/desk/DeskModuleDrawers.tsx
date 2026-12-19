@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo } from 'react';
 import { X } from 'lucide-react';
-import type { ItineraryItem, Member, Trip, UserRole } from '../../types/trip';
+import type { ItineraryItem, Member, MemoItem, MemoOwners, Trip, UserRole } from '../../types/trip';
 import type { TripMetaUpdatePayload } from '../TravelDeskWorkspace';
 import { BoardingPassDrawer } from './drawers/BoardingPassDrawer';
 import { ReceiptDrawer } from './drawers/ReceiptDrawer';
@@ -36,14 +36,14 @@ interface DeskModuleDrawersProps {
   onOpenNewPoll: () => void;
   onVote: (pollId: string, choice: 'yes' | 'no') => void;
   onAddComment: (pollId: string, content: string) => void;
-  onToggleMemo: (memoId: string) => void;
+  onToggleMemo: (memo: MemoItem) => void;
   onAddMemo: (
     scope: 'public' | 'private',
     text: string,
-    assigneeId?: string,
+    owners: MemoOwners,
     reminderTime?: string
   ) => void;
-  onDeletePrivateMemo: (memoId: string) => void;
+  onDeleteMemo: (memo: MemoItem) => void;
 }
 
 export interface DrawerProps extends DeskModuleDrawersProps {

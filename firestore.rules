@@ -88,6 +88,70 @@ service cloud.firestore {
         allow delete: if activeMember() && canManage();
       }
 
+      function validMemoFields(m) {
+        return m.text is string && m.text.size() <= 200 && m.get('reminderTime', '') is string;
+      }
+
+      match /memos/{memoId} {
+        function validOwners(ids) {
+          // Rules cannot iterate a list. Check each possible UID up to the limit.
+          return ids is list && ids.size() <= 20
+            && (ids.size() <= 0 || ids[0] is string) && (ids.size() <= 1 || ids[1] is string)
+            && (ids.size() <= 2 || ids[2] is string) && (ids.size() <= 3 || ids[3] is string)
+            && (ids.size() <= 4 || ids[4] is string) && (ids.size() <= 5 || ids[5] is string)
+            && (ids.size() <= 6 || ids[6] is string) && (ids.size() <= 7 || ids[7] is string)
+            && (ids.size() <= 8 || ids[8] is string) && (ids.size() <= 9 || ids[9] is string)
+            && (ids.size() <= 10 || ids[10] is string) && (ids.size() <= 11 || ids[11] is string)
+            && (ids.size() <= 12 || ids[12] is string) && (ids.size() <= 13 || ids[13] is string)
+            && (ids.size() <= 14 || ids[14] is string) && (ids.size() <= 15 || ids[15] is string)
+            && (ids.size() <= 16 || ids[16] is string) && (ids.size() <= 17 || ids[17] is string)
+            && (ids.size() <= 18 || ids[18] is string) && (ids.size() <= 19 || ids[19] is string);
+        }
+
+        function validMemo(m) {
+          return m.keys().hasOnly(['text', 'ownerMode', 'ownerIds', 'createdBy', 'createdAt', 'reminderTime'])
+            && validMemoFields(m) && validOwners(m.ownerIds)
+            && (m.ownerMode == 'all' || (m.ownerMode == 'some' && m.ownerIds.size() > 0))
+            && m.createdBy == request.auth.uid && m.createdAt == request.time;
+        }
+
+        function canManage() {
+          return resource.data.createdBy == request.auth.uid
+            || get(/databases/$(database)/documents/trips/$(tripId)).data.organizerUid == request.auth.uid;
+        }
+
+        allow read: if isMember(tripId);
+        allow create: if activeMember() && validMemo(request.resource.data);
+        allow update: if activeMember() && canManage() && validMemoFields(request.resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text']);
+        allow delete: if activeMember() && canManage();
+
+        match /done/{uid} {
+          function canTick() {
+            let memo = get(/databases/$(database)/documents/trips/$(tripId)/memos/$(memoId)).data;
+            return uid == request.auth.uid && (memo.ownerMode == 'all' || uid in memo.ownerIds);
+          }
+
+          allow read: if isMember(tripId);
+          allow create: if activeMember() && canTick()
+            && request.resource.data.keys().hasOnly(['doneAt']) && request.resource.data.doneAt == request.time;
+          allow delete: if activeMember() && canTick();
+        }
+      }
+
+      match /privateMemos/{uid}/items/{id} {
+        function validPrivateMemo(m) {
+          return m.keys().hasOnly(['text', 'completed', 'reminderTime', 'createdAt'])
+            && validMemoFields(m) && m.completed is bool;
+        }
+
+        allow read, delete: if isMember(tripId) && uid == request.auth.uid;
+        allow create: if activeMember() && uid == request.auth.uid && validPrivateMemo(request.resource.data)
+          && request.resource.data.createdAt == request.time;
+        allow update: if activeMember() && uid == request.auth.uid && validPrivateMemo(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt;
+      }
+
       match /polls/{pollId} {
         function validPoll() {
           let p = request.resource.data;
