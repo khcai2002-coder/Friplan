@@ -7,6 +7,7 @@ import type {
   LegacyPoll,
   LocalPoll,
   ScreenId,
+  MemoItem,
   MemoOwners,
   Trip,
   UserRole,
@@ -27,7 +28,7 @@ import { LoginTripListScreen } from './components/LoginTripListScreen';
 import { parseJoinHash } from './utils/invite';
 import { isRealMode } from './firebase/config';
 import { useAuth } from './firebase/AuthProvider';
-import { pendingTodos, toggleMemoForMember } from './utils/todos';
+import { canTick, isMemoTickedByMember, pendingTodos, toggleMemoForMember } from './utils/todos';
 import { nextCompletion } from './utils/tripRules';
 import {
   TravelDeskWorkspace,
@@ -160,8 +161,8 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
         return incoming.map(trip => {
           const old = local.get(trip.id);
           if (!old) return trip;
-          const { items, polls, memos, dailyNotes } = old;
-          return { ...trip, items, polls, memos, dailyNotes };
+          const { items, polls, dailyNotes } = old;
+          return { ...trip, items, polls, dailyNotes };
         });
       });
     }, () => setToast('无法读取行程，请稍后重试'));
@@ -227,7 +228,14 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     function replaceItems(items: ItineraryItem[]) {
       setTrips(previous => previous.map(trip => {
         if (trip.id !== openTripId) return trip;
-        return { ...trip, items: sortItineraryItems(items) };
+        // Firestore only stores the current pending flag. Remember transitions
+        // observed on this trip so confirmation moves the derived note to Done.
+        const previouslyPending = new Set(trip.items
+          .filter(item => item.confirmed === false || item.wasPending)
+          .map(item => item.id));
+        const stops = items.map(item => previouslyPending.has(item.id)
+          ? { ...item, wasPending: true } : item);
+        return { ...trip, items: sortItineraryItems(stops) };
       }));
     }
     return data.subscribeItems(openTripId, replaceItems, () => {
@@ -248,6 +256,20 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       setPollError(undefined);
     };
   }, [data, openTripId, uid]);
+
+  const [memoSnapshot, setMemoSnapshot] = useState<{ tripId: string; uid: string; rows: MemoItem[] }>();
+  useEffect(() => {
+    if (!data || !openTripId || !uid) return;
+    const stop = data.subscribeMemos(openTripId, uid, rows => {
+      setMemoSnapshot({ tripId: openTripId, uid, rows });
+    }, code => setToast(`便签同步失败（${code}）`));
+    return () => {
+      stop();
+      setMemoSnapshot(undefined);
+    };
+  }, [data, openTripId, uid]);
+  const deskMemos = !isRealMode ? activeTrip?.memos
+    : memoSnapshot?.tripId === openTripId && memoSnapshot.uid === uid ? memoSnapshot.rows : [];
 
   // Only persisted stops can be edited, deleted, checked in or made primary.
   const editingItem = selectedTrip?.items.find(item => item.id === itemModalState.editingItem?.id);
@@ -616,14 +638,28 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     });
   };
 
-  const handleToggleMemo = (memoId: string) => {
+  const memoWriteFailed = (error: unknown) => {
+    const code = error instanceof Object && 'code' in error ? error.code : 'unknown';
+    showToast(`便签操作失败（${code}）`);
+  };
+
+  const handleToggleMemo = (memo: MemoItem) => {
     if (!currentMember) return;
+    if (isRealMode) {
+      if (!data || !uid || !canTick(memo, uid, activeTrip.status)) return;
+      const done = !isMemoTickedByMember(memo, uid);
+      const write = memo.scope === 'private'
+        ? data.setPrivateMemoCompleted(activeTrip.id, memo.id, uid, done)
+        : data.setMemoDone(activeTrip.id, memo.id, uid, done);
+      write.catch(memoWriteFailed);
+      return;
+    }
     updateActiveTrip((trip) => {
       if (trip.status === 'locked') return trip;
       return {
         ...trip,
         memos: trip.memos.map((m) =>
-          m.id === memoId ? toggleMemoForMember(m, currentMember.id, trip.status) : m
+          m.id === memo.id ? toggleMemoForMember(m, currentMember.id, trip.status) : m
         ),
       };
     });
@@ -636,6 +672,14 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     reminderTime?: string
   ) => {
     if (!currentMember) return;
+    if (isRealMode) {
+      if (!data || !uid || activeTrip.status !== 'active') return;
+      const write = scope === 'private'
+        ? data.createPrivateMemo(activeTrip.id, { text, reminderTime }, uid)
+        : data.createMemo(activeTrip.id, { text, reminderTime, ...owners }, uid);
+      write.catch(memoWriteFailed);
+      return;
+    }
     updateActiveTrip((trip) => {
       if (trip.status === 'locked') return trip;
       return {
@@ -667,12 +711,24 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     showToast(scope === 'public' ? '已贴上公开便利贴' : '已保存私密便利贴（仅自己可见）');
   };
 
-  const handleDeletePrivateMemo = (memoId: string) => {
+  const handleDeleteMemo = (memo: MemoItem) => {
+    if (memo.derived) return;
+    if (isRealMode) {
+      if (!data || !uid || !currentMember) return;
+      if (memo.scope === 'private' && memo.ownerId === uid) {
+        data.deletePrivateMemo(activeTrip.id, memo.id, uid).catch(memoWriteFailed);
+      } else if (memo.scope === 'public' && activeTrip.status === 'active' &&
+        (memo.createdBy === uid || role === 'organizer')) {
+        data.deleteMemo(activeTrip.id, memo.id).catch(memoWriteFailed);
+      }
+      return;
+    }
+    if (memo.scope !== 'private') return;
     updateActiveTrip((trip) => {
       if (trip.status === 'locked') return trip;
       return {
         ...trip,
-        memos: trip.memos.filter((m) => m.id !== memoId),
+        memos: trip.memos.filter((m) => m.id !== memo.id),
       };
     });
   };
@@ -753,9 +809,9 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
 
       {screen === 'P2' && currentMember && role && (
         <TravelDeskWorkspace
-          trip={isRealMode ? activeTrip : {
+          trip={{
             ...activeTrip,
-            memos: [...activeTrip.memos, ...pendingTodos(activeTrip.items, activeTrip.members)],
+            memos: [...deskMemos, ...pendingTodos(activeTrip.items, activeTrip.members)],
           }}
           searchPreview={itemModalState.open ? itemModalState.initialPlace : undefined}
           isEditingItem={itemModalState.open && itemModalState.mode === 'edit'}
@@ -810,7 +866,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           onAddComment={handleAddComment}
           onToggleMemo={handleToggleMemo}
           onAddMemo={handleAddMemo}
-          onDeletePrivateMemo={handleDeletePrivateMemo}
+          onDeleteMemo={handleDeleteMemo}
         />
       )}
 

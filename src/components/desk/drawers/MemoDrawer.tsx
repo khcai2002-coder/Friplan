@@ -6,6 +6,7 @@ import {
   isPublicMemoFullyDone,
 } from '../../../utils/todos';
 import type { MemoItem } from '../../../types/trip';
+import { isRealMode } from '../../../firebase/config';
 import type { DrawerProps } from '../DeskModuleDrawers';
 
 export function MemoDrawer({
@@ -14,7 +15,7 @@ export function MemoDrawer({
   currentMember,
   onToggleMemo,
   onAddMemo,
-  onDeletePrivateMemo,
+  onDeleteMemo,
 }: DrawerProps) {
   // Memo add bar states
   const [newMemoScope, setNewMemoScope] = useState<'public' | 'private'>('public');
@@ -24,6 +25,11 @@ export function MemoDrawer({
 
   useEffect(() => {
     setSelected([]);
+    if (isRealMode) {
+      setNewMemoText('');
+      setNewMemoReminder('');
+      setNewMemoScope('public');
+    }
   }, [currentMember.id, trip.id]);
 
   if (!shell) return null;
@@ -57,7 +63,7 @@ export function MemoDrawer({
           <button
             type="button"
             data-testid={`memo-drawer-toggle-${memo.id}`}
-            onClick={() => onToggleMemo(memo.id)}
+            onClick={() => onToggleMemo(memo)}
             aria-pressed={tickedByMe}
             aria-label={`${tickedByMe ? '取消我的勾选' : '勾选我的完成'}：${memo.text}`}
             className={`mt-0.5 w-4 h-4 rounded-[4px] border-2 flex items-center justify-center shrink-0 cursor-pointer transition-colors disabled:opacity-50 ${
@@ -105,6 +111,14 @@ export function MemoDrawer({
             )}
           </div>
         </div>
+        {isRealMode && !isLocked && !memo.derived &&
+          (memo.createdBy === currentMember.id || currentMember.role === 'organizer') && (
+          <button type="button" onClick={() => onDeleteMemo(memo)}
+            aria-label={`删除公开待办：${memo.text}`}
+            className="p-2 text-[#705C4E] hover:text-[#B85E47] cursor-pointer">
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        )}
       </div>
     );
   };
@@ -229,7 +243,7 @@ export function MemoDrawer({
                   <button
                     type="button"
                     disabled={isLocked}
-                    onClick={() => onToggleMemo(memo.id)}
+                    onClick={() => onToggleMemo(memo)}
                     className={`mt-0.5 w-4 h-4 rounded-[4px] border flex items-center justify-center shrink-0 cursor-pointer ${
                       memo.completed
                         ? 'bg-[#4C6D73] border-[#4C6D73] text-[#FBF7EE]'
@@ -255,10 +269,10 @@ export function MemoDrawer({
                       </span>
                     )}
                   </div>
-                  {!isLocked && (
+                  {(isRealMode || !isLocked) && (
                     <button
                       type="button"
-                      onClick={() => onDeletePrivateMemo(memo.id)}
+                      onClick={() => onDeleteMemo(memo)}
                       aria-label="删除私密备忘"
                       className="p-1 text-[#5A757A] hover:text-[#B85E47] cursor-pointer"
                     >
@@ -335,7 +349,7 @@ export function MemoDrawer({
             <input
               type="text"
               data-testid="memo-drawer-input"
-              maxLength={newMemoScope === 'public' ? 200 : undefined}
+              maxLength={isRealMode || newMemoScope === 'public' ? 200 : undefined}
               value={newMemoText}
               onChange={(e) => setNewMemoText(e.target.value)}
               placeholder={

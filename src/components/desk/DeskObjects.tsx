@@ -1,5 +1,5 @@
 import { Check, Paperclip, Plane } from 'lucide-react';
-import type { Member, Trip } from '../../types/trip';
+import type { Member, MemoItem, Trip } from '../../types/trip';
 import {
   getReceiptPage, getDeskPolls, formatCurrencyAmount, receiptLabel,
   getDeskDays,
@@ -15,7 +15,7 @@ interface DeskObjectsProps {
   desktop: boolean;
   hidden: boolean;
   onOpen: (drawer: NonNullable<DeskDrawerType>) => void;
-  onToggleMemo: (memoId: string) => void;
+  onToggleMemo: (memo: MemoItem) => void;
   onVote: (pollId: string, choice: 'yes' | 'no') => void;
 }
 
@@ -183,7 +183,7 @@ export function DeskObjects({ trip, mapDayFilter, currentMember, desktop, hidden
                 return (
                   <label key={memo.id} className="flex items-center gap-2 min-h-11 py-1 hover:bg-white/30">
                     {canTick(memo, currentMember.id, trip.status) && <input type="checkbox" checked={isMemoTickedByMember(memo, currentMember.id)}
-                      onChange={() => onToggleMemo(memo.id)}
+                      onChange={() => onToggleMemo(memo)}
                       className="size-5 shrink-0 accent-[#385334] cursor-pointer" />}
                     <span className="min-w-0 wrap-anywhere">
                       <span className="block text-balance">{memo.text}</span>
