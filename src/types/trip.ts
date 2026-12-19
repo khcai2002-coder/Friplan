@@ -67,12 +67,19 @@ export interface PollComment {
   authorId: string;
   authorName: string;
   content: string;
-  createdAt: string;
+  createdAt: string | number; // Demo label or Firestore Unix milliseconds
 }
 
-export type PollStatus = 'active' | 'adopted' | 'rejected';
+export type PollStatus = 'active' | 'adopted' | 'rejected' | 'expired';
 
-export interface PollProposal {
+export interface PollVote {
+  choice: 'yes' | 'no';
+  votedAt: number; // Unix milliseconds
+}
+
+export interface Poll {
+  createdAt: number; // Unix milliseconds
+  memberCount: number;
   id: string;
   title: string;
   day: number;
@@ -88,13 +95,23 @@ export interface PollProposal {
   icon?: ItineraryIconKey;
   proposerId: string;
   proposerName: string;
+}
+
+export interface LocalPoll extends Poll {
+  votesPending?: boolean;
+  votes: Record<string, PollVote>;
+  comments: PollComment[];
+}
+
+export interface PollProposal extends LocalPoll {
   remainingHours: number;
   remainingMinutes: number;
   yesVoterIds: string[];
   noVoterIds: string[];
-  status: PollStatus;
-  comments: PollComment[];
+  status: PollStatus | 'loading';
 }
+
+export type LegacyPoll = Omit<PollProposal, 'createdAt' | 'memberCount' | 'votes'>;
 
 export interface MemoItem {
   id: string;
@@ -125,6 +142,7 @@ export interface Trip {
   members: Member[];
   items: ItineraryItem[];
   polls: PollProposal[];
+  pollSync?: 'syncing' | 'synced' | 'error';
   memos: MemoItem[];
   /** Per-day freeform journal notes inside the spiral Planner notebook */
   dailyNotes?: Record<number, string>;

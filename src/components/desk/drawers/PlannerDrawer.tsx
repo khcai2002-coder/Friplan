@@ -93,7 +93,8 @@ export function PlannerDrawer({
 
   const activePolls = trip.polls.filter((p) => p.status === 'active');
   const endedPolls = trip.polls.filter((p) => p.status !== 'active');
-  const majorityThreshold = getMajorityThreshold(trip.members.length);
+
+  const discussionPolls = isRealMode ? [...activePolls, ...endedPolls] : activePolls;
 
   const handleFlipDay = (nextDay: number) => {
     const clamped = Math.max(1, Math.min(availableDays.length, nextDay));
@@ -243,6 +244,7 @@ export function PlannerDrawer({
               <ol className="-mx-2 sm:mx-0">
                 {dayScheduleItems.map((item) => {
                   const { Icon, colorClass } = resolveItineraryIcon(item.category, item.icon);
+                  const readOnly = isRealMode && !!item.fromPollId;
                   const isPrimary = item.id === primaryDayItemId;
                   const segments = extractTextSegments(item.description);
                   const note = segments
@@ -288,7 +290,7 @@ export function PlannerDrawer({
                             </span>
                             <span>{item.title}</span>
                           </button>
-                          {item.confirmed === false ? (
+                          {readOnly ? <span className="shrink-0 text-xs">已采纳 · 只读</span> : item.confirmed === false ? (
                             <ConfirmChip disabled={!canEditTimelineItem(role, trip.status, item.addedBy, currentMember.id)}
                               onConfirm={() => onConfirmItem(item)} />
                           ) : (
@@ -331,7 +333,7 @@ export function PlannerDrawer({
                           ))}
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2 mt-2">
+                        {!readOnly && <div className="flex flex-wrap items-center gap-2 mt-2">
                           <button
                             type="button"
                             data-testid={`set-day-primary-${item.id}`}
@@ -367,7 +369,7 @@ export function PlannerDrawer({
                               <span>编辑</span>
                             </button>
                           )}
-                        </div>
+                        </div>}
                       </article>
                     </li>
                   );
@@ -406,18 +408,26 @@ export function PlannerDrawer({
         ) : (
           /* ==================== 24H POLLS & DISCUSSION PAGE ==================== */
           <div className="space-y-4">
-            {activePolls.length === 0 ? (
+            {isRealMode && (
+              <p role="status" className="text-xs text-[#705C4E]">
+                {trip.pollSync === 'synced' ? `已同步 · ${discussionPolls.length} 个提议`
+                  : trip.pollSync === 'error' ? '投票同步失败' : '正在同步提议…'}
+              </p>
+            )}
+            {discussionPolls.length === 0 ? (
+              (!isRealMode || trip.pollSync === 'synced') &&
               <div className="rounded-xl bg-[#F5EDDC]/80 border border-dashed border-[#D8C4A4] p-6 text-center space-y-2">
                 <p className="font-serif text-base font-bold text-[#49382C]">
                   当前没有进行中的 24 小时行程投票
                 </p>
                 <p className="text-xs text-[#7C6552]">
-                  任何同行旅伴都可以发起新提议，超过半数赞成（≥{majorityThreshold}
+                  任何同行旅伴都可以发起新提议，超过半数赞成（≥{getMajorityThreshold(trip.members.length)}
                   票）将自动写入路线图与预算收据。
                 </p>
               </div>
             ) : (
-              activePolls.map((poll) => {
+              discussionPolls.map((poll) => {
+                const majorityThreshold = getMajorityThreshold(poll.memberCount);
                 const yesCount = poll.yesVoterIds.length;
                 const noCount = poll.noVoterIds.length;
                 const votedYes = poll.yesVoterIds.includes(currentMember.id);
@@ -457,10 +467,13 @@ export function PlannerDrawer({
                         </p>
                       </div>
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FAECE7] text-[#B85E47] font-mono text-[11px] font-bold tabular-nums">
-                        <Clock className="w-3 h-3" />
-                        <span>
-                          剩余 {poll.remainingHours}h {poll.remainingMinutes}m
-                        </span>
+                        {poll.status === 'loading' ? '等待投票数据' : poll.status === 'active' ? (
+                          <>
+                            <Clock className="w-3 h-3" />
+                            <span>投票中 · 剩余 {poll.remainingHours}h {poll.remainingMinutes}m</span>
+                          </>
+                        ) : poll.status === 'adopted' ? '已采纳'
+                          : poll.status === 'expired' ? '已结束 (超时)' : '已结束 (未通过)'}
                       </span>
                     </div>
 
@@ -471,10 +484,11 @@ export function PlannerDrawer({
                     )}
 
                     {/* Majority Progress */}
-                    <div className="space-y-1">
+                    {!poll.votesPending && <div className="space-y-1">
                       <div className="flex items-center justify-between text-[11px] font-mono tabular-nums">
                         <span className="text-[#5C7756] font-bold">
-                          赞成 {yesCount} / 需 {majorityThreshold} 票自动采纳
+                          赞成 {yesCount} / {majorityThreshold} 票
+                          {poll.status === 'active' && ` · 还需 ${majorityThreshold - yesCount} 票自动采纳`}
                         </span>
                         <span className="text-[#8A7462]">反对 {noCount}</span>
                       </div>
@@ -484,10 +498,10 @@ export function PlannerDrawer({
                           style={{ width: `${pct}%` }}
                         />
                       </div>
-                    </div>
+                    </div>}
 
                     {/* Vote Buttons */}
-                    <div className="flex items-center gap-2">
+                    {poll.status === 'active' && <div className="flex items-center gap-2">
                       <button
                         type="button"
                         disabled={isLocked}
@@ -500,7 +514,7 @@ export function PlannerDrawer({
                         }`}
                       >
                         <ThumbsUp className="w-3.5 h-3.5" />
-                        <span>赞成加入 ({yesCount})</span>
+                        <span>{isRealMode ? '同意' : '赞成加入'} ({yesCount})</span>
                       </button>
 
                       <button
@@ -515,9 +529,9 @@ export function PlannerDrawer({
                         }`}
                       >
                         <ThumbsDown className="w-3.5 h-3.5" />
-                        <span>暂不考虑 ({noCount})</span>
+                        <span>{isRealMode ? '反对' : '暂不考虑'} ({noCount})</span>
                       </button>
-                    </div>
+                    </div>}
 
                     {/* Comments */}
                     <div className="pt-2 border-t border-dashed border-[#49382C]/14 space-y-2">
@@ -534,9 +548,9 @@ export function PlannerDrawer({
                             {c.authorName}
                           </span>
                           <span className="text-[10px] text-[#8A7462] mr-1.5">
-                            {c.createdAt}
+                            {typeof c.createdAt === 'number' ? new Date(c.createdAt).toLocaleString('zh-CN') : c.createdAt}
                           </span>
-                          <span>{c.content}</span>
+                          <span className="[overflow-wrap:anywhere]">{c.content}</span>
                         </div>
                       ))}
                       {!isLocked && (
@@ -554,6 +568,7 @@ export function PlannerDrawer({
                         >
                           <input
                             type="text"
+                            maxLength={isRealMode ? 500 : undefined}
                             value={draft}
                             onChange={(e) =>
                               setCommentDrafts((prev) => ({
@@ -579,7 +594,7 @@ export function PlannerDrawer({
               })
             )}
 
-            {endedPolls.length > 0 && (
+            {!isRealMode && endedPolls.length > 0 && (
               <div className="space-y-2 pt-2">
                 <p className="font-mono text-[10px] tracking-[0.16em] text-[#8A7462] uppercase">
                   已结束决议 ({endedPolls.length})
@@ -600,7 +615,7 @@ export function PlannerDrawer({
                     <span className="inline-flex items-center gap-1 font-bold text-[#5C7756] shrink-0">
                       <CheckCircle2 className="w-3.5 h-3.5" />
                       <span>
-                        {p.status === 'adopted' ? '已自动采纳' : '未通过'}
+                        {p.status === 'adopted' ? '已自动采纳' : p.status === 'expired' ? '超时' : '未通过'}
                       </span>
                     </span>
                   </div>

@@ -88,6 +88,46 @@ service cloud.firestore {
         allow delete: if activeMember() && canManage();
       }
 
+      match /polls/{pollId} {
+        function validPoll() {
+          let p = request.resource.data;
+          return p.keys().hasOnly([
+            'day', 'time', 'title', 'location', 'description', 'costName', 'costAmount', 'currency',
+            'lat', 'lng', 'category', 'proposerUid', 'proposerName', 'memberCount', 'createdAt'
+          ])
+            && p.day is int && p.time is string && p.title is string
+            && p.location is string && p.description is string && p.costName is string
+            && p.costAmount is number && p.currency is string
+            && p.lat is number && p.lng is number && p.category is string
+            && p.proposerUid == request.auth.uid && p.proposerName is string
+            && p.memberCount is int && p.memberCount >= 1 && p.createdAt == request.time;
+        }
+
+        allow read: if isMember(tripId);
+        allow create: if activeMember() && validPoll();
+
+        match /votes/{uid} {
+          allow read: if isMember(tripId);
+          allow create, update: if activeMember() && uid == request.auth.uid
+            && request.time < get(/databases/$(database)/documents/trips/$(tripId)/polls/$(pollId)).data.createdAt
+              + duration.value(24, 'h')
+            && request.resource.data.keys().hasOnly(['choice', 'votedAt'])
+            && request.resource.data.choice in ['yes', 'no']
+            && request.resource.data.votedAt == request.time;
+        }
+
+        match /comments/{cid} {
+          allow read: if isMember(tripId);
+          allow create: if activeMember()
+            && exists(/databases/$(database)/documents/trips/$(tripId)/polls/$(pollId))
+            && request.resource.data.keys().hasOnly(['authorUid', 'authorName', 'content', 'createdAt'])
+            && request.resource.data.authorUid == request.auth.uid
+            && request.resource.data.authorName is string
+            && request.resource.data.content is string && request.resource.data.content.size() <= 500
+            && request.resource.data.createdAt == request.time;
+        }
+      }
+
       match /members/{uid} {
         allow read: if isMember(tripId);
         allow create: if signedIn() && uid == request.auth.uid && (
