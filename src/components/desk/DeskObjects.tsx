@@ -1,9 +1,10 @@
 import { Check, Paperclip, Plane } from 'lucide-react';
-import type { Member, Trip } from '../../types/trip';
+import type { Member, MemoItem, Trip } from '../../types/trip';
 import {
   getReceiptPage, getDeskPolls, formatCurrencyAmount, receiptLabel,
-  formatPublicMemoProgress, getDeskDays, getPublicMemoDoneMembers, isMemoTickedByMember,
+  getDeskDays,
 } from '../../utils/tripRules';
+import { canTick, memoProgress, ownerIds, isMemoTickedByMember } from '../../utils/todos';
 import { formatBoardingPassDate, generateBarcodeBars, getTicketCountryMeta } from '../../utils/tripTicketMeta';
 import type { DeskDrawerType } from './DeskModuleDrawers';
 
@@ -14,7 +15,7 @@ interface DeskObjectsProps {
   desktop: boolean;
   hidden: boolean;
   onOpen: (drawer: NonNullable<DeskDrawerType>) => void;
-  onToggleMemo: (memoId: string) => void;
+  onToggleMemo: (memo: MemoItem) => void;
   onVote: (pollId: string, choice: 'yes' | 'no') => void;
 }
 
@@ -103,7 +104,8 @@ function PlannerPreview({ trip, mapDayFilter, currentMember, onVote }:
 export function DeskObjects({ trip, mapDayFilter, currentMember, desktop, hidden, onOpen, onToggleMemo, onVote }: DeskObjectsProps) {
   const meta = getTicketCountryMeta(trip.destination);
   const memos = trip.memos.filter(m => m.scope === 'public');
-  const done = memos.filter(m => isMemoTickedByMember(m, currentMember.id)).length;
+  const mine = memos.filter(m => ownerIds(m, trip.members).includes(currentMember.id));
+  const done = mine.filter(m => isMemoTickedByMember(m, currentMember.id)).length;
   const scope = mapDayFilter === 'all' ? '全部' : `Day ${mapDayFilter}`;
   const objects = [
     {
@@ -138,7 +140,7 @@ export function DeskObjects({ trip, mapDayFilter, currentMember, desktop, hidden
       detail: <>
         <Paperclip aria-hidden className="absolute -top-2 left-2 size-5 lg:size-7 -rotate-45" />
         <Check aria-hidden className="inline size-4 mr-1 text-[#385334]" />
-        我已完成 {done}/{memos.length}
+        我已完成 {done}/{mine.length}
       </>,
     },
     {
@@ -177,12 +179,12 @@ export function DeskObjects({ trip, mapDayFilter, currentMember, desktop, hidden
             <div className={`${widgetScroll} divide-y divide-espresso/15 text-sm`}>
               {!memos.length && <p className="py-2 text-center">暂无公开待办</p>}
               {memos.map(memo => {
-                const members = getPublicMemoDoneMembers(memo, trip.members);
+                const { doneMembers: members, label } = memoProgress(memo, trip.members);
                 return (
-                  <label key={memo.id} className="flex items-center gap-2 min-h-11 py-1 cursor-pointer hover:bg-white/30">
-                    <input type="checkbox" checked={isMemoTickedByMember(memo, currentMember.id)}
-                      disabled={trip.status === 'locked'} onChange={() => onToggleMemo(memo.id)}
-                      className="size-5 shrink-0 accent-[#385334] cursor-pointer disabled:cursor-not-allowed" />
+                  <label key={memo.id} className="flex items-center gap-2 min-h-11 py-1 hover:bg-white/30">
+                    {canTick(memo, currentMember.id, trip.status) && <input type="checkbox" checked={isMemoTickedByMember(memo, currentMember.id)}
+                      onChange={() => onToggleMemo(memo)}
+                      className="size-5 shrink-0 accent-[#385334] cursor-pointer" />}
                     <span className="min-w-0 wrap-anywhere">
                       <span className="block text-balance">{memo.text}</span>
                       <span className="flex flex-wrap items-center gap-1 mt-0.5 text-xs font-semibold">
@@ -191,7 +193,7 @@ export function DeskObjects({ trip, mapDayFilter, currentMember, desktop, hidden
                             className="grid place-items-center rounded-full size-5 text-white bg-linear-to-b from-black/40 to-black/40"
                             style={{ backgroundColor: member.avatarBg }}>{member.name.slice(0, 1)}</span>
                         ))}
-                        {formatPublicMemoProgress(members.length, trip.members.length)}
+                        {label}
                       </span>
                     </span>
                   </label>

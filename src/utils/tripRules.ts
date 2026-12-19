@@ -6,8 +6,6 @@ import type {
   CurrencyBudgetGroup,
   ItineraryCategory,
   ItineraryItem,
-  Member,
-  MemoItem,
   PollProposal,
   TextSegment,
   Trip,
@@ -440,76 +438,7 @@ export function calculateTripDaysInclusive(startDate: string, endDate: string): 
   return result.ok ? result.days : 1;
 }
 
-/**
- * Returns the trip members who have ticked a public memo.
- */
-export function getPublicMemoDoneMembers(
-  memo: MemoItem,
-  members: Member[]
-): Member[] {
-  if (memo.scope !== 'public') return [];
-  const doneSet = new Set(memo.doneBy ?? []);
-  return members.filter((m) => doneSet.has(m.id));
-}
-
-/**
- * A public memo counts as fully done only when ALL current members have ticked it.
- */
-export function isPublicMemoFullyDone(
-  memo: MemoItem,
-  members: Member[]
-): boolean {
-  if (memo.scope !== 'public') return Boolean(memo.completed);
-  if (members.length === 0) return false;
-  const doneSet = new Set(memo.doneBy ?? []);
-  return members.every((m) => doneSet.has(m.id));
-}
-
-/**
- * Returns whether the given member has ticked the memo (per-member for public, single boolean for private).
- */
-export function isMemoTickedByMember(
-  memo: MemoItem,
-  memberId: string
-): boolean {
-  if (memo.scope === 'public') {
-    return (memo.doneBy ?? []).includes(memberId);
-  }
-  return Boolean(memo.completed);
-}
-
-/**
- * Formats public memo completion progress string, e.g. "2/4 人完成" or "0/4 人完成".
- */
-export function formatPublicMemoProgress(
-  doneCount: number,
-  totalMembers: number
-): string {
-  return `${doneCount}/${totalMembers} 人完成`;
-}
-
-/**
- * Pure toggle for a memo by a specific member:
- * - Public memo: adds or removes ONLY `memberId` in `doneBy`, never touching anyone else's tick.
- * - Private memo: toggles single `completed` flag.
- */
-export function toggleMemoForMember(
-  memo: MemoItem,
-  memberId: string
-): MemoItem {
-  if (memo.scope === 'private') {
-    return {
-      ...memo,
-      completed: !memo.completed,
-    };
-  }
-  const existing = Array.isArray(memo.doneBy) ? memo.doneBy : [];
-  const alreadyTicked = existing.includes(memberId);
-  const nextDoneBy = alreadyTicked
-    ? existing.filter((id) => id !== memberId)
-    : [...existing, memberId];
-  return {
-    ...memo,
-    doneBy: nextDoneBy,
-  };
-}
+export {
+  formatPublicMemoProgress, getPublicMemoDoneMembers, isMemoTickedByMember,
+  isPublicMemoFullyDone, toggleMemoForMember,
+} from './todos.ts';

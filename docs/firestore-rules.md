@@ -20,6 +20,16 @@ Only trip members can read polls, votes and comments. Members keep read access a
 - Each member can create or replace only their own `votes/{uid}` with exactly `choice` (yes or no) and `votedAt` (server time). Voting ends strictly before the poll reaches 24 hours. The client checks for earlier resolution by majority or impossibility. Rules enforce the deadline alone. Nobody can delete votes.
 - Members can add immutable `comments/{cid}` to an existing poll even after voting closes. Only the caller's `authorUid`, a string `authorName`, string `content` of at most 500 characters and server `createdAt` are allowed.
 
+## Memos
+
+Under `trips/{tripId}`, members can read public memos and ticks even after lock. Locking blocks every memo write except deleting one's own private memo. Both memo types require string `text` of at most 200 characters and server `createdAt`, and allow optional string `reminderTime`. Extra fields are denied.
+
+- Members create `memos/{memoId}` with their own `createdBy`, an `ownerMode` and a list of up to 20 UID strings in `ownerIds`. Mode `some` requires at least one ID. Rules check types but cannot verify the whole list against the roster. Mode `all` includes every current member and allows an empty list. Only the creator or organizer can edit text or delete the memo. Owners and reminders stay fixed.
+- Only a member who owns the memo can create or delete their own `memos/{memoId}/done/{uid}`. The only field is `doneAt` set to server time. Updates are denied. Deleting the parent leaves its subcollection in Firestore.
+- Only the member matching `uid` can read, create, edit or delete `privateMemos/{uid}/items/{id}`, including when the other caller is the organizer. The only additional field is required boolean `completed`. Creation time stays fixed.
+
+On an active test trip, have organizer A create a memo for B alone. Verify A can read but cannot tick, B can tick and untick only for B, and neither can change owners. Deny 201 characters, empty `some` lists, non-string IDs and 21 owners. Have B create a private memo and deny A both listing and reading it. Lock the trip and verify B can still read both memos and delete the private one but cannot change completion, add memos or remove ticks.
+
 ## Manual test
 
 Use two accounts A and B in separate browser sessions on a test project with these rules.
