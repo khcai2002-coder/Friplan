@@ -28,7 +28,10 @@ test('changes allow proposal fields only on edits and use the current author and
 });
 
 test('poll writes freeze the roster and exclude client state and forged attribution', () => {
-  const input = { ...fields, proposerUid: 'other', memberCount: 9, status: 'adopted', votes: {}, createdAt: 1 };
+  const input = {
+    ...fields, pending: true, pendingNote: 'Check opening hours',
+    proposerUid: 'other', memberCount: 9, status: 'adopted', votes: {}, createdAt: 1,
+  };
   const members = [author, { ...author, id: 'b' }];
   const data = pollToDocData(input, author, members);
   members.push({ ...author, id: 'c' });

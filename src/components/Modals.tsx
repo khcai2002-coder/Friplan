@@ -293,7 +293,9 @@ export function AddOrEditItemModal({
     lng: number;
   }) => void;
 }) {
-  const submitMode = mode === 'edit' ? 'direct' : defaultSubmissionMode;
+  const [submitMode, setSubmitMode] = useState<'direct' | 'poll'>(
+    mode === 'edit' ? 'direct' : defaultSubmissionMode
+  );
   const [title, setTitle] = useState(initialItem?.title ?? initialPlace?.name ?? '');
   const [day, setDay] = useState(initialItem?.day ?? initialDay);
   const [time, setTime] = useState(initialItem?.time ?? '10:30');
@@ -409,10 +411,30 @@ export function AddOrEditItemModal({
   return (
     <ModalBackdrop
       showMapPreview={Boolean(initialPlace)}
-      title={mode === 'edit' ? '编辑行程事项' : submitMode === 'poll' ? '发起24小时投票' : '添加景点'}
+      title={mode === 'edit' ? '编辑行程事项' : '添加景点 / 发起24小时投票'}
       onClose={onClose}
     >
       <form onSubmit={handleSubmit} className="space-y-3.5">
+        {mode === 'add' && (
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F5EDE0] border border-[#3B2E2A]/12">
+            {(['direct', 'poll'] as const).map(option => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={submitMode === option}
+                onClick={() => setSubmitMode(option)}
+                className={`min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                  submitMode === option
+                    ? 'bg-[#FFFDF8] text-[#C85A32] shadow-xs'
+                    : 'text-[#6E5D57]'
+                }`}
+              >
+                {option === 'direct' ? '直接加入行程' : '提交24小时投票'}
+              </button>
+            ))}
+          </div>
+        )}
+
         <div>
           <label
             htmlFor="item-title"
