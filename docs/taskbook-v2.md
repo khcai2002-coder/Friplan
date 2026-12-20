@@ -2,6 +2,39 @@
 
 Workflow: v3 | Flags: sensitive=yes, hard=no | Repo: none yet | UI prototype: https://github.com/khcai2002-coder/friplan-prototype @ `e807f8a` (branch `main`)
 
+## Rev 2.3 addendum (owner decisions, 2026-12-19/20, after m-06b)
+
+Status: PR 14 (m-06b, shared to-dos) is merged; PR 15 (m-06c, memo hub) is open and waits for its rules deploy. Friplan is paused until the market-bot work is done. The UI redesign below is **not built yet**: it is the **pre-launch design batch** (Milestone m-06e), done with the generated asset images, after m-06d and before m-07.
+
+**Cancelled:** the packing list (行李清单) and wish list (心愿清单) of the 2026-12-18 addendum. The memo already has public/private, owners and ticking, so they would only be renamed to-dos. A memo **tag filter** (e.g. 行李, 心愿) is an optional later idea, not planned.
+
+**Milestone map after m-06b:** m-06c = memo hub (待确认 note, polls inside the memo with a red badge, edit/cancel of adopted stops; PR 15). m-06d = only the memo reminder as a date+time picker. m-06e = the pre-launch design batch below. Then m-07.
+
+**Superseded:** "Mobile bottom deck stays TWO rows" (Rev 2.1 addendum). Polls are no longer shown outside the memo (m-06c). The poll creator cannot close a poll early (it settles by majority or at 24 h).
+
+### Confirmed UI redesign (owner said 对 to each; mockup images are in the project chat)
+
+**Planner (minimal lined-notebook page)**
+- No all-days page: it opens on Day 1; ‹ › arrows and swipe move between days; ✕ top right returns to the map; no "Friplan" title.
+- Each stop: ⏰ time plus a status tag (待确认 amber, 待投票 blue, none when confirmed); 📍 place; a row "添加人：name" with the adder's avatar and the category sticker icon at the far right; ruled note lines.
+- On the right of the time row: ⭐ ✏ 🗑. ⭐ = this stop is the day's pin on the main map (one per day, default the first stop). ✏ opens the add page prefilled (adder only). 🗑 asks for confirmation (adder only).
+- Empty day: a faded row "--:-- 待添加" with no buttons, adder or category; tap opens the add page. Bottom padding so the + button never covers the last row.
+- Tap 待投票 opens the vote page; tap 待确认 jumps to that to-do in the memo.
+
+**Vote page** (same style): stop content; 赞同 / 反对 buttons with counts and voter avatars; 评论 list (avatar, name, text); comment input at the bottom; title "投票 · 剩 N 小时". No early close by the creator; it settles by majority or at 24 h.
+
+**Add / edit page**: title 新增行程 / 编辑行程 (no "DAY"). Rows: Day picker (fill style, lists Day 1..N, default = the day page you came from; editing can move a stop to another day) left of ⏰ 选择时间 (system time picker); 📍 搜索地点 with a magnifier and a pin button that opens the map to pick a point; category row (6 icons 景点/美食/购物/交通/住宿/其他, horizontal swipe); 添加人：我; note lines; one cost row: 金额 | currency pill (shows the code such as JPY or MYR; tap searches by Chinese or English country, currency name or code) | 项目; 待确认 toggle with the field "要确认什么？"; buttons 加入行程 (solid) and 24 小时投票 (outline).
+
+**Memo / to-do (notepad style)**
+- 公开 | 私密 switch. Rows: checkbox, text, completer avatars, n/total; only assignees tick.
+- No + button: a bottom input row with a ⏰ reminder (system date+time picker, optional) and the assignee picker (one, several, all) on the right. Add with a left swipe of the input row or the Enter key.
+- An unticked item deletes with a left swipe (confirm; adder only).
+- The reminder shows as small grey "⏰ 12/21 09:00" under the text, red when overdue.
+- Tap a 待确认 tag: opens the planner on that day with the linked stop flashing.
+- No "Friplan" header.
+
+**Mobile layout (replaces the two-row bottom deck)**: full-screen map; the four paper objects peek from the corners or edges (tilted is fine, labels readable, peek area at least a finger wide, tap target at least 44 px). Tap slides out the full object in about 0.25 s with a slight bounce; tap the map or swipe down closes. The memo's red number badge sits on its peeking edge.
+
 ## Rev 2.2 addendum (owner decisions, 2026-12-17/18, before m-04)
 
 - **待确认 (pending) stops**: m-04 stores each stop's `pending` flag and who added it (`addedBy`). Confirmed stops create no to-do. In m-06b a pending stop becomes a **public to-do owned by whoever added it**. Public to-dos can have one, several or all owners; everyone sees them, only owners can tick (enforced in Firestore rules).
@@ -264,8 +297,24 @@ Limits to state honestly:
 | 小林 ticks twice (tick, untick) | `0/4 人完成` | Untick removes only own tick |
 | a member tries to tick for someone else | rejected | Rules: doc id must equal `auth.uid` |
 - **Tasks**: public memos in the trip; per-member completion docs `memos/{id}/done/{uid}` (create/delete only when doc id == `request.auth.uid`; members read all); private memos in `privateMemos/{uid}/items`; rules `request.auth.uid == uid`; rules tests with the Firebase emulator.
-- **Owner additions (2026-12-18, build with m-06b, not before)**: a **packing list (行李清单)** and a **wish list (心愿清单)**, and nothing else new on that wall. Packing list: shared trip checklist, members add items and tick them (rules in the same style as memos). Wish list: shared places or things the group would like to do; members add and can later turn a wish into a stop (m-04 form). Past travel companions at trip creation (see m-04f note) also lands here.
+- **CANCELLED 2026-12-20 (see Rev 2.3): the packing list and wish list below are not built.** Original text: **Owner additions (2026-12-18, build with m-06b, not before)**: a **packing list (行李清单)** and a **wish list (心愿清单)**, and nothing else new on that wall. Packing list: shared trip checklist, members add items and tick them (rules in the same style as memos). Wish list: shared places or things the group would like to do; members add and can later turn a wish into a stop (m-04 form). Past travel companions at trip creation (see m-04f note) also lands here.
 - **Depends on**: m-06a
+
+## Milestone m-06d: Memo reminder time picker
+
+- **Goal**: The memo reminder is chosen with a picker, never typed.
+- **Acceptance (owner, on phone)**: 1. The reminder field opens the phone's own date and time picker; nothing can be typed. 2. It can be cleared (no reminder). 3. The reminder shows as small grey "⏰ 12/21 09:00" under the memo text and turns red when overdue. 4. Demo mode behaves the same.
+- **Tasks**: replace the free-text reminder field with a native `datetime-local` input; store an ISO string; validate it in the converters and in the rules (`reminderTime` a string or absent); tests for formatting and overdue.
+- **Depends on**: m-06c
+
+## Milestone m-06e: Pre-launch design batch (UI redesign + asset images)
+
+- **Goal**: Apply the confirmed Rev 2.3 UI redesign (planner, vote page, add/edit page, memo/to-do, mobile corner layout) together with the generated asset images.
+- **Process**: for each screen the owner first gets an image-generation prompt, generates the preview, and changes are made against that image (owner rule 2026-12-20).
+- **Acceptance (owner, on phone)**: each screen matches its confirmed mockup in the Rev 2.3 list; mobile objects peek from the corners with the 0.25 s slide-out; the memo badge sits on the peeking edge; tap targets at least 44 px.
+- **Tasks**: split after the mockups and assets exist (suggested: planner and vote page, add/edit page, memo/to-do, mobile layout, assets); rules changes only where a screen needs new data.
+- **Depends on**: m-06d
+- **Needs**: the asset images and the owner's mockups.
 
 ## Milestone m-07: Lock, pure-itinerary share, offline cache, release
 
