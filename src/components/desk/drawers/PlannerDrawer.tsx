@@ -20,7 +20,7 @@ import {
   buildGoogleMapsDirectionsUrl,
   sortItineraryItems,
 } from '../../../utils/tripRules';
-import { resolveItineraryIcon } from '../../ItineraryIcons';
+import { CategorySticker } from '../../ItineraryIcons';
 import type { DrawerProps } from '../DeskModuleDrawers';
 
 function formatDayShortDate(startDate: string, day: number): string {
@@ -175,7 +175,6 @@ export function PlannerDrawer({
                       <AdoptedTag item={item} />
                     </li>
                   );
-                  const { Icon, colorClass } = resolveItineraryIcon(item.category, item.icon);
                   const isPrimary = item.id === primaryDayItemId;
                   const segments = extractTextSegments(item.description);
                   const note = segments
@@ -215,10 +214,7 @@ export function PlannerDrawer({
                             }}
                             className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left text-sm font-bold text-[#49382C] hover:text-terracotta-dark cursor-pointer sm:text-base"
                           >
-                            <span className={`grid size-10 shrink-0 place-items-center rounded-xl border ${colorClass}`}>
-                              <Icon className="size-5" />
-                              <span className="sr-only">{item.category}</span>
-                            </span>
+                            <CategorySticker category={item.category} className="size-10" />
                             <span>{item.title}</span>
                           </button>
                           {item.fromPollId ? <AdoptedTag item={item} /> : item.confirmed === false ? (

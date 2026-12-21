@@ -2,7 +2,7 @@
 import { Check } from 'lucide-react';
 import type { ItineraryItem } from '../../types/trip';
 import { projectStops } from '../../utils/routeDiagram';
-import { resolveItineraryIcon } from '../ItineraryIcons';
+import { CategorySticker } from '../ItineraryIcons';
 
 export function RouteDiagram({ stops, desktop, onPick }: {
   stops: ItineraryItem[];
@@ -56,9 +56,9 @@ export function RouteDiagram({ stops, desktop, onPick }: {
             <button key={stop.id} type="button" title={stop.title} onClick={() => onPick(stop)}
               aria-label={`${i + 1} · Day ${stop.day} · ${stop.title}${stop.completed ? ' 已打卡' : ''}`}
               style={{ left: pin.x, top: pin.y }}
-              className={`absolute -translate-x-1/2 -translate-y-1/2 size-[44px] rounded-full border-2 shadow font-bold cursor-pointer
-                ${resolveItineraryIcon(stop.category, stop.icon).colorClass}`}>
-              {i + 1}
+              className="absolute -translate-x-1/2 -translate-y-1/2 size-[44px] rounded-full bg-[#fffaf0] border-2 border-white shadow grid place-items-center cursor-pointer">
+              <CategorySticker category={stop.category} />
+              <span className="absolute -bottom-1 -left-1 rounded-full px-1 bg-[#624435] text-white text-[11px] font-bold">{i + 1}</span>
               {stop.completed && <Check className="absolute -top-1 -right-1 size-5 rounded-full bg-[#edf3e7] border-2 border-dashed border-[#47704c] text-[#386340] stroke-[3]" />}
             </button>
           ))}

@@ -22,11 +22,8 @@ import type { ItineraryIconKey, ItineraryItem, Trip } from '../types/trip';
 import {
   buildGoogleMapsSearchUrl,
 } from '../data/mockPlaces';
-import {
-  getCategoryForIcon,
-  getDefaultIconForCategory,
-  ITINERARY_ICON_OPTIONS,
-} from './ItineraryIcons';
+import { normalizeCategory, stickerCategories } from '../utils/categories';
+import { CategorySticker } from './ItineraryIcons';
 import { getDestinationPreset } from '../data/destinations';
 import { StickerButton } from './NotebookDecor';
 
@@ -300,10 +297,10 @@ export function AddOrEditItemModal({
   const [day, setDay] = useState(initialItem?.day ?? initialDay);
   const [time, setTime] = useState(initialItem?.time ?? '10:30');
   const [location, setLocation] = useState(initialItem?.location ?? (initialPlace?.address || initialPlace?.name || ''));
-  const [selectedIcon, setSelectedIcon] = useState<ItineraryIconKey>(
-    initialItem?.icon ?? (initialPlace && getDefaultIconForCategory(initialPlace.category)) ??
-      (initialItem ? getDefaultIconForCategory(initialItem.category) : 'camera')
+  const [category, setCategory] = useState<ItineraryItem['category']>(
+    initialItem?.category ?? initialPlace?.category ?? '景点'
   );
+  const selectedKey = normalizeCategory(category);
   const center = getDestinationPreset(splitDestination(destination));
   const [lat, setLat] = useState(initialItem?.lat ?? initialPlace?.lat ?? center?.lat ?? existingItems[0]?.lat ?? 0);
   const [lng, setLng] = useState(initialItem?.lng ?? initialPlace?.lng ?? center?.lng ?? existingItems[0]?.lng ?? 0);
@@ -311,12 +308,12 @@ export function AddOrEditItemModal({
   const [picking, setPicking] = useState(false);
   const [picked, setPicked] = useState<{ lat: number; lng: number }>();
   const manualTitle = React.useRef(Boolean(initialItem));
-  const manualIcon = React.useRef(Boolean(initialItem));
+  const manualCategory = React.useRef(Boolean(initialItem));
   const fillPlace = React.useCallback((place: PendingSearchPlace) => {
-    const fields = stopFields(place, manualTitle.current, manualIcon.current);
+    const fields = stopFields(place, manualTitle.current, manualCategory.current);
     setLocation(fields.location);
     if (fields.title !== undefined) setTitle(fields.title);
-    if (fields.category) setSelectedIcon(getDefaultIconForCategory(fields.category));
+    if (fields.category) setCategory(fields.category);
   }, []);
   useEffect(() => {
     if (!picked) return;
@@ -357,7 +354,7 @@ export function AddOrEditItemModal({
           setLng(point.lng);
           setLocation(point.lat.toFixed(5) + ', ' + point.lng.toFixed(5));
           if (!manualTitle.current) setTitle('');
-          if (!manualIcon.current) setSelectedIcon('camera');
+          if (!manualCategory.current) setCategory('景点');
           setPicked(point);
           setPinPlaced(true);
           setPicking(false);
@@ -377,8 +374,6 @@ export function AddOrEditItemModal({
       return;
     }
 
-    const derivedCategory = getCategoryForIcon(selectedIcon);
-
     const payload = {
       title: title.trim(),
       day,
@@ -388,8 +383,8 @@ export function AddOrEditItemModal({
       costName: costName.trim(),
       costAmount: cents / 100,
       currency: currency.trim().toUpperCase() || 'EUR',
-      category: derivedCategory,
-      icon: selectedIcon,
+      category,
+      ...(initialItem?.icon && { icon: initialItem.icon }),
       lat,
       lng,
     };
@@ -492,41 +487,26 @@ export function AddOrEditItemModal({
           </div>
         </div>
 
-        {/* Unified Type & Icon Picker (3x3 compact grid, zero duplication) */}
         <div>
-          <div className="flex items-center justify-between gap-2 mb-1.5">
-            <span className="text-xs font-semibold text-[#3B2E2A]">
-              类型与图标标记
-            </span>
-            <span className="text-[11px] text-[#85726B]">
-              归类：{getCategoryForIcon(selectedIcon)}
-            </span>
-          </div>
-          <div
-            role="group"
-            aria-label="选择类型与时间轴图标标记"
-            className="grid grid-cols-3 gap-1.5"
-          >
-            {/* Ticket and compass both mean 活动. Preserve existing ticket icons. */}
-            {ITINERARY_ICON_OPTIONS.filter(
-              (opt) => opt.key !== (initialItem?.icon === 'ticket' ? 'compass' : 'ticket')
-            ).map((opt) => {
-              const OptIcon = opt.Icon;
-              const active = selectedIcon === opt.key;
+          <p className="text-xs font-semibold text-[#3B2E2A] mb-1.5">行程类型</p>
+          <div role="group" aria-label="选择行程类型" className="grid grid-cols-3 gap-1.5">
+            {stickerCategories.map((opt) => {
+              const active = selectedKey === opt.key;
               return (
                 <button
                   key={opt.key}
                   type="button"
-                  onClick={() => { manualIcon.current = true; setSelectedIcon(opt.key); }}
+                  onClick={() => { manualCategory.current = true; setCategory(opt.category); }}
+                  aria-label={opt.category}
                   aria-pressed={active}
-                  className={`min-h-11 px-2.5 py-1.5 rounded-xl border flex items-center justify-center gap-1.5 text-xs font-medium cursor-pointer transition-colors ${
+                  className={`min-h-[44px] min-w-[44px] py-1 flex-col rounded-xl border flex items-center justify-center gap-1.5 text-xs font-medium cursor-pointer transition-colors ${
                     active
-                      ? 'bg-[#FCEEE8] border-[#C85A32] text-[#963F24] shadow-2xs'
+                      ? 'bg-[#FCEEE8] border-[#C85A32] text-[#963F24] ring-1 ring-[#C85A32]'
                       : 'bg-[#FAF5EB] border-[#3B2E2A]/15 text-[#6E5D57] hover:border-[#C85A32]/45'
                   }`}
                 >
-                  <OptIcon className="w-3.5 h-3.5 shrink-0" />
-                  <span>{opt.label}</span>
+                  <CategorySticker category={opt.category} />
+                  <span>{opt.category}</span>
                 </button>
               );
             })}

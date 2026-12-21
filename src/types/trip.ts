@@ -17,6 +17,8 @@ export type ItineraryCategory =
   | '机场'
   | '住宿'
   | '餐饮'
+  | '演出'
+  | '博物馆'
   | '景点'
   | '交通'
   | '购物'

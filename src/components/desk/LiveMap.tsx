@@ -6,7 +6,7 @@ import { ConfirmChip, StampButton } from './StampButton';
 import { AdoptedActions, AdoptedTag } from './AdoptedStop';
 import { RouteDiagram } from './RouteDiagram';
 import { shouldShowDiagram } from '../../utils/routeDiagram';
-import { Check, Clock, ExternalLink, MapPin, Minus, Plus, RotateCcw, Search, Tag, Wallet, X } from 'lucide-react';
+import { Check, Clock, ExternalLink, MapPin, Minus, Plus, RotateCcw, Search, Wallet, X } from 'lucide-react';
 import { getDestinationPreset } from '../../data/destinations';
 import { splitDestination } from '../../utils/tripTicketMeta';
 import type { ItineraryItem, Trip, UserRole } from '../../types/trip';
@@ -17,7 +17,7 @@ import {
   buildGoogleMapsDirectionsUrl, canEditTimelineItem, computeMapCameraFocus,
   extractTextSegments, formatCurrencyAmount, getMapDisplayItems, routeStops,
 } from '../../utils/tripRules';
-import { resolveItineraryIcon } from '../ItineraryIcons';
+import { CategorySticker } from '../ItineraryIcons';
 
 export type PendingSearchPlace = Place;
 
@@ -314,7 +314,6 @@ export function LiveMap({
         onSelectItem(stop.id);
       }} />}
       {map && !diagram && pins.map(({ item, element }, idx) => {
-        const { Icon, colorClass } = resolveItineraryIcon(item.category, item.icon);
         const poll = 'proposerId' in item;
         const tentative = poll || item.confirmed === false;
         const done = !poll && item.completed;
@@ -333,8 +332,8 @@ export function LiveMap({
             }}
             style={{ transform: 'var(--shift)' }}
             className={`map-sticker-pin relative pointer-events-auto grid place-items-center size-11 rounded-full cursor-pointer
-              ${active ? 'bg-[#9e452f] text-white' : colorClass} ${!poll && tentative ? 'map-sticker-pin--pending' : ''}`}>
-            <Icon className="size-5" />
+              ${active ? 'bg-[#9e452f] text-white' : 'bg-[#fffaf0]'} ${!poll && tentative ? 'map-sticker-pin--pending' : ''}`}>
+            <CategorySticker category={item.category} />
             <span className="absolute -bottom-1 -left-1 rounded-full px-1 bg-[#624435] text-white text-[11px] font-bold">
               {poll ? '投票' : overview ? 'D' + item.day : `D${item.day}·${idx + 1}`}
             </span>
@@ -386,11 +385,14 @@ export function LiveMap({
               {([
                 [Clock, 'Time', `Day ${selected.day} · ${selected.time}`],
                 [MapPin, 'Place', selected.location],
-                [Tag, 'Type', selected.confirmed === false ? selected.category : `${selected.category} · 已确认`],
+                [null, 'Type', selected.confirmed === false ? selected.category : `${selected.category} · 已确认`],
                 [Wallet, 'Cost', formatCurrencyAmount(selected.currency, selected.costAmount)],
               ] as const).map(([Icon, label, value]) => (
                 <div key={label} className="contents">
-                  <dt className="flex items-center gap-1.5 text-terracotta-dark font-bold text-[10px] uppercase tracking-wider"><Icon size={15} />{label}</dt>
+                  <dt className="flex items-center gap-1.5 text-terracotta-dark font-bold text-[10px] uppercase tracking-wider">
+                    {Icon ? <Icon size={15} /> : <CategorySticker category={selected.category} className="size-7" />}
+                    {label}
+                  </dt>
                   <dd>{value}</dd>
                 </div>
               ))}
