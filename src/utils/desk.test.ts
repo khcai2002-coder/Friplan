@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { cornerTransform, deskSelection } from './desk.ts';
+import { bottomCards, cornerTransform, deskSelection } from './desk.ts';
+
+test('receipt peeks from bottom left and planner from bottom right', () => {
+  assert.equal(bottomCards.receipt.position, 'left-0 bottom-3 rotate-2');
+  assert.match(bottomCards.receipt.paper, /\bright-0\b/);
+  assert.equal(bottomCards.planner.position, 'right-0 bottom-3 -rotate-3');
+  assert.match(bottomCards.planner.paper, /\bleft-0\b/);
+});
 
 test('the shared selection includes empty days and stops beyond the trip dates', () => {
   assert.deepEqual(deskSelection(3, [], 'all'), { availableDays: [1, 2, 3], day: 'all' });

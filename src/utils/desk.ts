@@ -1,3 +1,8 @@
+export const bottomCards = {
+  receipt: { position: 'left-0 bottom-3 rotate-2', paper: 'right-0 receipt-paper' },
+  planner: { position: 'right-0 bottom-3 -rotate-3', paper: 'left-0 planner-notebook planner-ruled-lines rounded-l-xl' },
+} as const;
+
 export function deskSelection(daysCount: number, stops: { day: number }[], selected: number | 'all') {
   // A shortened trip can still have stops beyond its new end date.
   const count = Math.max(1, daysCount, ...stops.map(stop => stop.day));

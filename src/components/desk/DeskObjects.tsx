@@ -1,5 +1,6 @@
 import { NotebookPen, Plane, ReceiptText, StickyNote } from 'lucide-react';
 import type { Member, Trip } from '../../types/trip';
+import { bottomCards } from '../../utils/desk';
 import {
   countMyOpenTasks, formatCurrencyAmount, getDeskDays, getReceiptPage, taskBadgeText,
 } from '../../utils/tripRules';
@@ -61,7 +62,7 @@ export function DeskObjects({ trip, mapDayFilter, currentMember, desktop, hidden
     },
     {
       id: 'planner', label: '日程', icon: NotebookPen,
-      position: 'left-0 bottom-3 rotate-2', paper: 'right-0 planner-notebook planner-ruled-lines rounded-r-xl',
+      ...bottomCards.planner,
       detail: <>
         <span>{scope}</span>
         {desktop && getDeskDays(trip.items, trip.daysCount, mapDayFilter).flatMap(d => d.stops).slice(0, 2).map(stop => (
@@ -73,7 +74,7 @@ export function DeskObjects({ trip, mapDayFilter, currentMember, desktop, hidden
     },
     {
       id: 'receipt', label: '预算', icon: ReceiptText,
-      position: 'right-0 bottom-3 -rotate-3', paper: 'left-0 receipt-paper',
+      ...bottomCards.receipt,
       detail: <>
         <span aria-hidden className="receipt-jagged-top absolute inset-x-0 -top-1.5" />
         <span>{scope}</span>
