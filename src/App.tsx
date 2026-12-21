@@ -21,6 +21,7 @@ import {
 } from './data/mockTrips';
 import {
   applyPollVote,
+  canEditStop,
   canEditTimelineItem,
   canLockTrip,
   dayPrimaryChanges,
@@ -310,11 +311,6 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   const deskMemos = !isRealMode ? activeTrip?.memos ?? []
     : memoSnapshot?.tripId === openTripId && memoSnapshot.uid === uid ? memoSnapshot.rows : [];
 
-  const editingItem = activeTrip?.items.find(item => item.id === itemModalState.editingItem?.id);
-  const canEditStop = activeTrip && role && currentMember && editingItem && (editingItem.fromPollId
-    ? canChangeAdoptedStop(activeTrip, editingItem, currentMember.id)
-    : canEditTimelineItem(role, activeTrip.status, editingItem.addedBy, currentMember.id));
-
   const updateActiveTrip = (updater: (trip: Trip) => Trip) => {
     setTrips((prev) =>
       prev.map((t) => (t.id === activeTrip?.id ? updater(t) : t))
@@ -530,8 +526,12 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     );
   }
 
+  const editingItem = activeTrip.items.find(item => item.id === itemModalState.editingItem?.id);
+  const canEditItem = !!editingItem && (editingItem.fromPollId
+    ? canChangeAdoptedStop(activeTrip, editingItem, currentMember.id)
+    : canEditStop(activeTrip.status, editingItem.addedBy, currentMember.id));
   const showItemForm = screen === 'P2' && itemModalState.open &&
-    (itemModalState.mode === 'add' ? activeTrip.status === 'active' : !!canEditStop);
+    (itemModalState.mode === 'add' ? activeTrip.status === 'active' : canEditItem);
 
   const handleUpdateTripMeta = async (patch: TripMetaUpdatePayload) => {
     if (isRealMode) {
@@ -587,10 +587,10 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   const handleSaveDirectItem = (
     payload: Omit<ItineraryItem, 'id' | 'createdBy'> & { id?: string }
   ) => {
-    if (!currentMember || !role || activeTrip.status !== 'active') return;
+    if (activeTrip.status !== 'active') return;
     const target = selectedTrip.items.find(item => item.id === payload.id);
     if (payload.id) {
-      if (!target || !canEditTimelineItem(role, activeTrip.status, target.addedBy, currentMember.id)) return;
+      if (!target || target.fromPollId || !canEditStop(activeTrip.status, target.addedBy, currentMember.id)) return;
       if (target.day !== payload.day) setMapDayFilter(payload.day);
     }
     if (isRealMode) {
@@ -671,8 +671,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
 
   const handleDeleteItem = (itemId: string) => {
     const target = selectedTrip.items.find(item => item.id === itemId);
-    if (!target || target.fromPollId || !currentMember || target.addedBy !== currentMember.id ||
-        activeTrip.status !== 'active') return;
+    if (!target || target.fromPollId || !canEditStop(activeTrip.status, target.addedBy, currentMember.id)) return;
     if (isRealMode) {
       if (!data) return;
       data.deleteItem(activeTrip.id, itemId)
@@ -1006,7 +1005,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           initialDay={itemModalState.initialDay}
           defaultSubmissionMode={itemModalState.defaultSubmit}
           onClose={() => setItemModalState((s) => ({ ...s, open: false }))}
-          onDeleteItem={editingItem && !editingItem.fromPollId && canEditStop && editingItem.addedBy === currentMember?.id ? () => {
+          onDeleteItem={editingItem && !editingItem.fromPollId && canEditItem ? () => {
             setItemModalState(s => ({ ...s, open: false }));
             handleDeleteItem(editingItem.id);
           } : undefined}

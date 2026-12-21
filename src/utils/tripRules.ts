@@ -201,8 +201,12 @@ export function buildGoogleMapsDirectionsUrl(
   return `https://www.google.com/maps/dir/?${params.toString()}`;
 }
 
-export function canEditTimelineItem(role: UserRole, status: TripStatus, addedBy?: string, uid?: string): boolean {
-  return status === 'active' && (role === 'organizer' || (!!addedBy && addedBy === uid));
+export function canEditTimelineItem(role: UserRole, status: TripStatus): boolean {
+  return status === 'active' && role === 'organizer';
+}
+
+export function canEditStop(status: TripStatus, addedBy: string | undefined, uid: string): boolean {
+  return status === 'active' && !!addedBy && addedBy === uid;
 }
 
 export function canAddOrVote(status: TripStatus): boolean {

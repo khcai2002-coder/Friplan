@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { canEditTimelineItem, formatCurrencyAmount, getMajorityThreshold } from '../../../utils/tripRules';
+import { canEditStop, formatCurrencyAmount, getMajorityThreshold } from '../../../utils/tripRules';
 import { ChevronRight, Vote } from 'lucide-react';
 import { remainingTimeLabel } from '../../../utils/polls';
 import { VotePage, PollSync, pollStatusLabel } from './VotePage';
@@ -40,7 +40,6 @@ function MemoReminder({ value }: { value: string }) {
 export function MemoDrawer({
   shell,
   trip,
-  role,
   memoTarget,
   onConfirmItem,
   onEditItem,
@@ -138,7 +137,7 @@ export function MemoDrawer({
           <div className="space-y-1 leading-relaxed">
             {!complete && <p>要确认：{pendingNote || '未填写'}</p>}
             <p>第 {day} 天 · {time || '时间待定'} · {location || '地点待定'}</p>
-            {stop && canEditTimelineItem(role, trip.status, stop.addedBy, currentMember.id) && <>
+            {stop && canEditStop(trip.status, stop.addedBy, currentMember.id) && <>
               <button type="button" className="min-h-11 px-2 font-bold cursor-pointer" onClick={() => onConfirmItem(stop)}>确认景点</button>
               <button type="button" className="min-h-11 px-2 cursor-pointer" onClick={() => onEditItem(stop)}>编辑</button>
             </>}

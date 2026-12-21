@@ -10,7 +10,7 @@ import { CalendarDays, ExternalLink, Minus, Plus, RotateCcw, Search, X } from 'l
 import { initialMapView } from '../../utils/mapCenter';
 import { getDestinationPreset } from '../../data/destinations';
 import { splitDestination } from '../../utils/tripTicketMeta';
-import type { ItineraryItem, Trip, UserRole } from '../../types/trip';
+import type { ItineraryItem, Trip } from '../../types/trip';
 import { isRealMode } from '../../firebase/config';
 import { createSearchClient, readSearchConfig } from '../../search/client';
 import type { Place } from '../../search/providers';
@@ -23,7 +23,6 @@ export type PendingSearchPlace = Place;
 
 interface LiveMapProps {
   trip: Trip;
-  role: UserRole;
   memberId: string;
   mapDayFilter: number | 'all';
   onChangeMapDayFilter: (day: number | 'all') => void;
@@ -210,7 +209,7 @@ export function LocationPicker({ point, zoom, onPick }: {
 }
 
 export function LiveMap({
-  trip, role, memberId, mapDayFilter, onChangeMapDayFilter, selectedItemId, onSelectItem,
+  trip, memberId, mapDayFilter, onChangeMapDayFilter, selectedItemId, onSelectItem,
   onDeleteItem, onSetDayPrimaryItem, onEditItem, onCancelProposal, onOpenMemo, searchPreview, onSelectSearchPlace, availableDays, variant,
 }: LiveMapProps) {
   const { container, engine, diagram } = usePaperMap(true);
@@ -368,7 +367,7 @@ export function LiveMap({
           className="absolute z-1 -translate-x-1/2 -translate-y-full box-border flex min-w-0 flex-col w-[calc(100%-24px)] max-w-[344px] rounded-xl shadow-xl bg-[#fffaf0] text-xs border-b-2 border-terracotta-dark">
           <span aria-hidden className="absolute top-full left-1/2 -translate-x-1/2 border-x-[11px] border-x-transparent border-t-[16px] border-t-terracotta-dark" />
           <div className="box-border min-h-0 w-full min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain px-3 py-1">
-            <StopRow item={selected} trip={trip} role={role} memberId={memberId} primary={selected === dayPrimary(stops)}
+            <StopRow item={selected} trip={trip} memberId={memberId} primary={selected === dayPrimary(stops)}
               onSetDayPrimaryItem={onSetDayPrimaryItem} onOpenMemo={onOpenMemo}
               onDeleteItem={onDeleteItem} onEditItem={onEditItem} onCancelProposal={onCancelProposal} />
           </div>

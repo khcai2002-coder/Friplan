@@ -1,7 +1,7 @@
 import { useRef } from 'react';
 import { AlarmClock, MapPin, Pencil, Star, Trash2 } from 'lucide-react';
 import type { ItineraryItem, Member, PollProposal, Trip } from '../../types/trip';
-import { canEditTimelineItem, extractTextSegments } from '../../utils/tripRules';
+import { canEditStop, extractTextSegments } from '../../utils/tripRules';
 import { canChangeAdoptedStop } from '../../utils/polls';
 import { CategorySticker } from '../ItineraryIcons';
 import type { DrawerProps } from './DeskModuleDrawers';
@@ -39,7 +39,7 @@ export function Notes({ text, bullets = true }: { text: string; bullets?: boolea
   );
 }
 
-type StopRowProps = Pick<DrawerProps, 'trip' | 'role' | 'onOpenMemo' | 'onEditItem' | 'onDeleteItem' |
+type StopRowProps = Pick<DrawerProps, 'trip' | 'onOpenMemo' | 'onEditItem' | 'onDeleteItem' |
   'onCancelProposal' | 'onSetDayPrimaryItem'> & {
   item: ItineraryItem | PollProposal;
   memberId: string;
@@ -49,15 +49,15 @@ type StopRowProps = Pick<DrawerProps, 'trip' | 'role' | 'onOpenMemo' | 'onEditIt
 
 const action = 'grid size-11 place-items-center rounded-full enabled:cursor-pointer enabled:hover:bg-black/5';
 
-export function StopRow({ trip, item, role, memberId, primary, onFocus, onOpenMemo, onEditItem,
+export function StopRow({ trip, item, memberId, primary, onFocus, onOpenMemo, onEditItem,
   onDeleteItem, onSetDayPrimaryItem, onCancelProposal }: StopRowProps) {
   const poll = 'proposerId' in item;
   const pending = !poll && !item.fromPollId && item.confirmed === false;
   const cancelled = !poll && item.cancelled;
   const canPin = !poll && !item.fromPollId && trip.status === 'active';
-  const { id: adderId, member: adder, name } = stopAdder(trip, item);
+  const { member: adder, name } = stopAdder(trip, item);
   const editable = !poll && (item.fromPollId ? canChangeAdoptedStop(trip, item, memberId)
-    : canEditTimelineItem(role, trip.status, item.addedBy, memberId));
+    : canEditStop(trip.status, item.addedBy, memberId));
   const place = <>
     <MapPin size={22} strokeWidth={1.6} className="shrink-0" />
     <span className="min-w-0">{item.title || item.location}</span>
@@ -89,8 +89,8 @@ export function StopRow({ trip, item, role, memberId, primary, onFocus, onOpenMe
               <button type="button" className={action} aria-label="编辑" onClick={() => onEditItem(item)}>
                 <Pencil size={19} />
               </button>
-              {adderId === memberId && <DeleteStopButton title={item.title} icon cancelProposal={!!item.fromPollId}
-                onDelete={() => item.fromPollId ? onCancelProposal(item) : onDeleteItem(item.id)} />}
+              <DeleteStopButton title={item.title} icon cancelProposal={!!item.fromPollId}
+                onDelete={() => item.fromPollId ? onCancelProposal(item) : onDeleteItem(item.id)} />
             </>}
           </div>
         )}

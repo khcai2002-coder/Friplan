@@ -304,7 +304,6 @@ export function TravelDeskWorkspace({
           <LiveMap
             memberId={currentMember.id}
             trip={trip}
-            role={role}
             mapDayFilter={mapDayFilter}
             onChangeMapDayFilter={handleChangeMapDayFilter}
             selectedItemId={selectedItemId}

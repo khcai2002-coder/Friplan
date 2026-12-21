@@ -9,6 +9,7 @@ import {
   buildGoogleMapsDirectionsUrl,
   calculateTripDaysInclusive,
   canAddOrVote,
+  canEditStop,
   canEditTimelineItem,
   canLockTrip,
   computeMapCameraFocus,
@@ -227,7 +228,7 @@ test('buildPublicShare strips album links, memos, invite codes, and member email
   assert.equal(pure.budgetSummary.length, 2);
 });
 
-test('role and lock permissions behave strictly as specified', () => {
+test('trip permissions depend on role and lock status', () => {
   assert.equal(canEditTimelineItem('organizer', 'active'), true);
   assert.equal(canEditTimelineItem('friend', 'active'), false);
   assert.equal(canEditTimelineItem('organizer', 'locked'), false);
@@ -236,6 +237,20 @@ test('role and lock permissions behave strictly as specified', () => {
   assert.equal(canLockTrip('organizer', 'active'), true);
   assert.equal(canLockTrip('friend', 'active'), false);
   assert.equal(canLockTrip('organizer', 'locked'), false);
+});
+
+test('only the adder can edit or delete a stop, even when the viewer is the organizer', () => {
+  const [organizer, friend] = sampleTrip.members;
+  assert.equal(canEditStop('active', friend.id, organizer.id), false);
+  assert.equal(canEditStop('active', organizer.id, friend.id), false);
+  assert.equal(canEditStop('active', friend.id, friend.id), true);
+  assert.equal(canEditStop('active', organizer.id, organizer.id), true);
+  assert.equal(canEditStop('active', undefined, organizer.id), false);
+  assert.equal(canEditStop('active', '', ''), false);
+  for (const { id } of sampleTrip.members) {
+    assert.equal(canEditStop('locked', friend.id, id), false);
+    assert.equal(canEditStop('locked', organizer.id, id), false);
+  }
 });
 
 test('buildGoogleMapsDirectionsUrl generates valid directions link with waypoints', () => {
@@ -652,7 +667,7 @@ test('any active member can switch the day pin across adders, leaving other days
   const other = { ...old, id: 'other', day: 2 };
   const trip = { ...sampleTrip, items: [old, target, other] };
   const changes = [{ id: 'old', isDayPrimary: false }, { id: 'new', isDayPrimary: true }];
-  for (const uid of ['u1', 'u2', 'u3']) {
+  for (const { id: uid } of trip.members) {
     assert.deepEqual(dayPrimaryChanges(trip, target, uid), changes);
     assert.equal(dayPrimaryChanges({ ...trip, status: 'locked' }, target, uid), null);
   }

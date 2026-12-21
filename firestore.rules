@@ -59,8 +59,7 @@ service cloud.firestore {
 
       match /items/{itemId} {
         function canManage() {
-          return resource.data.addedBy == request.auth.uid
-            || get(/databases/$(database)/documents/trips/$(tripId)).data.organizerUid == request.auth.uid;
+          return resource.data.addedBy == request.auth.uid;
         }
 
         function validItem() {
