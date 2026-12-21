@@ -1,5 +1,7 @@
 import React from 'react';
-import { Lock } from 'lucide-react';
+import { Settings } from 'lucide-react';
+import { useAuth } from '../../firebase/AuthProvider';
+import { InviteLinkPanel } from './InviteLinkPanel';
 import { isRealMode } from '../../firebase/config';
 import type { Member, Trip, UserRole } from '../../types/trip';
 
@@ -9,6 +11,9 @@ interface DeskHeaderProps {
   currentMember: Member;
   onBackToTrips: () => void;
   onToggleRole: () => void;
+  onDemoLogout: () => void;
+  onCopyInviteLink: (link: string) => Promise<boolean>;
+  onOpenPureSharePreview: () => void;
 }
 
 function VintageCompassLogo({ className = 'w-9 h-9' }: { className?: string }) {
@@ -52,42 +57,11 @@ function VintageCompassLogo({ className = 'w-9 h-9' }: { className?: string }) {
   );
 }
 
-function HandDrawnPaperPlane({ className = 'w-14 h-9' }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 64 40"
-      aria-hidden="true"
-      className={className}
-      fill="none"
-    >
-      {/* Dashed curly flight trail */}
-      <path
-        d="M3 34 C 14 36, 22 31, 20 25 C 18 20, 12 22, 14 27 C 16 32, 29 29, 36 21"
-        stroke="#6B5647"
-        strokeWidth="1.3"
-        strokeDasharray="3 2.5"
-        strokeLinecap="round"
-      />
-      {/* Hand-drawn paper plane */}
-      <path
-        d="M35 16 L58 6 L48 25 L41 19 L35 16 Z"
-        fill="#FAF5E8"
-        stroke="#49382C"
-        strokeWidth="1.5"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M58 6 L41 19 L43 27 L47 23"
-        stroke="#49382C"
-        strokeWidth="1.3"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
+const panel = 'fixed inset-auto top-14 right-2 sm:right-5 m-0 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-4rem)] overflow-auto rounded-xl bg-sand text-espresso text-sm shadow-xl border border-kraft';
 
 export function DeskHeader({
   trip, role, currentMember, onBackToTrips, onToggleRole,
+  onDemoLogout, onCopyInviteLink, onOpenPureSharePreview,
 }: DeskHeaderProps) {
   const [online, setOnline] = React.useState(0);
   React.useEffect(() => {
@@ -104,49 +78,62 @@ export function DeskHeader({
     };
   }, [trip.id, currentMember.id, trip.status]);
 
-  const identity = role === 'organizer' ? '发起人' : '同行朋友';
-  const MemberSummary = isRealMode ? 'div' : 'button';
+  const { user, signOut, busy, error } = useAuth();
+  const [connected, setConnected] = React.useState(navigator.onLine);
+  React.useEffect(() => {
+    const update = () => setConnected(navigator.onLine);
+    window.addEventListener('online', update);
+    window.addEventListener('offline', update);
+    return () => {
+      window.removeEventListener('online', update);
+      window.removeEventListener('offline', update);
+    };
+  }, []);
+
+  const count = isRealMode ? online : trip.members.length;
+  const sync = isRealMode ? trip.pollSync ?? 'syncing' : 'synced';
+  const active = trip.status === 'active';
   return (
-    <header className="relative z-30 grid grid-cols-[auto_minmax(0,1fr)_auto] lg:grid-cols-[1fr_2fr_1fr] items-center gap-2 h-15 lg:h-17 shrink-0 px-2 lg:px-6 bg-[#FAF5E8] border-b border-espresso/20 text-espresso">
+    <header className="relative z-30 flex items-center gap-1 sm:gap-3 min-h-15 shrink-0 px-2 sm:px-5 bg-[#FAF5E8] border-b border-espresso/20 text-espresso">
       <button type="button" onClick={onBackToTrips} data-testid="header-brand-back"
         aria-label="返回全部行程列表" title="返回全部行程列表"
-        className="flex items-center justify-self-start justify-center min-h-11 min-w-11 gap-2 cursor-pointer">
-        <VintageCompassLogo />
-        <span className="hidden lg:block font-serif text-xl font-bold">Friplan 旅伴纪</span>
-        <HandDrawnPaperPlane className="hidden xl:block w-14 h-9" />
+        className="flex items-center shrink-0 min-h-11 gap-1 font-serif font-bold sm:text-xl cursor-pointer">
+        <VintageCompassLogo className="size-7 sm:size-9" />
+        Friplan
       </button>
-
-      <div className="min-w-0 lg:text-center">
-        <h1 className="flex items-baseline lg:justify-center gap-1.5 font-serif font-bold text-[15px] lg:text-xl">
-          <span className="truncate">{trip.title}</span>
-          <span className="shrink-0 text-sm">{trip.daysCount}日</span>
-        </h1>
-        <div className="flex lg:justify-center items-center gap-1.5 text-[11px] lg:text-xs text-[#405c3c]">
-          <span className="size-1.5 rounded-full bg-[#50784b]" />
-          <span>{isRealMode ? online : trip.members.length}人在线 · 离线可用已同步</span>
+      <span role="status" className="ml-auto min-w-0 text-right text-[11px] sm:text-sm text-[#405c3c]">
+        {connected ? `${count} online · ${sync}` : 'offline'}
+      </span>
+      <button type="button" popoverTarget={active ? 'desk-share' : undefined}
+        onClick={active ? undefined : onOpenPureSharePreview}
+        className="min-h-11 shrink-0 rounded-xl bg-terracotta-dark text-white px-3 sm:px-5 text-sm font-bold cursor-pointer">
+        Share
+      </button>
+      {active && <div id="desk-share" popover="auto" className={`${panel} w-80`}>
+        {role === 'organizer' && trip.inviteCode
+          ? <InviteLinkPanel trip={trip} role={role} testId="header-copy-invite" onCopyInviteLink={onCopyInviteLink} />
+          : <p className="p-4">请联系行程发起人获取邀请链接。</p>}
+      </div>}
+      <button type="button" aria-label="设置" popoverTarget="desk-settings"
+        className="size-11 shrink-0 grid place-items-center cursor-pointer rounded-xl hover:bg-cream-deep">
+        <Settings size={21} />
+      </button>
+      <div id="desk-settings" popover="auto" className={`${panel} w-60 p-2`}>
+        <div className="p-2 wrap-anywhere border-b border-kraft">
+          <strong>{user?.displayName || currentMember.name}</strong>
+          <p className="text-xs text-espresso-muted">{isRealMode ? user?.email : currentMember.mockEmail}</p>
         </div>
+        {!isRealMode && <button type="button" onClick={onToggleRole} data-testid="header-role-switch"
+          popoverTarget="desk-settings" popoverTargetAction="hide"
+          className="block text-left w-full min-h-11 px-2 rounded-lg hover:bg-cream-deep cursor-pointer">
+          切换为{role === 'organizer' ? '同行朋友' : '发起人'}
+        </button>}
+        <button type="button" onClick={isRealMode ? signOut : onDemoLogout} disabled={busy}
+          className="block text-left w-full min-h-11 px-2 rounded-lg hover:bg-cream-deep text-terracotta-dark cursor-pointer">
+          退出登录
+        </button>
+        {error && <p role="alert" className="p-2 text-red-800">{error}</p>}
       </div>
-
-      <MemberSummary
-        {...(isRealMode ? { role: 'group' } : {
-          type: 'button' as const, onClick: onToggleRole, 'data-testid': 'header-role-switch',
-        })}
-        aria-label={`当前身份：${currentMember.name}（${identity}）${isRealMode ? '' : '，点击切换演示身份'}`}
-        className={`flex flex-col items-end justify-center justify-self-end min-h-11 min-w-11 ${isRealMode ? '' : 'cursor-pointer'}`}>
-        <span className="flex -space-x-1.5">
-          {trip.members.slice(0, 5).map(member => (
-            <span key={member.id} title={member.name}
-              className={`grid place-items-center size-6 lg:size-7 rounded-full text-[11px] font-bold text-white border-2
-                ${member.id === currentMember.id ? 'border-amber-200 z-10' : 'border-sand'}`}
-              style={{ backgroundColor: member.avatarBg, backgroundImage: 'linear-gradient(#311d1366, #311d1366)' }}>
-              {member.name.slice(0, 1)}
-            </span>
-          ))}
-        </span>
-        <span className="inline-flex gap-1 items-center text-[11px] lg:text-xs mt-0.5">
-          {trip.status === 'locked' ? <><Lock size={12} />已锁定归档</> : trip.countdownLabel}
-        </span>
-      </MemberSummary>
     </header>
   );
 }

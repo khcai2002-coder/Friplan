@@ -54,6 +54,7 @@ interface TravelDeskWorkspaceProps {
   role: UserRole;
   currentMember: Member;
   onBackToTrips: () => void;
+  onDemoLogout: () => void;
   onToggleRole: () => void;
   onCopyInviteLink: (link: string) => Promise<boolean>;
   onOpenAlbumNotice: () => void;
@@ -90,6 +91,7 @@ export function TravelDeskWorkspace({
   role,
   currentMember,
   onBackToTrips,
+  onDemoLogout,
   onToggleRole,
   onCopyInviteLink,
   onOpenAlbumNotice,
@@ -243,6 +245,9 @@ export function TravelDeskWorkspace({
         role={role}
         currentMember={currentMember}
         onBackToTrips={onBackToTrips}
+        onDemoLogout={onDemoLogout}
+        onCopyInviteLink={onCopyInviteLink}
+        onOpenPureSharePreview={onOpenPureSharePreview}
         onToggleRole={onToggleRole}
       />
 

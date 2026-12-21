@@ -6,7 +6,8 @@ import { ConfirmChip, StampButton } from './StampButton';
 import { AdoptedActions, AdoptedTag } from './AdoptedStop';
 import { RouteDiagram } from './RouteDiagram';
 import { pinZIndex, shouldShowDiagram } from '../../utils/routeDiagram';
-import { Clock, ExternalLink, MapPin, Minus, Plus, RotateCcw, Search, Wallet, X } from 'lucide-react';
+import { CalendarDays, Clock, ExternalLink, MapPin, Minus, Plus, RotateCcw, Search, Wallet, X } from 'lucide-react';
+import { initialMapView } from '../../utils/mapCenter';
 import { getDestinationPreset } from '../../data/destinations';
 import { splitDestination } from '../../utils/tripTicketMeta';
 import type { ItineraryItem, Trip, UserRole } from '../../types/trip';
@@ -49,7 +50,7 @@ function fitStops(map: LibreMap, stops: Stop[], desktop: boolean, preset?: Retur
   const { clientHeight: height, clientWidth: width } = map.getContainer();
   if (!height || !width) return;
   if (selected) {
-    // Leave room above the pin for the note and below it for the zoom controls.
+    // Leave room above the pin for the note.
     const top = Math.max(0, Math.min(300, height - 232));
     map.jumpTo({ center: position(selected), zoom: 15.5, padding: { top, bottom: 0, left: 0, right: 0 } });
     return;
@@ -63,11 +64,13 @@ function fitStops(map: LibreMap, stops: Stop[], desktop: boolean, preset?: Retur
     map.jumpTo({ center: bounds[0], zoom: 15.5, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
     return;
   }
-  const side = Math.min(desktop ? 320 : 42, width * 0.4);
+  // Allow for the right-hand controls and the sticker radius at the edge.
+  const left = Math.min(desktop ? 320 : 42, width * 0.4);
+  const right = Math.min(desktop ? 384 : 90, width * 0.4);
   map.fitBounds(bounds, {
     padding: {
       top: Math.min(104, height * 0.26), bottom: Math.min(120, height * 0.35),
-      left: side, right: side,
+      left, right,
     },
     absolutePadding: true, maxZoom: 15.5, duration: 0,
   });
@@ -155,6 +158,33 @@ function usePaperMap(fallback = false) {
   }, [fallback]);
 
   return { container, engine, diagram };
+}
+
+// A sign-out can remount the map. Remember only that we asked, never the coordinates.
+let requestedLocation = false;
+
+export function EmptyMap() {
+  const { container, engine } = usePaperMap(true);
+  useEffect(() => {
+    if (!engine) return;
+    const { map } = engine;
+    map.jumpTo(initialMapView());
+    if (requestedLocation) return;
+    requestedLocation = true;
+    let disposed = false;
+    try {
+      navigator.geolocation?.getCurrentPosition(
+        ({ coords }) => { if (!disposed) map.jumpTo(initialMapView(coords)); },
+        () => { /* Keep the initial Malaysia view. */ },
+        { timeout: 10000 }
+      );
+    } catch {
+      // Browser policy can block access to geolocation entirely.
+    }
+    return () => { disposed = true; };
+  }, [engine]);
+
+  return <div className="absolute inset-0"><div ref={container} className="live-map isolate size-full" /></div>;
 }
 
 function usePreviewPin(engine: Engine | undefined, point?: Stop) {
@@ -285,7 +315,7 @@ export function LiveMap({
     <section aria-label="行程地图" className="relative w-full h-full overflow-hidden bg-[#f3e9d2] text-[#49382c]">
       <div ref={container} inert={diagram} className="live-map isolate w-full h-full"
         style={{ visibility: diagram ? 'hidden' : undefined }} />
-      {diagram && <RouteDiagram stops={stops} selected={selected} desktop={desktop} onPick={stop => {
+      {diagram && <RouteDiagram dayView={!overview} stops={stops} selected={selected} desktop={desktop} onPick={stop => {
         if (overview) onChangeMapDayFilter(stop.day);
         onSelectItem(stop.id);
       }} />}
@@ -311,24 +341,22 @@ export function LiveMap({
           </button>, element, item.id);
       })}
 
-      <div hidden={!!searchPreview} className="absolute top-3 left-1/2 -translate-x-1/2 flex gap-2 w-[calc(100%-24px)] max-w-[424px] z-10">
+      {map && onSelectSearchPlace && (
+        <div hidden={!!searchPreview} className="absolute top-3 left-1/2 -translate-x-1/2 flex w-[calc(100%-8rem)] max-w-[424px] z-10">
+          <MapSearch key={trip.id} onPick={onSelectSearchPlace} />
+        </div>
+      )}
+      <div className="absolute top-1/2 -translate-y-1/2 right-2 lg:right-72 xl:right-76 flex flex-col bg-[#fffaf0] rounded-xl shadow-md divide-y divide-[#49382c]/20 [&>button]:grid [&>button]:place-items-center [&>button]:size-11 [&>button]:cursor-pointer">
+        {!diagram && <>
+          <button type="button" aria-label="放大地图" data-testid="map-zoom-in" onClick={() => map?.zoomIn()}><Plus size={19} /></button>
+          <button type="button" aria-label="缩小地图" data-testid="map-zoom-out" onClick={() => map?.zoomOut()}><Minus size={19} /></button>
+          <button type="button" aria-label="重置地图并显示全部地点" data-testid="map-zoom-reset"
+            onClick={() => { onSelectItem(null); if (map) fitStops(map, overview ? stops : focus, desktop, preset); }}><RotateCcw size={17} /></button>
+        </>}
         {!overview && <button type="button" data-testid="map-back-all-days" onClick={() => onChangeMapDayFilter('all')}
-          className="shrink-0 rounded-full h-11 bg-[#fffaf0] px-3 font-bold shadow-md text-xs cursor-pointer">
-          ← 返回全部天数 · D{mapDayFilter}
+          aria-label={`返回全部天数 · D${mapDayFilter}`} title="返回全部天数" className="text-xs font-bold text-terracotta-dark">
+          <span><CalendarDays className="mx-auto" size={17} />全部</span>
         </button>}
-        {map && onSelectSearchPlace && <MapSearch key={trip.id} onPick={onSelectSearchPlace} />}
-        <svg viewBox="0 0 44 44" role="img" aria-label="正北朝上"
-          className="size-11 shrink-0 rounded-full bg-[#fffaf0] shadow-md">
-          <circle cx="22" cy="22" r="19" fill="none" stroke="#96724f" strokeDasharray="2 3" />
-          <path d="M22 6 28 22 22 20 16 22Z" fill="#a53e28" />
-          <path d="M22 38 28 22 22 24 16 22Z" fill="currentColor" />
-        </svg>
-      </div>
-      <div hidden={diagram} className="absolute bottom-10 left-1/2 -translate-x-1/2 flex bg-[#fffaf0] rounded-xl shadow-md divide-x divide-[#49382c]/20 [&>button]:grid [&>button]:place-items-center [&>button]:size-11 [&>button]:cursor-pointer">
-        <button type="button" aria-label="放大地图" data-testid="map-zoom-in" onClick={() => map?.zoomIn()}><Plus size={19} /></button>
-        <button type="button" aria-label="缩小地图" data-testid="map-zoom-out" onClick={() => map?.zoomOut()}><Minus size={19} /></button>
-        <button type="button" aria-label="重置地图并显示全部地点" data-testid="map-zoom-reset"
-          onClick={() => { onSelectItem(null); if (map) fitStops(map, overview ? stops : focus, desktop, preset); }}><RotateCcw size={17} /></button>
       </div>
       {selected && (
         <div key={selected.id + diagram} ref={diagram ? null : note} role="dialog" aria-label={selected.title + ' 地点详情便签'}

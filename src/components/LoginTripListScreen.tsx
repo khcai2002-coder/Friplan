@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../firebase/AuthProvider';
+import { EmptyMap } from './desk/LiveMap';
 import { isRealMode } from '../firebase/config';
 import { inviteHashFromLink } from '../utils/invite';
 import { COVER_IMAGES } from '../data/mockTrips';
@@ -118,7 +119,22 @@ export function LoginTripListScreen({
   const lockedTrips = trips.filter((t) => t.status === 'locked');
 
   const { user, signOut, busy, error } = useAuth();
-  if (isRealMode ? !user : !isLoggedIn) {
+  if (isRealMode && !user) {
+    return (
+      <main className="fixed inset-0 flex items-center justify-center bg-cream px-4">
+        <EmptyMap />
+        <section role="dialog" aria-labelledby="login-title"
+          className="relative w-full max-w-sm max-h-[calc(100dvh-4rem)] overflow-y-auto rounded-3xl bg-sand border border-kraft p-5 sm:p-7 shadow-xl">
+          <h1 id="login-title" className="flex items-center gap-2 font-serif text-2xl font-bold">
+            <DoodleCompass className="size-7 text-terracotta-dark" />
+            Friplan 旅伴纪
+          </h1>
+          <LoginForm />
+        </section>
+      </main>
+    );
+  }
+  if (!isRealMode && !isLoggedIn) {
     return (
       <main className="min-h-screen flex items-center justify-center px-4 py-10">
         <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
@@ -171,7 +187,6 @@ export function LoginTripListScreen({
                 <br />
                 慢悠悠规划下一趟旅程
               </h1>
-              {isRealMode ? <LoginForm /> : <>
               <p className="mt-2.5 text-sm text-[#6E5D57] leading-relaxed">
                 熟人邀请制协作手账，无需手机号短信验证，也不开放陌生人注册。点击下方任意方式即可进入离线演示数据体验完整流程。
               </p>
@@ -251,7 +266,6 @@ export function LoginTripListScreen({
                 <span>纯本地演示原型 · 零真实个人隐私数据</span>
                 <span>熟人邀请制手账</span>
               </div>
-              </>}
             </div>
           </div>
         </div>

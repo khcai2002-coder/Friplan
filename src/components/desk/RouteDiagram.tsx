@@ -3,10 +3,11 @@ import type { ItineraryItem } from '../../types/trip';
 import { pinZIndex, projectStops } from '../../utils/routeDiagram';
 import { CategorySticker } from '../ItineraryIcons';
 
-export function RouteDiagram({ stops, selected, desktop, onPick }: {
+export function RouteDiagram({ stops, selected, desktop, dayView, onPick }: {
   stops: ItineraryItem[];
   selected?: ItineraryItem;
   desktop: boolean;
+  dayView: boolean;
   onPick: (stop: ItineraryItem) => void;
 }) {
   const frame = useRef<HTMLDivElement>(null);
@@ -29,7 +30,7 @@ export function RouteDiagram({ stops, selected, desktop, onPick }: {
   });
 
   return (
-    <div className={`absolute top-16 bottom-5 flex flex-col items-center ${desktop ? 'inset-x-[290px]' : 'inset-x-2'}`}>
+    <div className={`absolute top-16 bottom-5 flex flex-col items-center ${dayView ? 'pr-16' : ''} ${desktop ? 'inset-x-[290px]' : 'inset-x-2'}`}>
       <p role="status" className="rounded-full bg-[#fffaf0] px-3 py-1 text-xs">离线：显示路线示意图</p>
       <div ref={frame} className="relative isolate w-full flex-1 overflow-auto">
         {!stops.length && <p className="text-center mt-8 text-sm">暂无行程地点</p>}
