@@ -117,13 +117,15 @@ export function setTripLocked(tripId: string, locked: boolean) {
 }
 
 export function subscribeTrip(
-  tripId: string, cb: (trip: Trip | null) => void, onError?: () => void
+  tripId: string, cb: (trip: Trip | null, activity?: number) => void, onError?: () => void
 ): Unsubscribe {
   const ref = doc(db(), 'trips', tripId);
   let trip: QueryDocumentSnapshot | undefined;
   let members: QueryDocumentSnapshot[] | undefined;
   function publish() {
-    if (trip && members) cb(docToTrip(trip, members, trip.data().inviteToken ?? ''));
+    if (!trip || !members) return;
+    const { inviteToken, updatedAt, createdAt } = trip.data();
+    cb(docToTrip(trip, members, inviteToken ?? ''), updatedAt?.toMillis?.() ?? createdAt?.toMillis?.());
   }
   function stop() {
     stopTrip();
@@ -151,14 +153,21 @@ export function subscribeTrip(
 }
 
 export function subscribeMyTrips(
-  uid: string, cb: (trips: Trip[]) => void, onError?: () => void
+  uid: string, cb: (trips: Trip[], activity: ReadonlyMap<string, number>) => void, onError?: () => void
 ): Unsubscribe {
   const listeners = new Map<string, Unsubscribe>();
   const trips = new Map<string, Trip>();
+  const activity = new Map<string, number>();
+  function publish() {
+    // Each pointer starts independent trip and roster reads. Don't pick a trip
+    // from a partial initial snapshot or report an empty desk while they load.
+    if (activity.size === listeners.size) cb([...trips.values()], new Map(activity));
+  }
   function clear() {
     listeners.forEach(stop => stop());
     listeners.clear();
     trips.clear();
+    activity.clear();
   }
   // Wait for the membership batch to commit before starting member-only reads.
   const options = { includeMetadataChanges: true };
@@ -169,18 +178,21 @@ export function subscribeMyTrips(
         listeners.get(id)?.();
         listeners.delete(id);
         trips.delete(id);
+        activity.delete(id);
       } else if (!change.doc.metadata.hasPendingWrites && !listeners.has(id)) {
-        listeners.set(id, subscribeTrip(id, trip => {
+        const joined = change.doc.data().joinedAt?.toMillis?.() ?? 0;
+        listeners.set(id, subscribeTrip(id, (trip, timestamp) => {
+          activity.set(id, Math.max(timestamp ?? 0, joined));
           if (trip?.members.some(member => member.id === uid)) trips.set(id, trip);
           else trips.delete(id);
-          cb([...trips.values()]);
+          publish();
         }, onError));
       }
     }
-    cb([...trips.values()]);
+    publish();
   }, () => {
     clear();
-    cb([]);
+    publish();
     onError?.();
   });
   return () => {

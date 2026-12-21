@@ -161,26 +161,27 @@ function usePaperMap(fallback = false) {
 // A sign-out can remount the map. Remember only that we asked, never the coordinates.
 let requestedLocation = false;
 
-export function EmptyMap() {
+export function EmptyMap({ signedIn = false }: { signedIn?: boolean }) {
   const { container, engine } = usePaperMap(true);
   useEffect(() => {
     if (!engine) return;
     const { map } = engine;
     map.jumpTo(initialMapView());
-    if (requestedLocation) return;
+    // The sign-in map may already have unmounted before its location arrived.
+    if (requestedLocation && !signedIn) return;
     requestedLocation = true;
     let disposed = false;
     try {
       navigator.geolocation?.getCurrentPosition(
         ({ coords }) => { if (!disposed) map.jumpTo(initialMapView(coords)); },
         () => { /* Keep the initial Malaysia view. */ },
-        { timeout: 10000 }
+        { timeout: 10000, maximumAge: 60000 }
       );
     } catch {
       // Browser policy can block access to geolocation entirely.
     }
     return () => { disposed = true; };
-  }, [engine]);
+  }, [engine, signedIn]);
 
   return <div className="absolute inset-0"><div ref={container} className="live-map isolate size-full" /></div>;
 }

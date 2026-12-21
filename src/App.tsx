@@ -28,11 +28,13 @@ import {
 import { mockCityCenter } from './data/mockPlaces';
 import { LoginTripListScreen } from './components/LoginTripListScreen';
 import { parseJoinHash } from './utils/invite';
+import { pickInitialTripId, shouldShowEmptyDesk } from './utils/desk';
 import { isRealMode } from './firebase/config';
 import { useAuth } from './firebase/AuthProvider';
 import { canTick, isMemoTickedByMember, pendingTodos, toggleMemoForMember } from './utils/todos';
 import { nextCompletion } from './utils/tripRules';
 import {
+  EmptyTravelDesk,
   TravelDeskWorkspace,
   type PollProposalPayload,
   type TripMetaUpdatePayload,
@@ -124,7 +126,9 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   const [demoRole, setRole] = useState<UserRole>('organizer');
   const [trips, setTrips] = useState<Trip[]>(loadInitialTrips);
   const [activeTripId, setActiveTripId] = useState(isRealMode ? '' : INITIAL_TRIPS[0].id);
-  const [requestedScreen, setScreen] = useState<ScreenId>(autostart ? 'P2' : 'P1');
+  const [openingId, setOpeningId] = useState('');
+  const [tripLoad, setTripLoad] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [requestedScreen, setScreen] = useState<ScreenId | 'TRIPS'>(autostart || uid ? 'P2' : 'P1');
   const [hash, setHash] = useState(() => isRealMode ? location.hash : '');
 
   useEffect(() => {
@@ -161,7 +165,13 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
 
   useEffect(() => {
     if (!data || !uid) return;
-    return data.subscribeMyTrips(uid, incoming => {
+    let remembered: string | null = null;
+    try {
+      remembered = window.localStorage.getItem(`friplan_last_trip:${uid}`);
+    } catch { /* Storage is optional. */ }
+    return data.subscribeMyTrips(uid, (incoming, activity) => {
+      setTripLoad('ready');
+      setActiveTripId(current => pickInitialTripId(incoming, current || remembered, activity));
       setTrips(previous => {
         // Preserve the separate stop snapshot and local desk state.
         const local = new Map(previous.map(trip => [trip.id, trip]));
@@ -172,7 +182,10 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           return { ...trip, items, polls, dailyNotes };
         });
       });
-    }, () => setToast('无法读取行程，请稍后重试'));
+    }, () => {
+      setTripLoad('error');
+      setToast('无法读取行程，请稍后重试');
+    });
   }, [data, uid]);
 
   useEffect(() => {
@@ -198,7 +211,21 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  const selectedTrip = trips.find(t => t.id === activeTripId) ?? trips[0];
+  // A create/join can finish before its membership listener publishes the trip.
+  const selectedTrip = trips.find(t => t.id === (openingId || activeTripId)) ?? (isRealMode ? undefined : trips[0]);
+  useEffect(() => {
+    if (!openingId || !selectedTrip) return;
+    setActiveTripId(openingId);
+    setOpeningId('');
+  }, [openingId, selectedTrip]);
+  // Losing membership can also switch desks without an explicit selection.
+  React.useLayoutEffect(() => {
+    if (!isRealMode) return;
+    setShowLockConfirm(false);
+    setShowAlbumNotice(false);
+    setItemModalState(state => state.open ? { ...state, open: false, editingItem: null } : state);
+  }, [selectedTrip?.id]);
+
   const [snapshot, setSnapshot] = useState<{ tripId: string; polls: LocalPoll[]; synced: boolean }>();
   const [pollError, setPollError] = useState<string>();
   const [pollClock, setPollClock] = useState(Date.now);
@@ -221,13 +248,17 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     ? activeTrip?.members.find(m => m.id === uid)
     : activeTrip?.members.find(m => m.role === demoRole) ?? activeTrip?.members[0];
   const role = isRealMode ? currentMember?.role : demoRole;
-  // Never open a different trip while waiting for the new trip's first snapshot.
-  const screen = isRealMode && (activeTrip?.id !== activeTripId || !currentMember)
-    ? 'P1' : requestedScreen;
-  const canEdit = screen === 'P2' && role && canEditTimelineItem(role, activeTrip.status);
-  const canLock = screen === 'P2' && role && canLockTrip(role, activeTrip.status);
+  const screen = isRealMode && uid && (!currentMember || requestedScreen === 'P1') ? 'P2' : requestedScreen;
+  const canEdit = screen === 'P2' && activeTrip && role && canEditTimelineItem(role, activeTrip.status);
+  const canLock = screen === 'P2' && activeTrip && role && canLockTrip(role, activeTrip.status);
 
-  const openTripId = isRealMode && screen !== 'P1' && !hash.startsWith('#/join') ? activeTripId : '';
+  const openTripId = isRealMode && activeTrip && currentMember && screen !== 'TRIPS' && !hash.startsWith('#/join') ? activeTrip.id : '';
+  useEffect(() => {
+    if (!uid || !openTripId) return;
+    try {
+      window.localStorage.setItem(`friplan_last_trip:${uid}`, openTripId);
+    } catch { /* Use membership timestamps when storage is unavailable. */ }
+  }, [uid, openTripId]);
   useEffect(() => {
     if (!data || !openTripId || !uid) return;
     function replaceItems(items: ItineraryItem[]) {
@@ -273,17 +304,17 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       setMemoSnapshot(undefined);
     };
   }, [data, openTripId, uid]);
-  const deskMemos = !isRealMode ? activeTrip?.memos
+  const deskMemos = !isRealMode ? activeTrip?.memos ?? []
     : memoSnapshot?.tripId === openTripId && memoSnapshot.uid === uid ? memoSnapshot.rows : [];
 
   const editingItem = activeTrip?.items.find(item => item.id === itemModalState.editingItem?.id);
-  const canEditStop = role && currentMember && editingItem && (editingItem.fromPollId
+  const canEditStop = activeTrip && role && currentMember && editingItem && (editingItem.fromPollId
     ? canChangeAdoptedStop(activeTrip, editingItem, currentMember.id)
     : canEditTimelineItem(role, activeTrip.status, editingItem.addedBy, currentMember.id));
 
   const updateActiveTrip = (updater: (trip: Trip) => Trip) => {
     setTrips((prev) =>
-      prev.map((t) => (t.id === activeTrip.id ? updater(t) : t))
+      prev.map((t) => (t.id === activeTrip?.id ? updater(t) : t))
     );
   };
 
@@ -310,13 +341,10 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   };
 
   const handleSelectTrip = (tripId: string) => {
-    // The previous trip may have disappeared while a dialog was open.
     if (isRealMode) {
-      setShowLockConfirm(false);
-      setShowAlbumNotice(false);
-      setItemModalState(state => ({ ...state, open: false, editingItem: null }));
-    }
-    setActiveTripId(tripId);
+      setShowCreateTrip(false);
+      setOpeningId(tripId);
+    } else setActiveTripId(tripId);
     setScreen('P2');
   };
 
@@ -332,7 +360,6 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       setCreating(true);
       try {
         const id = await data.createTrip(user, input);
-        setShowCreateTrip(false);
         handleSelectTrip(id);
         showToast(`已创建新行程「${input.title}」`);
       } catch {
@@ -413,6 +440,91 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     setScreen('P2');
     showToast(`已创建新行程「${newTrip.title}」`);
   };
+
+  if (data && user && hash.startsWith('#/join')) {
+    return <data.JoinTripScreen key={hash} token={parseJoinHash(hash)} user={user} trips={trips}
+      onClose={tripId => {
+        history.replaceState(history.state, '', location.pathname + location.search);
+        setHash('');
+        if (tripId) handleSelectTrip(tripId);
+        else setScreen('P2');
+      }}
+    />;
+  }
+
+  const overlays = <>
+    {showCreateTrip && (
+      <CreateTripModal
+        creating={creating}
+        onClose={() => setShowCreateTrip(false)}
+        onCreate={handleCreateTrip}
+      />
+    )}
+
+    {!isRealMode && showInviteJoin && (
+      <InviteJoinModal
+        onClose={() => setShowInviteJoin(false)}
+        onConfirmJoin={() => {
+          setRole('friend');
+          setActiveTripId(INITIAL_TRIPS[0].id);
+          setShowInviteJoin(false);
+          setScreen('P2');
+          showToast('已通过熟人邀请加入「葡萄牙里斯本之旅」（同行朋友身份）');
+        }}
+      />
+    )}
+
+    {/* Accessible Non-Blocking Toast Banner */}
+    {(toast || pollError) && (
+      <div
+        role="status"
+        aria-live="polite"
+        className="pointer-events-none fixed bottom-5 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] sm:max-w-md px-4 py-2.5 rounded-2xl bg-[#3B2E2A] text-[#FFFDF8] text-xs sm:text-sm font-medium shadow-xl border-2 border-[#FFFDF8] text-center"
+      >
+        {toast}
+        {pollError && <div>{pollError}</div>}
+      </div>
+    )}
+  </>;
+
+  if (screen === 'P1' || screen === 'TRIPS') {
+    return (
+      <div className="min-h-screen text-[#3B2E2A]">
+        <LoginTripListScreen
+          isLoggedIn={isLoggedIn}
+          role={role}
+          trips={trips}
+          onLogin={handleLogin}
+          onLogout={() => setIsLoggedIn(false)}
+          onChangeRole={(nextRole) => {
+            setRole(nextRole);
+            showToast(
+              nextRole === 'organizer'
+                ? '已切换体验身份：发起人（小林）'
+                : '已切换体验身份：同行朋友（阿木）'
+            );
+          }}
+          onSelectTrip={handleSelectTrip}
+          onOpenCreateTrip={() => setShowCreateTrip(true)}
+          onOpenInviteJoin={() => setShowInviteJoin(true)}
+        />
+        {overlays}
+      </div>
+    );
+  }
+
+  if (!selectedTrip || !activeTrip || !currentMember || !role) {
+    return (
+      <div className="desk-workspace text-[#3B2E2A]">
+        <EmptyTravelDesk
+          empty={shouldShowEmptyDesk(tripLoad === 'ready', trips.length, openingId)}
+          failed={tripLoad === 'error'}
+          onCreate={() => setShowCreateTrip(true)}
+        />
+        {overlays}
+      </div>
+    );
+  }
 
   const handleUpdateTripMeta = async (patch: TripMetaUpdatePayload) => {
     if (isRealMode) {
@@ -796,40 +908,8 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     );
   };
 
-  if (data && user && hash.startsWith('#/join')) {
-    return <data.JoinTripScreen key={hash} token={parseJoinHash(hash)} user={user} trips={trips}
-      onClose={tripId => {
-        history.replaceState(history.state, '', location.pathname + location.search);
-        setHash('');
-        if (tripId) handleSelectTrip(tripId);
-        else setScreen('P1');
-      }}
-    />;
-  }
-
   return (
     <div className={`text-[#3B2E2A] ${screen === 'P2' ? 'desk-workspace' : 'min-h-screen'}`}>
-      {screen === 'P1' && (
-        <LoginTripListScreen
-          isLoggedIn={isLoggedIn}
-          role={role}
-          trips={trips}
-          onLogin={handleLogin}
-          onLogout={() => setIsLoggedIn(false)}
-          onChangeRole={(nextRole) => {
-            setRole(nextRole);
-            showToast(
-              nextRole === 'organizer'
-                ? '已切换体验身份：发起人（小林）'
-                : '已切换体验身份：同行朋友（阿木）'
-            );
-          }}
-          onSelectTrip={handleSelectTrip}
-          onOpenCreateTrip={() => setShowCreateTrip(true)}
-          onOpenInviteJoin={() => setShowInviteJoin(true)}
-        />
-      )}
-
       {screen === 'PURE_SHARE' && (
         <PureSharePreview
           data={buildPublicShare(activeTrip)}
@@ -837,8 +917,9 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
         />
       )}
 
-      {screen === 'P2' && currentMember && role && (
+      {screen === 'P2' && (
         <TravelDeskWorkspace
+          key={isRealMode ? activeTrip.id : undefined}
           trip={{
             ...activeTrip,
             memos: [...deskMemos, ...pendingTodos(activeTrip.items, activeTrip.members)],
@@ -847,7 +928,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           isEditingItem={itemModalState.open && !!canEditStop}
           role={role}
           currentMember={currentMember}
-          onBackToTrips={() => setScreen('P1')}
+          onBackToTrips={() => setScreen(isRealMode ? 'TRIPS' : 'P1')}
           onDemoLogout={() => {
             setIsLoggedIn(false);
             setScreen('P1');
@@ -905,28 +986,6 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
         />
       )}
 
-      {/* Modals */}
-      {showCreateTrip && (
-        <CreateTripModal
-          creating={creating}
-          onClose={() => setShowCreateTrip(false)}
-          onCreate={handleCreateTrip}
-        />
-      )}
-
-      {!isRealMode && showInviteJoin && (
-        <InviteJoinModal
-          onClose={() => setShowInviteJoin(false)}
-          onConfirmJoin={() => {
-            setRole('friend');
-            setActiveTripId(INITIAL_TRIPS[0].id);
-            setShowInviteJoin(false);
-            setScreen('P2');
-            showToast('已通过熟人邀请加入「葡萄牙里斯本之旅」（同行朋友身份）');
-          }}
-        />
-      )}
-
       {screen === 'P2' && showAlbumNotice && (
         <AlbumNoticeModal
           key={activeTrip.id}
@@ -970,17 +1029,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
         />
       )}
 
-      {/* Accessible Non-Blocking Toast Banner */}
-      {(toast || pollError) && (
-        <div
-          role="status"
-          aria-live="polite"
-          className="pointer-events-none fixed bottom-5 left-1/2 -translate-x-1/2 z-50 max-w-[92vw] sm:max-w-md px-4 py-2.5 rounded-2xl bg-[#3B2E2A] text-[#FFFDF8] text-xs sm:text-sm font-medium shadow-xl border-2 border-[#FFFDF8] text-center"
-        >
-          {toast}
-          {pollError && <div>{pollError}</div>}
-        </div>
-      )}
+      {overlays}
     </div>
   );
 }
