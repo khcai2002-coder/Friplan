@@ -14,10 +14,18 @@ export const stickerCategories = [
 
 export type StickerKey = typeof stickerCategories[number]['key'];
 
-export function stepCategory(key: StickerKey, direction: -1 | 1) {
-  const index = stickerCategories.findIndex(option => option.key === key);
-  const count = stickerCategories.length;
-  return stickerCategories[(index + direction + count) % count];
+const pageSize = 6;
+export const categoryPages = Array.from(
+  { length: Math.ceil(stickerCategories.length / pageSize) },
+  (_, index) => stickerCategories.slice(index * pageSize, (index + 1) * pageSize),
+);
+
+export function categoryPage(key: StickerKey) {
+  return categoryPages.findIndex(page => page.some(option => option.key === key));
+}
+
+export function stepCategoryPage(page: number, direction: -1 | 1) {
+  return (page + direction + categoryPages.length) % categoryPages.length;
 }
 
 export function swipeDirection(dx: number, dy: number): -1 | 0 | 1 {

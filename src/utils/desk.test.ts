@@ -51,10 +51,10 @@ test('the blank ticket waits for membership reads and a pending join or creation
   assert.equal(shouldShowEmptyDesk(true, 0, ''), true);
 });
 
-test('receipt and notebook stand inside opposite bottom corners on both layouts', () => {
-  assert.match(bottomCards.receipt.position, /left-2 bottom-0 lg:left-6/);
+test('receipt and notebook anchor to opposite bottom corners on both layouts', () => {
+  assert.match(bottomCards.receipt.position, /left-0 bottom-0 lg:left-6/);
   assert.match(bottomCards.receipt.paper, /\breceipt-paper\b/);
-  assert.match(bottomCards.planner.position, /right-2 bottom-0 lg:right-6/);
+  assert.match(bottomCards.planner.position, /right-0 bottom-0 lg:right-6/);
   assert.match(bottomCards.planner.paper, /\bplanner-notebook\b/);
 });
 

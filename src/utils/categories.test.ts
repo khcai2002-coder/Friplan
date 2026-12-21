@@ -1,14 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { normalizeCategory, stepCategory, swipeDirection, type StickerKey } from './categories.ts';
+import { categoryPage, categoryPages, normalizeCategory, stepCategoryPage, swipeDirection, type StickerKey } from './categories.ts';
 
-test('sticker navigation wraps in both directions', () => {
-  const keys: StickerKey[] = ['airport', 'hotel', 'transit', 'food', 'show', 'sight', 'shopping', 'museum', 'other'];
-  keys.forEach((key, i) => {
-    const next = keys[(i + 1) % keys.length];
-    assert.equal(stepCategory(key, 1).key, next);
-    assert.equal(stepCategory(next, -1).key, key);
-  });
+test('six stickers fit on the first page and the remaining three keep their order', () => {
+  const keys: StickerKey[][] = [
+    ['airport', 'hotel', 'transit', 'food', 'show', 'sight'],
+    ['shopping', 'museum', 'other'],
+  ];
+  assert.deepEqual(categoryPages.map(page => page.map(option => option.key)), keys);
+  keys.forEach((page, i) => page.forEach(key => assert.equal(categoryPage(key), i)));
+  assert.equal(categoryPage(normalizeCategory('体验')), 1);
+});
+
+test('category pages wrap in both directions', () => {
+  assert.equal(stepCategoryPage(0, 1), 1);
+  assert.equal(stepCategoryPage(1, 1), 0);
+  assert.equal(stepCategoryPage(0, -1), 1);
+  assert.equal(stepCategoryPage(1, -1), 0);
 });
 
 test('swipes require at least 40 horizontal pixels and horizontal dominance', () => {

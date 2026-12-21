@@ -25,9 +25,10 @@ export function Notes({ text, bullets = true }: { text: string; bullets?: boolea
   const lines = text.split(/\r?\n/).filter(line => line.trim());
   if (!lines.length) return null;
   return (
-    <ul className={`min-w-0 wrap-anywhere text-base ${bullets ? 'planner-line list-disc' : 'planner-notes border-t border-black/15'}`}>
+    <ul className={`min-w-0 wrap-anywhere text-base border-t border-black/15 ${bullets ? '' : 'planner-notes'}`}>
       {lines.map((line, i) => (
-        <li key={i} className={bullets ? 'ml-5 whitespace-pre-wrap' : 'whitespace-pre-wrap'}>
+        <li key={i} className={`whitespace-pre-wrap ${bullets ? 'relative border-b border-black/15 py-1 pl-5' : ''}`}>
+          {bullets && <span aria-hidden className="absolute left-1">•</span>}
           {extractTextSegments(line).map((part, index) => part.type === 'link' ? (
             <a key={index} href={part.url} target="_blank" rel="noopener noreferrer"
               className="break-all text-blue-700 underline underline-offset-2">{part.text}</a>
@@ -60,22 +61,23 @@ export function StopRow({ trip, item, role, memberId, primary, onFocus, onOpenMe
     <MapPin size={22} strokeWidth={1.6} className="shrink-0" />
     <span className="min-w-0">{item.title || item.location}</span>
   </>;
-  const placeClass = 'planner-line flex max-w-full min-w-0 items-center gap-2 text-left text-xl font-bold';
+  const placeClass = 'flex min-h-9 max-w-full min-w-0 items-center gap-2 text-left text-xl font-bold';
   return (
-    <article className={`box-border w-full min-w-0 wrap-anywhere ${onFocus ? '' : 'planner-ruled-lines'}`}>
-      <div className="planner-line flex flex-wrap items-center gap-x-2">
+    <article className="w-full min-w-0 wrap-anywhere">
+      <div className="flex min-h-11 items-center gap-1.5">
         <AlarmClock size={22} strokeWidth={1.6} className="shrink-0" />
         <time className="whitespace-nowrap text-[22px] font-bold tabular-nums">{item.time || '--:--'}</time>
         {cancelled ? <span className="text-sm text-neutral-500">已取消</span> : poll || pending ? (
           <button type="button" className="min-h-11 cursor-pointer"
             onClick={() => onOpenMemo({ kind: poll ? 'poll' : 'pending', id: item.id })}>
-            <span className={`rounded-full px-2.5 py-1 text-sm font-medium ${poll ? 'bg-blue-100 text-blue-900' : 'bg-amber-100 text-amber-900'}`}>
+            <span className={`whitespace-nowrap rounded-full px-2 py-1 text-sm font-medium ${poll ? 'bg-blue-100 text-blue-900' : 'bg-amber-100 text-amber-900'}`}>
               {poll ? '待投票' : '待确认'}
             </span>
           </button>
-        ) : (
+        ) : null}
+        {!poll && !cancelled && (
           <div className="ml-auto flex shrink-0">
-            {(!item.fromPollId || primary) && (
+            {!pending && (!item.fromPollId || primary) && (
               <button type="button" aria-pressed={primary} aria-label="设为当天地图主位置"
                 data-testid={`set-day-primary-${item.id}`} className={action}
                 disabled={!editable || !!item.fromPollId} onClick={() => onSetDayPrimaryItem(item.day, item.id)}>
@@ -92,18 +94,14 @@ export function StopRow({ trip, item, role, memberId, primary, onFocus, onOpenMe
           </div>
         )}
       </div>
-      <div className="flex items-center justify-between gap-3">
-        <div className="min-w-0">
-          {onFocus && !poll && !cancelled
-            ? <button type="button" title={item.location} onClick={onFocus} className={placeClass + ' cursor-pointer'}>{place}</button>
-            : <div title={item.location} className={placeClass + (cancelled ? ' line-through' : '')}>{place}</div>}
-          <p className="planner-line flex items-center gap-2 text-sm text-neutral-600">
-            <Avatar member={adder} name={name} />
-            <span className="min-w-0">添加人：{name}</span>
-          </p>
-        </div>
-        <CategorySticker category={item.category} className="size-10" />
-      </div>
+      {onFocus && !poll && !cancelled
+        ? <button type="button" title={item.location} onClick={onFocus} className={placeClass + ' cursor-pointer'}>{place}</button>
+        : <div title={item.location} className={placeClass + (cancelled ? ' line-through' : '')}>{place}</div>}
+      <p className="flex items-center gap-2 py-1 text-sm text-neutral-600">
+        <Avatar member={adder} name={name} />
+        <span className="min-w-0 flex-1">添加人：{name}</span>
+        <CategorySticker category={item.category} className="size-9" />
+      </p>
       <Notes text={item.description} />
     </article>
   );

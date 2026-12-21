@@ -12,7 +12,6 @@ import React, { useEffect, useState } from 'react';
 import {
   AlarmClock,
   MapPin,
-  LayoutGrid,
   ChevronDown,
   ExternalLink,
   FolderOpen,
@@ -24,7 +23,7 @@ import type { ItineraryIconKey, ItineraryItem, Member, Trip } from '../types/tri
 import {
   buildGoogleMapsSearchUrl,
 } from '../data/mockPlaces';
-import { normalizeCategory, stepCategory, stickerCategories, swipeDirection } from '../utils/categories';
+import { categoryPage, categoryPages, normalizeCategory, stepCategoryPage, swipeDirection, type StickerKey } from '../utils/categories';
 import { CategorySticker } from './ItineraryIcons';
 import { getDestinationPreset } from '../data/destinations';
 import { Avatar, DeleteStopButton, stopAdder } from './desk/StopRow';
@@ -250,6 +249,71 @@ export function InviteJoinModal({
   );
 }
 
+function CategoryPicker({ selected, onSelect }: {
+  selected: StickerKey;
+  onSelect: (category: ItineraryItem['category']) => void;
+}) {
+  const [page, setPage] = useState(() => categoryPage(selected));
+  useEffect(() => { setPage(categoryPage(selected)); }, [selected]);
+  const drag = React.useRef<{ id: number; x: number; y: number } | null>(null);
+  const swiped = React.useRef(false);
+  return (
+    <div role="group" tabIndex={0} aria-label="左右滑动或按左右方向键切换行程类型"
+      aria-keyshortcuts="ArrowLeft ArrowRight" className="touch-pan-y select-none overflow-clip pt-2"
+      onKeyDown={event => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        event.currentTarget.focus({ preventScroll: true });
+        setPage(stepCategoryPage(page, event.key === 'ArrowRight' ? 1 : -1));
+      }}
+      onPointerDown={event => {
+        if (!event.isPrimary || event.button !== 0) return;
+        swiped.current = false;
+        (event.target as Element).setPointerCapture(event.pointerId);
+        drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      }}
+      onLostPointerCapture={event => {
+        if (drag.current?.id === event.pointerId) drag.current = null;
+      }}
+      onPointerUp={event => {
+        const start = drag.current;
+        if (!start || start.id !== event.pointerId) return;
+        drag.current = null;
+        const direction = swipeDirection(event.clientX - start.x, event.clientY - start.y);
+        if (!direction) return;
+        swiped.current = true;
+        setPage(stepCategoryPage(page, direction));
+      }}
+      onClickCapture={event => { if (swiped.current && event.detail) event.stopPropagation(); }}>
+      <div className="flex motion-safe:transition-transform" style={{ transform: `translateX(-${page * 100}%)` }}>
+        {categoryPages.map((options, index) => (
+          <div key={index} inert={index !== page} className="grid w-full shrink-0 grid-cols-6">
+            {options.map(opt => (
+              <button key={opt.key} type="button" aria-label={opt.category} aria-pressed={selected === opt.key}
+                onClick={() => onSelect(opt.category)}
+                className="flex min-w-0 cursor-pointer flex-col items-center gap-1 px-0.5 text-sm -outline-offset-2">
+                <span className={`grid aspect-square w-full max-w-13 place-items-center rounded-full border p-1 ${selected === opt.key
+                  ? 'border-amber-500 bg-[#FDE7B8]' : 'border-espresso/25 hover:bg-espresso/5'}`}>
+                  <CategorySticker category={opt.category} className="size-full min-h-0 min-w-0" />
+                </span>
+                {opt.category}
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className="flex justify-center">
+        {categoryPages.map((_, index) => (
+          <button key={index} type="button" aria-label={`行程类型第 ${index + 1} 页`} aria-pressed={index === page}
+            onClick={() => setPage(index)} className="grid size-8 cursor-pointer place-items-center">
+            <span className={`size-2 rounded-full ${index === page ? 'bg-espresso' : 'bg-espresso/20'}`} />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function AddOrEditItemModal({
   mode,
   trip,
@@ -292,9 +356,7 @@ export function AddOrEditItemModal({
   const daysCount = Math.max(trip.daysCount, initialItem?.day ?? initialDay);
   const firstStop = trip.items.find(item => !item.cancelled);
   const adder = initialItem ? stopAdder(trip, initialItem) : { member: currentMember, name: '我' };
-  const [showGrid, setShowGrid] = useState(false);
   const dialog = React.useRef<HTMLDialogElement>(null);
-  const more = React.useRef<HTMLDetailsElement>(null);
   const [title, setTitle] = useState(initialItem?.title ?? initialPlace?.name ?? '');
   const [day, setDay] = useState(initialItem?.day ?? initialDay);
   const [time, setTime] = useState(initialItem?.time ?? '');
@@ -317,12 +379,6 @@ export function AddOrEditItemModal({
   const [picked, setPicked] = useState<{ lat: number; lng: number }>();
   const manualTitle = React.useRef(Boolean(initialItem));
   const manualCategory = React.useRef(Boolean(initialItem));
-  const dragStart = React.useRef<{ id: number; x: number; y: number } | null>(null);
-  const selected = stickerCategories.find(option => option.key === selectedKey)!;
-  function selectCategory(option: typeof stickerCategories[number]) {
-    manualCategory.current = true;
-    setCategory(option.category);
-  }
   const fillPlace = React.useCallback((place: PendingSearchPlace) => {
     const fields = stopFields(place, manualTitle.current, manualCategory.current);
     setLocation(fields.location);
@@ -386,7 +442,6 @@ export function AddOrEditItemModal({
     }
     const cents = parseCents(costAmount);
     if (cents === null) {
-      if (more.current) more.current.open = true;
       setError('请输入非负预算金额，最多保留两位小数');
       return;
     }
@@ -429,29 +484,26 @@ export function AddOrEditItemModal({
       className="planner-notebook fixed inset-0 m-auto h-[94dvh] max-h-none w-[calc(100%-1rem)] max-w-lg overflow-visible backdrop:bg-black/35 sm:h-[90dvh]">
       <form onSubmit={handleSubmit} className="flex h-full flex-col">
         <header className="relative flex min-h-16 shrink-0 items-center justify-center pt-[env(safe-area-inset-top)]">
-          <h2 className="font-serif text-xl font-bold">{heading}</h2>
+          <h2 className="text-xl font-bold">{heading}</h2>
           <button type="button" aria-label="关闭弹窗" onClick={onClose}
             className="absolute right-2 grid size-11 cursor-pointer place-items-center"><X /></button>
         </header>
-        <div className="planner-fields flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-5 sm:px-7">
-          <div className="flex items-center gap-5">
+        <div className="planner-fields flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain gap-2 pl-5 pr-3 sm:px-7">
+          <div className="flex items-center gap-3">
             <select aria-label="天数" id="item-day" value={day} onChange={e => setDay(Number(e.target.value))}
-              className="h-11 cursor-pointer pr-2 font-medium">
+              className="h-11 cursor-pointer text-sm font-medium">
               {Array.from({ length: daysCount }, (_, i) =>
                 <option key={i} value={i + 1}>Day {i + 1}</option>)}
             </select>
             <label className="group relative flex min-w-0 flex-1 items-center gap-3">
               <AlarmClock size={22} className="shrink-0" strokeWidth={1.6} />
               <input type="time" aria-label="选择时间" id="item-time" value={time} onChange={e => setTime(e.target.value)}
-                className={field + (time ? '' : ' text-transparent focus:text-espresso')} />
+                className={field + ' border-b border-black/20 focus:border-espresso outline-none' + (time ? '' : ' text-transparent focus:text-espresso')} />
               {!time && <span className="pointer-events-none absolute left-9 text-neutral-500 group-focus-within:hidden">选择时间</span>}
             </label>
           </div>
           <div className="flex items-start gap-2">
-            <button type="button" aria-label="在地图上选择" title="在地图上选择" onClick={() => setPicking(true)}
-              className="-ml-2.5 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-black/5">
-              <MapPin size={23} strokeWidth={1.6} />
-            </button>
+            <MapPin size={23} strokeWidth={1.6} className="mt-2.5 shrink-0" />
             <div className="min-w-0 flex-1">
               <MapSearch field={{ value: location, onChange: value => {
                 setPicked(undefined);
@@ -465,93 +517,48 @@ export function AddOrEditItemModal({
                 fillPlace(place);
               }} />
             </div>
+            <button type="button" aria-label="在地图上选择" title="在地图上选择" onClick={() => setPicking(true)}
+              className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl border border-espresso/30 hover:bg-black/5">
+              <MapPin size={22} strokeWidth={1.6} />
+            </button>
           </div>
-          {(location || title || initialItem) && (
-            <label className="flex items-center gap-3 pl-10 text-sm">
-              <span className="shrink-0 text-neutral-600">名称</span>
-              <input id="item-title" value={title} placeholder="景点 / 事项名称" className={field}
-                onChange={e => { manualTitle.current = true; setTitle(e.target.value); }} />
-            </label>
-          )}
-
-          <div className="flex items-center gap-2">
-            <div
-              role="group"
-              tabIndex={0}
-              aria-label="左右滑动或按左右方向键切换行程类型"
-              aria-keyshortcuts="ArrowLeft ArrowRight"
-              className="flex min-w-0 flex-1 touch-pan-y cursor-grab select-none items-center gap-3 active:cursor-grabbing"
-              onKeyDown={event => {
-                if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-                event.preventDefault();
-                selectCategory(stepCategory(selectedKey, event.key === 'ArrowRight' ? 1 : -1));
-              }}
-              onPointerDown={event => {
-                if (!event.isPrimary || event.button !== 0) return;
-                event.currentTarget.setPointerCapture(event.pointerId);
-                dragStart.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
-              }}
-              onLostPointerCapture={event => {
-                if (dragStart.current?.id === event.pointerId) dragStart.current = null;
-              }}
-              onPointerUp={event => {
-                const start = dragStart.current;
-                if (!start || start.id !== event.pointerId) return;
-                dragStart.current = null;
-                const direction = swipeDirection(event.clientX - start.x, event.clientY - start.y);
-                if (direction) selectCategory(stepCategory(selectedKey, direction));
-              }}
-            >
-              <CategorySticker category={selected.category} className="size-18" />
-              <div>
-                <span aria-live="polite" className="font-medium">{selected.category}</span>
-                <p className="planner-line text-xs text-neutral-500">← 左右滑动切换 →</p>
-              </div>
-            </div>
-            <button type="button" aria-label="选择行程类型" aria-expanded={showGrid}
-              className="grid size-11 cursor-pointer place-items-center rounded-full hover:bg-black/5"
-              onClick={() => setShowGrid(!showGrid)}><LayoutGrid size={21} /></button>
-          </div>
-          {showGrid && (
-            <div role="group" aria-label="选择行程类型" className="grid grid-cols-3">
-              {stickerCategories.map(opt => (
-                <button key={opt.key} type="button" aria-label={opt.category} aria-pressed={selectedKey === opt.key}
-                  onClick={() => { selectCategory(opt); setShowGrid(false); }}
-                  className="planner-line flex h-22 cursor-pointer flex-col items-center justify-end rounded-xl text-xs hover:bg-black/5 aria-pressed:bg-black/10">
-                  <CategorySticker category={opt.category} />{opt.category}
-                </button>
-              ))}
-            </div>
-          )}
+          <CategoryPicker selected={selectedKey}
+            onSelect={value => { manualCategory.current = true; setCategory(value); }} />
           <p className="flex items-center gap-2 [overflow-wrap:anywhere]">
             <span className="shrink-0 text-neutral-600">添加人：</span>{adder.name}
             <Avatar member={adder.member} name={adder.member?.name || adder.name} />
           </p>
-          <textarea aria-label="备注与攻略链接" id="item-desc" rows={4} className="planner-ruled-lines block w-full resize-none"
+          <textarea aria-label="备注与攻略链接" id="item-desc" rows={3} className="planner-ruled-lines block w-full resize-none border-0 leading-8 shadow-none outline-none"
             value={description} onChange={e => setDescription(e.target.value)} placeholder="写备注…" />
           {!initialItem?.fromPollId && (
-            <div>
-              <label className="flex min-h-11 w-fit cursor-pointer items-center gap-3">
+            <div className="flex items-center gap-3">
+              <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-2">
                 待确认
                 <input type="checkbox" role="switch" checked={!confirmed} className="peer sr-only"
                   onChange={e => { setConfirmed(!e.target.checked); if (!e.target.checked) setPendingNote(''); }} />
-                <span className="w-11 rounded-full bg-neutral-300 p-0.5 after:block after:size-5 after:rounded-full after:bg-white peer-checked:bg-neutral-900 peer-checked:after:translate-x-5 peer-focus-visible:ring-2" />
+                <span className="w-11 rounded-full bg-neutral-300 p-0.5 after:block after:size-5 after:rounded-full after:bg-white peer-checked:bg-[#77A990] peer-checked:after:translate-x-5 peer-focus-visible:ring-2" />
               </label>
               {!confirmed && <input aria-label="要确认什么?" placeholder="要确认什么?" maxLength={120}
-                className={field} value={pendingNote} onChange={e => setPendingNote(e.target.value)} />}
+                className={field + ' border-b border-black/20 focus:border-espresso outline-none'} value={pendingNote} onChange={e => setPendingNote(e.target.value)} />}
             </div>
           )}
-          <details ref={more} className="planner-line text-sm">
-            <summary className="min-h-11 cursor-pointer text-neutral-600">更多</summary>
+          <div className="grid grid-cols-2 items-center gap-x-3 text-sm text-espresso-muted">
+            {(location || title || initialItem) && (
+              <label className="col-span-2 flex items-center gap-3">
+                <span className="shrink-0">名称</span>
+                <input id="item-title" value={title} placeholder="景点 / 事项名称" className={field}
+                  onChange={e => { manualTitle.current = true; setTitle(e.target.value); }} />
+              </label>
+            )}
             {location.trim() && (
               <a href={buildGoogleMapsSearchUrl(location, destination)} target="_blank" rel="noopener noreferrer"
                 className="flex min-h-11 items-center gap-1 text-blue-700">
                 Google 地图核对 <ExternalLink size={14} />
               </a>
             )}
-            {pinPlaced && <p className="planner-line text-xs text-neutral-600">{lat.toFixed(5)}, {lng.toFixed(5)}</p>}
-            <div className="grid grid-cols-2 gap-x-3">
-              <label className="col-span-2">费用名称
+            {pinPlaced && <p className="text-xs">{lat.toFixed(5)}, {lng.toFixed(5)}</p>}
+            <div className="col-span-2 grid grid-cols-2 gap-x-3">
+              <label className="col-span-2 flex items-center gap-3"><span className="shrink-0">费用名称</span>
                 <input maxLength={40} placeholder="选填，例如缆车票" value={costName}
                   onChange={e => setCostName(e.target.value)} className={field} />
               </label>
@@ -587,7 +594,7 @@ export function AddOrEditItemModal({
               )}
             </div>
             {initialItem && onDeleteItem && <DeleteStopButton title={initialItem.title} onDelete={onDeleteItem} />}
-          </details>
+          </div>
         </div>
         <footer className="shrink-0 px-6 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-8">
           {error && <p role="alert" className="mb-2 text-sm text-red-800">{error}</p>}

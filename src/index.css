@@ -237,47 +237,78 @@
   box-shadow: 0 8px 18px rgba(73, 56, 44, 0.12);
 }
 
-/* The deck already reserves space for search and map controls on phones. */
-.desktop-desk-object {
-  height: min(12.5rem, max(0px, 50% - 20px));
-}
-
 .desk-preview {
   --rule-step: 23px;
   line-height: var(--rule-step);
-  max-height: calc(5 * var(--rule-step));
 }
 
 .desk-preview > span {
   height: var(--rule-step);
 }
 
-@media (max-height: 665px) {
-  .desk-preview {
-    --rule-step: 20px;
+@media (width < 64rem) {
+  /* Clip the paper at the screen edges and below search. Zoom controls stay in the middle. */
+  .desk-deck {
+    container-type: size;
+    overflow: clip;
+    --strip: 64px;
+  }
+  .desktop-desk-object {
+    max-width: max(44px, 50cqh - 8px);
+  }
+  .desktop-desk-object:not(.planner-notebook) .desk-heading {
+    order: 2;
+    border-top: 1px dashed #49382c50;
+    border-bottom: none;
+  }
+  #desk-card-boarding {
+    height: 10rem;
+    left: var(--strip);
+    transform-origin: top left;
+    transform: rotate(-90deg) translate(-100%, -100%);
+  }
+  #desk-card-memo {
+    height: 11rem;
+    right: var(--strip);
+    transform-origin: top right;
+    transform: rotate(90deg) translate(100%, -100%);
+  }
+  #desk-card-receipt {
+    height: 12rem;
+    left: var(--strip);
+    transform-origin: bottom left;
+    transform: rotate(-90deg);
+  }
+  #desk-card-planner .desk-heading { justify-content: start; }
+  #desk-card-planner {
+    height: 12.5rem;
+    transform-origin: top left;
+    transform: translate(calc(100% - 72px), calc(100% - min(120px, 38cqh))) rotate(-27deg);
   }
 }
 
-@media (min-width: 64rem) {
-  .desktop-desk-object {
-    height: min(15rem, 50% - 12px);
-  }
-  .desk-preview {
-    --rule-step: 28px;
-  }
+@media (width >= 64rem) {
+  #desk-card-boarding { max-height: 32%; }
+  #desk-card-receipt { height: min(25rem, 64%); }
+  #desk-card-memo { height: min(18rem, 40%); }
+  #desk-card-planner { height: min(26rem, 56%); }
+  .desk-preview { --rule-step: 28px; }
+}
+
+@media (max-height: 665px) {
+  .desk-preview { --rule-step: 20px; }
 }
 
 @media (min-width: 64rem) and (hover: hover) and (prefers-reduced-motion: no-preference) {
   .desktop-desk-object {
-    transition: rotate 140ms ease-out, translate 140ms ease-out;
+    transition: translate 140ms ease-out;
   }
   .desktop-desk-object:hover {
-    rotate: 0deg;
     translate: 0 -4px;
   }
 }
 
-/* Shared paper, left binding and ruling for both sizes of the notebook. */
+/* Shared warm paper and left binding. */
 .planner-notebook {
   --paper: #FCF8EE;
   font-family: var(--font-sans);
@@ -305,47 +336,15 @@
   filter: drop-shadow(1px 1px 1px #49382c55);
 }
 
-.planner-notebook, .planner-ruled-lines {
-  --line-unit: 2.75rem;
-  --rule-color: #49382c30;
-}
-
-/* Place the rule just below the text baseline, repeating once per line box. */
-.planner-ruled-lines, .planner-fields > *, .planner-fields::after,
-.planner-fields :is(input:not([type=checkbox]), select):focus-visible {
-  --step: var(--rule-step, var(--line-unit));
-  --baseline: calc(var(--step) / 2 + min(0.625rem, var(--step) / 3));
-  background-image: linear-gradient(transparent var(--baseline), var(--rule-color) var(--baseline) calc(var(--baseline) + 1px), transparent 0);
-  background-size: 100% var(--step);
+/* Only the desk preview and the writable notes have printed rules. */
+.planner-ruled-lines {
+  background-image: linear-gradient(transparent calc(100% - 1px), #49382c30 0);
+  background-size: 100% var(--rule-step, 2rem);
   background-attachment: local;
-}
-
-.planner-line, .planner-fields, .planner-fields :is(input:not([type=checkbox]), select, textarea, summary) {
-  line-height: var(--line-unit);
-}
-
-.planner-fields::after {
-  content: "";
-  display: block;
-  flex: 1;
 }
 
 .planner-fields > * {
   flex-shrink: 0;
-}
-
-.planner-fields [role=search] > div:first-child {
-  border: 0;
-}
-
-.planner-fields :is(input:not([type=checkbox]), select, textarea) {
-  border: 0;
-  outline: none;
-  box-shadow: none;
-}
-
-.planner-fields :is(input:not([type=checkbox]), select, textarea):focus-visible {
-  --rule-color: var(--color-espresso-muted);
 }
 
 @media (forced-colors: active) {
