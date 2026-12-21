@@ -1,16 +1,17 @@
 import { Fragment, useRef } from 'react';
 import { Paperclip, Plane, Plus, Square, SquareCheck } from 'lucide-react';
-import type { Member, Trip } from '../../types/trip';
+import type { Member, MemoItem, Trip } from '../../types/trip';
 import { bottomCards, plannerDayLabel } from '../../utils/desk';
 import { usePlannerNavigation } from './PlannerNavigation';
 import {
   countMyOpenTasks, formatCurrencyAmount, getReceiptPage, plannerRows, receiptLabel, taskBadgeText,
 } from '../../utils/tripRules';
-import { ownerIds, isMemoTickedByMember, orderedMemoRows } from '../../utils/todos';
+import { canTick, ownerIds, isMemoTickedByMember, orderedMemoRows } from '../../utils/todos';
 import { formatBoardingPassDate, generateBarcodeBars, getTicketCountryMeta } from '../../utils/tripTicketMeta';
 import type { DeskDrawerType } from './DeskModuleDrawers';
 
 interface DeskObjectsProps {
+  onToggleMemo: (memo: MemoItem) => void;
   trip: Trip;
   mapDayFilter: number | 'all';
   availableDays: number[];
@@ -28,7 +29,7 @@ const heading = 'desk-heading flex shrink-0 items-center justify-center gap-1 h-
 const scroll = 'min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain [scrollbar-width:thin]';
 const preview = `desk-preview flex-1 ${scroll}`;
 
-function tripDetails({ trip, mapDayFilter, currentMember }: DeskObjectsProps) {
+function tripDetails({ trip, mapDayFilter, currentMember, onToggleMemo }: DeskObjectsProps) {
   const meta = getTicketCountryMeta(trip.destination);
   const memos = trip.memos.filter(m => m.scope === 'public');
   const mine = memos.filter(m => ownerIds(m, trip.members).includes(currentMember.id));
@@ -71,7 +72,14 @@ function tripDetails({ trip, mapDayFilter, currentMember }: DeskObjectsProps) {
             const Box = checked ? SquareCheck : Square;
             return (
               <span key={memo.id} className="flex items-center gap-1" title={memo.text + ' · ' + count + '/' + total}>
-                <Box aria-label={checked ? '已完成' : '未完成'} className="size-4 shrink-0 text-[#385334]" />
+                {memo.sourceItemId ? (
+                  <button type="button" disabled={!canTick(memo, currentMember.id, trip.status)}
+                    aria-pressed={checked} aria-label={`${checked ? '已确认' : '勾选'}：${memo.text}`}
+                    onClick={event => { event.stopPropagation(); onToggleMemo(memo); }}
+                    className="grid h-full w-6 shrink-0 place-items-center text-[#385334] enabled:cursor-pointer disabled:opacity-50">
+                    <Box className="size-4" />
+                  </button>
+                ) : <Box aria-label={checked ? '已完成' : '未完成'} className="size-4 shrink-0 text-[#385334]" />}
                 <span className={checked ? "truncate text-neutral-500 line-through" : "truncate"}>{memo.text}</span>
                 <span className="ml-auto flex shrink-0 -space-x-1">
                   {doneMembers.slice(0, 3).map(member => (
@@ -185,6 +193,13 @@ export function DeskObjects(props: DeskObjectsProps | { desktop: boolean; onCrea
       className={`desk-deck absolute inset-x-0 top-[68px] bottom-0 lg:inset-y-6 pointer-events-none ${hidden ? 'invisible' : ''}`}>
       {objects.map(({ id, label, icon: Icon, position, paper }) => id === 'planner' && !empty ? (
         <PlannerCard key={id} {...props} />
+      ) : id === 'memo' && !empty ? (
+        <div key={id} id="desk-card-memo" data-testid={desktop ? 'desk-object-memo' : 'mobile-edge-memo'}
+          onClick={() => props.onOpen(id)}
+          className={`${card} ${position} ${paper} cursor-pointer text-center ${props.activeDrawer === id ? 'opacity-0' : ''}`}>
+          <button type="button" aria-haspopup="dialog" className={`${heading} cursor-pointer`}>{label}</button>
+          {details.memo}
+        </div>
       ) : (
         <button key={id} type="button" id={`desk-card-${id}`} aria-haspopup={!empty || id === 'boarding' ? 'dialog' : undefined}
           aria-label={id === 'boarding' ? empty ? '新增行程 / Add trip' : '登机牌 · ' + label : undefined}

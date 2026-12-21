@@ -7,7 +7,8 @@ export function ownerIds(memo: MemoItem, members: Member[]): string[] {
 
 // The caller supplies the current trip member. All-mode membership is dynamic.
 export function canTick(memo: MemoItem, memberId: string, status: TripStatus): boolean {
-  if (status !== 'active' || memo.derived) return false;
+  if (status !== 'active') return false;
+  if (memo.derived) return !!memo.sourceItemId && memo.createdBy === memberId && !isMemoTickedByMember(memo, memberId);
   if (memo.scope === 'private') return memo.ownerId === memberId;
   return memo.ownerMode !== 'some' || !!memo.ownerIds?.includes(memberId);
 }
@@ -19,7 +20,8 @@ export function isMemoTickedByMember(memo: MemoItem, memberId: string): boolean 
 export function toggleMemoForMember(
   memo: MemoItem, memberId: string, status: TripStatus = 'active', tickId = memberId
 ): MemoItem {
-  if (tickId !== memberId || !canTick(memo, memberId, status)) return memo;
+  // Derived rows only change through their linked stop.
+  if (memo.derived || tickId !== memberId || !canTick(memo, memberId, status)) return memo;
   if (memo.scope === 'private') return { ...memo, completed: !memo.completed };
   const ticks = memo.doneBy ?? [];
   return {
@@ -99,6 +101,19 @@ export function orderedMemoRows(trip: Pick<Trip, 'memos' | 'members' | 'polls'>,
 
 type Stop = Pick<ItineraryItem, 'id' | 'title' | 'confirmed' | 'wasPending' | 'addedBy' | 'createdBy' | 'createdAt'
   | 'pendingNote' | 'day' | 'time' | 'location' | 'cancelled'>;
+
+// Firestore stores only the current flag. Preserve confirmations observed on this trip.
+export function rememberPendingStops(previous: ItineraryItem[], items: ItineraryItem[]) {
+  const pending = new Set(previous.filter(item => item.confirmed === false || item.wasPending).map(item => item.id));
+  return items.map(item => pending.has(item.id) ? { ...item, wasPending: true } : item);
+}
+
+export function pendingConfirmation<T extends Stop>(memo: MemoItem, items: T[], uid: string, status: TripStatus) {
+  if (!memo.derived || !canTick(memo, uid, status)) return;
+  const stop = items.find(item => item.id === memo.sourceItemId);
+  if (!stop || stop.addedBy !== uid || stop.cancelled || stop.confirmed !== false) return;
+  return { ...stop, confirmed: true, pendingNote: undefined, wasPending: true };
+}
 
 export function pendingTodos(items: Stop[], members: Member[] = []): MemoItem[] {
   return items.filter(item => !item.cancelled && (item.confirmed === false || item.wasPending)).map(item => {

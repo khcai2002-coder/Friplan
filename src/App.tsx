@@ -33,7 +33,7 @@ import { parseJoinHash } from './utils/invite';
 import { pickInitialTripId, shouldShowEmptyDesk } from './utils/desk';
 import { isRealMode } from './firebase/config';
 import { useAuth } from './firebase/AuthProvider';
-import { canDeleteMemo, canTick, isMemoTickedByMember, pendingTodos, toggleMemoForMember } from './utils/todos';
+import { canDeleteMemo, canTick, isMemoTickedByMember, pendingConfirmation, pendingTodos, rememberPendingStops, toggleMemoForMember } from './utils/todos';
 import {
   EmptyTravelDesk,
   TravelDeskWorkspace,
@@ -268,13 +268,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     function replaceItems(items: ItineraryItem[]) {
       setTrips(previous => previous.map(trip => {
         if (trip.id !== openTripId) return trip;
-        // Firestore only stores the current pending flag. Remember transitions
-        // observed on this trip so confirmation moves the derived note to Done.
-        const previouslyPending = new Set(trip.items
-          .filter(item => item.confirmed === false || item.wasPending)
-          .map(item => item.id));
-        const stops = items.map(item => previouslyPending.has(item.id)
-          ? { ...item, wasPending: true } : item);
+        const stops = rememberPendingStops(trip.items, items);
         return { ...trip, items: sortItineraryItems(stops) };
       }));
     }
@@ -778,6 +772,11 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
 
   const handleToggleMemo = (memo: MemoItem) => {
     if (!currentMember) return;
+    if (memo.derived) {
+      const stop = pendingConfirmation(memo, selectedTrip.items, currentMember.id, activeTrip.status);
+      if (stop) handleSaveDirectItem(stop);
+      return;
+    }
     if (isRealMode) {
       if (!data || !uid || !canTick(memo, uid, activeTrip.status)) return;
       const done = !isMemoTickedByMember(memo, uid);

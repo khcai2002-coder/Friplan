@@ -394,7 +394,7 @@ export function countMyOpenTasks(
   if (trip.status === 'locked') return 0;
   const openMemos = memos.filter(memo =>
     memo.scope === 'public' && !isMemoTickedByMember(memo, memberId) &&
-    (memo.derived ? memo.createdBy === memberId : canTick(memo, memberId, trip.status))
+    canTick(memo, memberId, trip.status)
   );
   return getDeskPolls(polls, 'all', memberId).length + openMemos.length;
 }

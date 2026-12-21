@@ -107,14 +107,15 @@ function MemoLine({ row, actions, revealed, reveal }: {
       onClick={() => { if (open) reveal(false); }}
       className="relative overflow-hidden rounded-sm border-b border-espresso/15 outline-none focus-visible:ring-2 focus-visible:ring-inset">
       <div {...swipe} className={`flex min-h-14 touch-pan-y select-none items-center px-1 py-2 transition-transform ${open ? '-translate-x-20' : ''}`}>
-        {poll || pending ? (
+        {poll ? (
           <button type="button" onClick={jump} className="flex w-full cursor-pointer items-center gap-2">{box}{content}</button>
         ) : <>
           <button type="button" disabled={!canTick(memo, currentMember.id, trip.status)}
-            aria-pressed={checked} aria-label={`${checked ? '取消勾选' : '勾选'}：${memo.text}`}
+            aria-pressed={checked} aria-label={`${checked ? pending ? '已确认' : '取消勾选' : '勾选'}：${memo.text}`}
             data-testid={`memo-drawer-toggle-${memo.id}`} onClick={() => onToggleMemo(memo)}
             className="-my-1 -ml-1 grid h-11 w-8 shrink-0 place-items-center enabled:cursor-pointer disabled:opacity-50">{box}</button>
-          {content}
+          {pending ? <button type="button" onClick={jump}
+            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">{content}</button> : content}
         </>}
       </div>
       {open && <div className="absolute inset-y-0 right-0" onClick={e => e.stopPropagation()}>
