@@ -80,7 +80,7 @@ export function JoinTripScreen({ token, user, trips, onClose }: JoinTripScreenPr
         )}
         {error && <p role="alert" className="text-red-800">{error}</p>}
         <button type="button" className="w-full min-h-11 underline" disabled={joining}
-          onClick={() => onClose()}>返回行程列表</button>
+          onClick={() => onClose()}>返回旅行桌面</button>
       </section>
     </main>
   );

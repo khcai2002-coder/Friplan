@@ -13,6 +13,7 @@ import { deskSelection } from '../utils/desk';
 import { DeskHeader } from './desk/DeskHeader';
 import { DeskObjects } from './desk/DeskObjects';
 import {
+  EmptyMap,
   LiveMap,
   type PendingSearchPlace,
 } from './desk/LiveMap';
@@ -82,6 +83,38 @@ interface TravelDeskWorkspaceProps {
   onDeleteMemo: (memo: MemoItem) => void;
 }
 
+function useDesktop() {
+  const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 64rem)').matches);
+  useEffect(() => {
+    const breakpoint = window.matchMedia('(min-width: 64rem)');
+    const update = () => setDesktop(breakpoint.matches);
+    breakpoint.addEventListener('change', update);
+    return () => breakpoint.removeEventListener('change', update);
+  }, []);
+  return desktop;
+}
+
+export function EmptyTravelDesk({ empty, failed, onCreate }: {
+  empty: boolean; failed: boolean; onCreate: () => void;
+}) {
+  const desktop = useDesktop();
+  return (
+    <div className="h-[100dvh] overflow-hidden flex flex-col bg-cream">
+      <DeskHeader />
+      <main aria-label="旅行规划桌面" className="relative flex-1 grid place-items-center">
+        {empty ? <>
+          <EmptyMap signedIn />
+          <DeskObjects desktop={desktop} onCreate={onCreate} />
+        </> : failed ? (
+          <button type="button" className="min-h-11 underline" onClick={() => location.reload()}>
+            无法读取行程，点此重试
+          </button>
+        ) : <p role="status">正在读取行程…</p>}
+      </main>
+    </div>
+  );
+}
+
 export function TravelDeskWorkspace({
   trip,
   searchPreview,
@@ -125,13 +158,7 @@ export function TravelDeskWorkspace({
     }
   }, [requestedDay, mapDayFilter, setMapDayFilter]);
 
-  const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 64rem)').matches);
-  useEffect(() => {
-    const breakpoint = window.matchMedia('(min-width: 64rem)');
-    const update = () => setDesktop(breakpoint.matches);
-    breakpoint.addEventListener('change', update);
-    return () => breakpoint.removeEventListener('change', update);
-  }, []);
+  const desktop = useDesktop();
 
   const [activeDrawer, setActiveDrawer] = useState<DeskDrawerType>(null);
   const [isMobileInputFocused, setIsMobileInputFocused] = useState(false);

@@ -63,10 +63,10 @@ const panel = 'fixed inset-auto top-14 right-2 sm:right-5 m-0 max-w-[calc(100vw-
 export function DeskHeader({
   trip, role, currentMember, onBackToTrips, onToggleRole,
   onDemoLogout, onCopyInviteLink, onOpenPureSharePreview,
-}: DeskHeaderProps) {
+}: DeskHeaderProps | { [K in keyof DeskHeaderProps]?: never }) {
   const [online, setOnline] = React.useState(0);
   React.useEffect(() => {
-    if (!isRealMode) return;
+    if (!isRealMode || !trip || !currentMember) return;
     let disposed = false;
     let stop: (() => void) | undefined;
     setOnline(0);
@@ -77,15 +77,15 @@ export function DeskHeader({
       disposed = true;
       stop?.();
     };
-  }, [trip.id, currentMember.id, trip.status]);
+  }, [trip?.id, currentMember?.id, trip?.status]);
 
   const { user, signOut, busy, error } = useAuth();
   const [accountOpen, setAccountOpen] = React.useState(false);
   const settings = React.useRef<HTMLButtonElement>(null);
-  const accountName = user?.displayName || currentMember.name;
+  const accountName = user?.displayName || currentMember?.name || '我的账号';
   const details = <>
     <strong>{accountName}</strong>
-    <span className="block text-xs text-espresso-muted">{isRealMode ? user?.email : currentMember.mockEmail}</span>
+    <span className="block text-xs text-espresso-muted">{isRealMode ? user?.email : currentMember?.mockEmail}</span>
   </>;
   const [connected, setConnected] = React.useState(navigator.onLine);
   React.useEffect(() => {
@@ -98,25 +98,25 @@ export function DeskHeader({
     };
   }, []);
 
-  const count = isRealMode ? online : trip.members.length;
-  const sync = isRealMode ? trip.pollSync ?? 'syncing' : 'synced';
-  const active = trip.status === 'active';
+  const count = isRealMode ? online : trip?.members.length;
+  const sync = isRealMode ? trip?.pollSync ?? 'syncing' : 'synced';
+  const active = trip?.status === 'active';
   return (
     <header className="relative z-30 flex items-center gap-1 sm:gap-3 min-h-15 shrink-0 px-2 sm:px-5 bg-[#FAF5E8] border-b border-espresso/20 text-espresso">
       <button type="button" onClick={onBackToTrips} data-testid="header-brand-back"
-        aria-label="返回全部行程列表" title="返回全部行程列表"
-        className="flex items-center shrink-0 min-h-11 gap-1 font-serif font-bold sm:text-xl cursor-pointer">
+        disabled={!trip} aria-label={trip ? '返回全部行程列表' : undefined} title={trip ? '返回全部行程列表' : undefined}
+        className="flex items-center shrink-0 min-h-11 gap-1 font-serif font-bold sm:text-xl enabled:cursor-pointer">
         <VintageCompassLogo className="size-7 sm:size-9" />
         Friplan
       </button>
       <span role="status" className="ml-auto min-w-0 text-right text-[11px] sm:text-sm text-[#405c3c]">
-        {connected ? `${count} online · ${sync}` : 'offline'}
+        {!connected ? 'offline' : trip ? `${count} online · ${sync}` : ''}
       </span>
-      <button type="button" popoverTarget={active ? 'desk-share' : undefined}
+      {trip && <button type="button" popoverTarget={active ? 'desk-share' : undefined}
         onClick={active ? undefined : onOpenPureSharePreview}
         className="min-h-11 shrink-0 rounded-xl bg-terracotta-dark text-white px-3 sm:px-5 text-sm font-bold cursor-pointer">
         Share
-      </button>
+      </button>}
       {active && <div id="desk-share" popover="auto" className={`${panel} w-80`}>
         {role === 'organizer' && trip.inviteCode
           ? <InviteLinkPanel trip={trip} role={role} testId="header-copy-invite" onCopyInviteLink={onCopyInviteLink} />

@@ -1,6 +1,31 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bottomCards, cornerTransform, deskSelection } from './desk.ts';
+import { bottomCards, cornerTransform, deskSelection, pickInitialTripId, shouldShowEmptyDesk } from './desk.ts';
+
+test('desk entry honors a remembered membership and ignores a stale trip ID', () => {
+  const trips = [{ id: 'first', status: 'active' }, { id: 'second', status: 'active' }] as const;
+  const activity = new Map([['first', 10], ['second', 20], ['removed', 30]]);
+  assert.equal(pickInitialTripId(trips, 'first', activity), 'first');
+  assert.equal(pickInitialTripId(trips, 'removed', activity), 'second');
+  assert.equal(pickInitialTripId([...trips].reverse(), null, activity), 'second');
+  assert.equal(pickInitialTripId([], 'first', activity), '');
+});
+
+test('missing timestamps favor active trips and break ties independently of listener order', () => {
+  const trips = [
+    { id: 'a', status: 'locked' }, { id: 'z', status: 'active' }, { id: 'b', status: 'active' },
+  ] as const;
+  assert.equal(pickInitialTripId(trips, null, new Map()), 'b');
+  assert.equal(pickInitialTripId([...trips].reverse(), null, new Map()), 'b');
+  assert.equal(pickInitialTripId([trips[0]], null, new Map()), 'a');
+});
+
+test('the blank ticket waits for membership reads and a pending join or creation', () => {
+  assert.equal(shouldShowEmptyDesk(false, 0, ''), false);
+  assert.equal(shouldShowEmptyDesk(true, 0, 'invited'), false);
+  assert.equal(shouldShowEmptyDesk(true, 1, ''), false);
+  assert.equal(shouldShowEmptyDesk(true, 0, ''), true);
+});
 
 test('receipt peeks from bottom left and planner from bottom right', () => {
   assert.equal(bottomCards.receipt.position, 'left-0 bottom-3 rotate-2');

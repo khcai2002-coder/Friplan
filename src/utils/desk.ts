@@ -1,3 +1,23 @@
+import type { Trip } from '../types/trip';
+
+export function pickInitialTripId(
+  trips: readonly Pick<Trip, 'id' | 'status'>[],
+  lastOpenedId: string | null,
+  activity: ReadonlyMap<string, number>,
+) {
+  if (lastOpenedId && trips.some(t => t.id === lastOpenedId)) return lastOpenedId;
+  // Snapshot arrival order is arbitrary, including for older trips without timestamps.
+  return [...trips].sort((a, b) =>
+    (activity.get(b.id) ?? 0) - (activity.get(a.id) ?? 0) ||
+    Number(b.status === 'active') - Number(a.status === 'active') ||
+    a.id.localeCompare(b.id)
+  )[0]?.id ?? '';
+}
+
+export function shouldShowEmptyDesk(loaded: boolean, tripCount: number, openingId: string) {
+  return loaded && tripCount === 0 && !openingId;
+}
+
 export const bottomCards = {
   receipt: { position: 'left-0 bottom-3 rotate-2', paper: 'right-0 receipt-paper' },
   planner: { position: 'right-0 bottom-3 -rotate-3', paper: 'left-0 planner-notebook planner-ruled-lines rounded-l-xl' },
