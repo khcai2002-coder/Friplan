@@ -6,7 +6,8 @@ import { ConfirmChip, StampButton } from './StampButton';
 import { AdoptedActions, AdoptedTag } from './AdoptedStop';
 import { RouteDiagram } from './RouteDiagram';
 import { pinZIndex, shouldShowDiagram } from '../../utils/routeDiagram';
-import { Clock, ExternalLink, MapPin, Minus, Plus, RotateCcw, Search, Wallet, X } from 'lucide-react';
+import { CalendarDays, Clock, ExternalLink, MapPin, Minus, Plus, RotateCcw, Search, Wallet, X } from 'lucide-react';
+import { initialMapView } from '../../utils/mapCenter';
 import { getDestinationPreset } from '../../data/destinations';
 import { splitDestination } from '../../utils/tripTicketMeta';
 import type { ItineraryItem, Trip, UserRole } from '../../types/trip';
@@ -155,6 +156,33 @@ function usePaperMap(fallback = false) {
   }, [fallback]);
 
   return { container, engine, diagram };
+}
+
+// A sign-out can remount the map. Remember only that we asked, never the coordinates.
+let requestedLocation = false;
+
+export function EmptyMap() {
+  const { container, engine } = usePaperMap(true);
+  useEffect(() => {
+    if (!engine) return;
+    const { map } = engine;
+    map.jumpTo(initialMapView());
+    if (requestedLocation) return;
+    requestedLocation = true;
+    let disposed = false;
+    try {
+      navigator.geolocation?.getCurrentPosition(
+        ({ coords }) => { if (!disposed) map.jumpTo(initialMapView(coords)); },
+        () => { /* Keep the initial Malaysia view. */ },
+        { timeout: 10000 }
+      );
+    } catch {
+      // Browser policy can block access to geolocation entirely.
+    }
+    return () => { disposed = true; };
+  }, [engine]);
+
+  return <div className="absolute inset-0"><div ref={container} className="live-map isolate size-full" /></div>;
 }
 
 function usePreviewPin(engine: Engine | undefined, point?: Stop) {
@@ -311,18 +339,12 @@ export function LiveMap({
           </button>, element, item.id);
       })}
 
-      <div hidden={!!searchPreview} className="absolute top-3 left-1/2 -translate-x-1/2 flex gap-2 w-[calc(100%-24px)] max-w-[424px] z-10">
+      <div hidden={!!searchPreview} className="absolute top-3 left-1/2 -translate-x-1/2 flex w-[calc(100%-8rem)] lg:w-[calc(100%-40rem)] max-w-[424px] z-10">
         {!overview && <button type="button" data-testid="map-back-all-days" onClick={() => onChangeMapDayFilter('all')}
-          className="shrink-0 rounded-full h-11 bg-[#fffaf0] px-3 font-bold shadow-md text-xs cursor-pointer">
-          ← 返回全部天数 · D{mapDayFilter}
+          aria-label={`返回全部天数 · D${mapDayFilter}`} title="返回全部天数" className="absolute right-full mr-2 size-11 rounded-xl bg-[#fffaf0] shadow-md cursor-pointer text-xs font-bold text-terracotta-dark">
+          <span><CalendarDays className="mx-auto" size={17} />全部</span>
         </button>}
         {map && onSelectSearchPlace && <MapSearch key={trip.id} onPick={onSelectSearchPlace} />}
-        <svg viewBox="0 0 44 44" role="img" aria-label="正北朝上"
-          className="size-11 shrink-0 rounded-full bg-[#fffaf0] shadow-md">
-          <circle cx="22" cy="22" r="19" fill="none" stroke="#96724f" strokeDasharray="2 3" />
-          <path d="M22 6 28 22 22 20 16 22Z" fill="#a53e28" />
-          <path d="M22 38 28 22 22 24 16 22Z" fill="currentColor" />
-        </svg>
       </div>
       <div hidden={diagram} className="absolute bottom-10 left-1/2 -translate-x-1/2 flex bg-[#fffaf0] rounded-xl shadow-md divide-x divide-[#49382c]/20 [&>button]:grid [&>button]:place-items-center [&>button]:size-11 [&>button]:cursor-pointer">
         <button type="button" aria-label="放大地图" data-testid="map-zoom-in" onClick={() => map?.zoomIn()}><Plus size={19} /></button>

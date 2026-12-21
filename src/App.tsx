@@ -848,6 +848,10 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           role={role}
           currentMember={currentMember}
           onBackToTrips={() => setScreen('P1')}
+          onDemoLogout={() => {
+            setIsLoggedIn(false);
+            setScreen('P1');
+          }}
           onToggleRole={handleToggleRole}
           onCopyInviteLink={link => copyTextSafely(link, null, '复制失败，请长按邀请链接手动复制')}
           onOpenAlbumNotice={() => setShowAlbumNotice(true)}
