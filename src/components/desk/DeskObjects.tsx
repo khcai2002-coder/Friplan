@@ -1,10 +1,10 @@
-import { useRef } from 'react';
+import { Fragment, useRef } from 'react';
 import { Paperclip, Plane, Plus, Square, SquareCheck } from 'lucide-react';
 import type { Member, Trip } from '../../types/trip';
-import { bottomCards } from '../../utils/desk';
+import { bottomCards, plannerDayLabel } from '../../utils/desk';
 import { usePlannerNavigation } from './PlannerNavigation';
 import {
-  countMyOpenTasks, formatCurrencyAmount, getReceiptPage, plannerRows, receiptLabel, sortItineraryItems, taskBadgeText,
+  countMyOpenTasks, formatCurrencyAmount, getReceiptPage, plannerRows, receiptLabel, taskBadgeText,
 } from '../../utils/tripRules';
 import { ownerIds, isMemoTickedByMember, memoProgress } from '../../utils/todos';
 import { formatBoardingPassDate, generateBarcodeBars, getTicketCountryMeta } from '../../utils/tripTicketMeta';
@@ -13,8 +13,8 @@ import type { DeskDrawerType } from './DeskModuleDrawers';
 interface DeskObjectsProps {
   trip: Trip;
   mapDayFilter: number | 'all';
-  lastDay: number;
-  onChangeDay: (day: number) => void;
+  availableDays: number[];
+  onChangeDay: (day: number | 'all') => void;
   currentMember: Member;
   desktop: boolean;
   hidden: boolean;
@@ -101,7 +101,7 @@ function tripDetails({ trip, mapDayFilter, currentMember }: DeskObjectsProps) {
           ))}
         </span>
         {!!totals.length && (
-          <span className={`${scroll} max-h-[41px] border-t border-dashed border-espresso/40 leading-5`}>
+          <span className={`${scroll} mt-auto max-h-[41px] shrink-0 border-t border-dashed border-espresso/40 leading-5`}>
             {totals.map(({ currency, total, perPerson }) => (
               <span key={currency}>
                 <span className="flex justify-between font-bold">总计 <span className="truncate">{formatCurrencyAmount(currency, total)}</span></span>
@@ -115,30 +115,34 @@ function tripDetails({ trip, mapDayFilter, currentMember }: DeskObjectsProps) {
   };
 }
 
-function PlannerCard({ trip, desktop, lastDay, mapDayFilter, activeDrawer, onChangeDay, onOpen }: DeskObjectsProps) {
+function PlannerCard({ trip, desktop, availableDays, mapDayFilter, activeDrawer, onChangeDay, onOpen }: DeskObjectsProps) {
   const all = mapDayFilter === 'all';
-  const { gestures, arrow } = usePlannerNavigation(mapDayFilter, lastDay, onChangeDay);
-  const rows = all
-    ? sortItineraryItems([...trip.items, ...trip.polls.filter(p => p.status === 'active')])
-    : plannerRows(trip, mapDayFilter);
+  const { gestures, arrow, days } = usePlannerNavigation(mapDayFilter, availableDays, onChangeDay);
   return (
     <div {...gestures} id="desk-card-planner"
       className={`${card} ${bottomCards.planner.position} ${bottomCards.planner.paper} ${activeDrawer === 'planner' ? 'opacity-0' : ''}`}>
       <button type="button" aria-haspopup="dialog" onClick={() => onOpen('planner')}
         data-testid={desktop ? 'desk-object-planner' : 'mobile-edge-planner'}
-        className="flex min-h-0 min-w-0 flex-col cursor-pointer">
+        className="flex min-h-0 min-w-0 flex-1 flex-col cursor-pointer">
         <span className={`${heading} px-7 lg:px-10`}>
           <span className="truncate">日程 · {all ? '全部' : `Day ${mapDayFilter}`}</span>
         </span>
-        <span key={mapDayFilter} className={`${preview} planner-ruled-lines text-left`}>
-          {!rows.length && '待安排'}
-          {rows.map(stop => (
-            <span key={('proposerId' in stop ? 'poll:' : 'stop:') + stop.id} title={stop.title}
-              className={`block truncate ${'cancelled' in stop && stop.cancelled ? 'line-through' : ''}`}>
-              {all && <strong className="text-terracotta-dark">Day {stop.day} </strong>}
-              <time>{stop.time || '--:--'}</time> {stop.title}
-            </span>
-          ))}
+        <span key={mapDayFilter} className={`${preview} planner-ruled-lines flex-1 text-left`}>
+          {days.map(day => {
+            const rows = plannerRows(trip, day);
+            return (
+              <Fragment key={day}>
+                {all && <span className="block truncate font-bold text-terracotta-dark">{plannerDayLabel(trip.startDate, day)}</span>}
+                {!rows.length && <span className="block">--:-- 待添加</span>}
+                {rows.map(stop => (
+                  <span key={('proposerId' in stop ? 'poll:' : 'stop:') + stop.id} title={stop.title}
+                    className={`block truncate ${'cancelled' in stop && stop.cancelled ? 'line-through' : ''}`}>
+                    <time>{stop.time || '--:--'}</time> {stop.title}
+                  </span>
+                ))}
+              </Fragment>
+            );
+          })}
         </span>
       </button>
       <div className="pointer-events-none absolute left-3 right-1 top-0.5 flex justify-between [&>button]:pointer-events-auto">
@@ -162,11 +166,11 @@ export function DeskObjects(props: DeskObjectsProps | { desktop: boolean; onCrea
   const objects = [
     {
       id: 'boarding', label: empty ? '新增行程' : props.trip.title, icon: empty ? Plus : Plane,
-      position: 'desk-top left-2 top-0 lg:left-6 lg:-rotate-2', paper: 'ticket-card rounded-xl pr-7 lg:pr-12',
+      position: 'left-2 top-0 lg:left-6 lg:-rotate-2', paper: 'ticket-card rounded-xl pr-7 lg:pr-12',
     },
     {
       id: 'memo', label: '备忘录', icon: null,
-      position: 'desk-top right-2 top-0 lg:right-6 lg:rotate-2', paper: 'memo-sticky-paper memo-curled-corner rounded-sm',
+      position: 'right-2 top-0 lg:right-6 lg:rotate-2', paper: 'memo-sticky-paper memo-curled-corner rounded-sm',
     },
     { id: 'planner', label: '日程', icon: null, ...bottomCards.planner },
     { id: 'receipt', label: empty ? '预算' : `预算 · ${scope}`, icon: null, ...bottomCards.receipt },

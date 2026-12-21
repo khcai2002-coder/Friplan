@@ -422,59 +422,57 @@ export function AddOrEditItemModal({
   // The first submit button is the implicit Enter action, including from the memo's new-poll shortcut.
   const actions = mode === 'edit' ? ['direct'] : defaultSubmissionMode === 'poll' ? ['poll', 'direct'] : ['direct', 'poll'];
   const heading = `${mode === 'edit' ? '编辑行程' : '新增行程'} · DAY ${day}`;
-  const field = 'min-h-11 w-full min-w-0 border-b border-black/20 focus:border-neutral-900 outline-none';
+  const field = 'block min-h-11 w-full min-w-0';
   return (
     <dialog ref={dialog} aria-label={heading} onCancel={onClose}
       onClick={event => { if (event.target === event.currentTarget) onClose(); }}
-      className="fixed inset-0 m-auto h-dvh max-h-none w-full max-w-lg bg-[#fcfaf5] text-neutral-950 shadow-2xl backdrop:bg-black/35 sm:h-[92dvh] sm:rounded-3xl">
+      className="planner-notebook fixed inset-0 m-auto h-[94dvh] max-h-none w-[calc(100%-1rem)] max-w-lg overflow-visible backdrop:bg-black/35 sm:h-[90dvh]">
       <form onSubmit={handleSubmit} className="flex h-full flex-col">
         <header className="relative flex min-h-16 shrink-0 items-center justify-center pt-[env(safe-area-inset-top)]">
-          <h2 className="text-xl font-bold">{heading}</h2>
+          <h2 className="font-serif text-xl font-bold">{heading}</h2>
           <button type="button" aria-label="关闭弹窗" onClick={onClose}
             className="absolute right-2 grid size-11 cursor-pointer place-items-center"><X /></button>
         </header>
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-6 py-3 sm:px-8">
+        <div className="planner-fields flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain px-5 sm:px-7">
           <div className="flex items-center gap-5">
             <select aria-label="天数" id="item-day" value={day} onChange={e => setDay(Number(e.target.value))}
-              className="min-h-11 cursor-pointer border-b border-black/20 pr-2 font-medium">
+              className="h-11 cursor-pointer pr-2 font-medium">
               {Array.from({ length: daysCount }, (_, i) =>
                 <option key={i} value={i + 1}>Day {i + 1}</option>)}
             </select>
             <label className="group relative flex min-w-0 flex-1 items-center gap-3">
               <AlarmClock size={22} className="shrink-0" strokeWidth={1.6} />
               <input type="time" aria-label="选择时间" id="item-time" value={time} onChange={e => setTime(e.target.value)}
-                className={field + (time ? '' : ' text-transparent focus:text-neutral-950')} />
+                className={field + (time ? '' : ' text-transparent focus:text-espresso')} />
               {!time && <span className="pointer-events-none absolute left-9 text-neutral-500 group-focus-within:hidden">选择时间</span>}
             </label>
           </div>
-          <div>
-            <div className="flex items-start gap-2">
-              <button type="button" aria-label="在地图上选择" title="在地图上选择" onClick={() => setPicking(true)}
-                className="-ml-2.5 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-black/5">
-                <MapPin size={23} strokeWidth={1.6} />
-              </button>
-              <div className="min-w-0 flex-1">
-                <MapSearch field={{ value: location, onChange: value => {
-                  setPicked(undefined);
-                  setLocation(value);
-                  if (!manualTitle.current) setTitle(value);
-                } }} onPick={place => {
-                  setPicked(undefined);
-                  setLat(place.lat);
-                  setLng(place.lng);
-                  setPinPlaced(true);
-                  fillPlace(place);
-                }} />
-              </div>
+          <div className="flex items-start gap-2">
+            <button type="button" aria-label="在地图上选择" title="在地图上选择" onClick={() => setPicking(true)}
+              className="-ml-2.5 grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-black/5">
+              <MapPin size={23} strokeWidth={1.6} />
+            </button>
+            <div className="min-w-0 flex-1">
+              <MapSearch field={{ value: location, onChange: value => {
+                setPicked(undefined);
+                setLocation(value);
+                if (!manualTitle.current) setTitle(value);
+              } }} onPick={place => {
+                setPicked(undefined);
+                setLat(place.lat);
+                setLng(place.lng);
+                setPinPlaced(true);
+                fillPlace(place);
+              }} />
             </div>
-            {(location || title || initialItem) && (
-              <label className="ml-10 flex items-center gap-3 text-sm">
-                <span className="shrink-0 text-neutral-600">名称</span>
-                <input id="item-title" value={title} placeholder="景点 / 事项名称" className={field}
-                  onChange={e => { manualTitle.current = true; setTitle(e.target.value); }} />
-              </label>
-            )}
           </div>
+          {(location || title || initialItem) && (
+            <label className="flex items-center gap-3 pl-10 text-sm">
+              <span className="shrink-0 text-neutral-600">名称</span>
+              <input id="item-title" value={title} placeholder="景点 / 事项名称" className={field}
+                onChange={e => { manualTitle.current = true; setTitle(e.target.value); }} />
+            </label>
+          )}
 
           <div className="flex items-center gap-2">
             <div
@@ -507,7 +505,7 @@ export function AddOrEditItemModal({
               <CategorySticker category={selected.category} className="size-18" />
               <div>
                 <span aria-live="polite" className="font-medium">{selected.category}</span>
-                <p className="text-xs text-neutral-500">← 左右滑动切换 →</p>
+                <p className="planner-line text-xs text-neutral-500">← 左右滑动切换 →</p>
               </div>
             </div>
             <button type="button" aria-label="选择行程类型" aria-expanded={showGrid}
@@ -515,11 +513,11 @@ export function AddOrEditItemModal({
               onClick={() => setShowGrid(!showGrid)}><LayoutGrid size={21} /></button>
           </div>
           {showGrid && (
-            <div role="group" aria-label="选择行程类型" className="grid grid-cols-3 gap-1">
+            <div role="group" aria-label="选择行程类型" className="grid grid-cols-3">
               {stickerCategories.map(opt => (
                 <button key={opt.key} type="button" aria-label={opt.category} aria-pressed={selectedKey === opt.key}
                   onClick={() => { selectCategory(opt); setShowGrid(false); }}
-                  className="flex min-h-11 cursor-pointer flex-col items-center rounded-xl py-1 text-xs hover:bg-black/5 aria-pressed:bg-black/10">
+                  className="planner-line flex h-22 cursor-pointer flex-col items-center justify-end rounded-xl text-xs hover:bg-black/5 aria-pressed:bg-black/10">
                   <CategorySticker category={opt.category} />{opt.category}
                 </button>
               ))}
@@ -529,11 +527,11 @@ export function AddOrEditItemModal({
             <span className="shrink-0 text-neutral-600">添加人：</span>{adder.name}
             <Avatar member={adder.member} name={adder.member?.name || adder.name} />
           </p>
-          <textarea aria-label="备注与攻略链接" id="item-desc" rows={4} className="planner-notes block w-full resize-none bg-local"
+          <textarea aria-label="备注与攻略链接" id="item-desc" rows={4} className="planner-ruled-lines block w-full resize-none"
             value={description} onChange={e => setDescription(e.target.value)} placeholder="写备注…" />
           {!initialItem?.fromPollId && (
             <div>
-              <label className="inline-flex min-h-11 cursor-pointer items-center gap-3">
+              <label className="flex min-h-11 w-fit cursor-pointer items-center gap-3">
                 待确认
                 <input type="checkbox" role="switch" checked={!confirmed} className="peer sr-only"
                   onChange={e => { setConfirmed(!e.target.checked); if (!e.target.checked) setPendingNote(''); }} />
@@ -543,16 +541,16 @@ export function AddOrEditItemModal({
                 className={field} value={pendingNote} onChange={e => setPendingNote(e.target.value)} />}
             </div>
           )}
-          <details ref={more} className="text-sm">
-            <summary className="min-h-11 cursor-pointer leading-10 text-neutral-600">更多</summary>
+          <details ref={more} className="planner-line text-sm">
+            <summary className="min-h-11 cursor-pointer text-neutral-600">更多</summary>
             {location.trim() && (
               <a href={buildGoogleMapsSearchUrl(location, destination)} target="_blank" rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center gap-1 text-blue-700">
+                className="flex min-h-11 items-center gap-1 text-blue-700">
                 Google 地图核对 <ExternalLink size={14} />
               </a>
             )}
-            {pinPlaced && <p className="text-xs text-neutral-600">{lat.toFixed(5)}, {lng.toFixed(5)}</p>}
-            <div className="grid grid-cols-2 gap-3 pt-2">
+            {pinPlaced && <p className="planner-line text-xs text-neutral-600">{lat.toFixed(5)}, {lng.toFixed(5)}</p>}
+            <div className="grid grid-cols-2 gap-x-3">
               <label className="col-span-2">费用名称
                 <input maxLength={40} placeholder="选填，例如缆车票" value={costName}
                   onChange={e => setCostName(e.target.value)} className={field} />
@@ -561,7 +559,7 @@ export function AddOrEditItemModal({
                 <label htmlFor="item-currency">币种代码</label>
                 <button type="button" id="item-currency" aria-expanded={currencyQuery !== null}
                   onClick={() => setCurrencyQuery(currencyQuery === null ? '' : null)}
-                  className={field + ' flex items-center gap-2 cursor-pointer'}>
+                  className="flex min-h-11 w-full min-w-0 items-center gap-2 cursor-pointer">
                   {currency}<span className="truncate">{currencies.find(c => c.code === currency)?.zh}</span>
                   <ChevronDown size={16} className="ml-auto shrink-0" />
                 </button>
@@ -575,7 +573,7 @@ export function AddOrEditItemModal({
                   <input autoFocus type="search" aria-label="搜索币种" placeholder="搜索代码、中文或英文名称"
                     value={currencyQuery} className={field} onChange={e => setCurrencyQuery(e.target.value)}
                     onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }} />
-                  <div key={currencyQuery} className="max-h-52 overflow-y-auto overscroll-contain">
+                  <div key={currencyQuery} className="max-h-55 overflow-y-auto overscroll-contain bg-[var(--paper)]">
                     {matches.length === 0 && <p className="p-3">未找到币种</p>}
                     {matches.map(({ code, zh, en }) => (
                       <button key={code} type="button" aria-pressed={code === currency}
@@ -597,8 +595,8 @@ export function AddOrEditItemModal({
           <div className="flex gap-3 font-semibold">
             {actions.map(action => (
               <button key={action} type="submit" value={action}
-                className={`min-h-12 flex-1 cursor-pointer rounded-xl border border-neutral-900 ${action === 'poll'
-                  ? 'order-last' : 'bg-neutral-900 text-white'}`}>
+                className={`min-h-12 flex-1 cursor-pointer rounded-xl border border-espresso ${action === 'poll'
+                  ? 'order-last' : 'bg-espresso text-white'}`}>
                 {mode === 'edit' ? '保存' : action === 'poll' ? '24 小时投票' : '加入行程'}
               </button>
             ))}

@@ -25,7 +25,7 @@ export function Notes({ text, bullets = true }: { text: string; bullets?: boolea
   const lines = text.split(/\r?\n/).filter(line => line.trim());
   if (!lines.length) return null;
   return (
-    <ul className={`planner-notes min-w-0 wrap-anywhere border-t border-black/15 text-base ${bullets ? 'mt-2 list-disc' : ''}`}>
+    <ul className={`min-w-0 wrap-anywhere text-base ${bullets ? 'planner-line list-disc' : 'planner-notes border-t border-black/15'}`}>
       {lines.map((line, i) => (
         <li key={i} className={bullets ? 'ml-5 whitespace-pre-wrap' : 'whitespace-pre-wrap'}>
           {extractTextSegments(line).map((part, index) => part.type === 'link' ? (
@@ -60,10 +60,10 @@ export function StopRow({ trip, item, role, memberId, primary, onFocus, onOpenMe
     <MapPin size={22} strokeWidth={1.6} className="shrink-0" />
     <span className="min-w-0">{item.title || item.location}</span>
   </>;
-  const placeClass = 'flex max-w-full min-w-0 min-h-9 items-center gap-2 text-left text-xl font-bold';
+  const placeClass = 'planner-line flex max-w-full min-w-0 items-center gap-2 text-left text-xl font-bold';
   return (
-    <article className="box-border w-full min-w-0 wrap-anywhere">
-      <div className="flex min-h-11 flex-wrap items-center gap-x-2">
+    <article className={`box-border w-full min-w-0 wrap-anywhere ${onFocus ? '' : 'planner-ruled-lines'}`}>
+      <div className="planner-line flex flex-wrap items-center gap-x-2">
         <AlarmClock size={22} strokeWidth={1.6} className="shrink-0" />
         <time className="whitespace-nowrap text-[22px] font-bold tabular-nums">{item.time || '--:--'}</time>
         {cancelled ? <span className="text-sm text-neutral-500">已取消</span> : poll || pending ? (
@@ -97,7 +97,7 @@ export function StopRow({ trip, item, role, memberId, primary, onFocus, onOpenMe
           {onFocus && !poll && !cancelled
             ? <button type="button" title={item.location} onClick={onFocus} className={placeClass + ' cursor-pointer'}>{place}</button>
             : <div title={item.location} className={placeClass + (cancelled ? ' line-through' : '')}>{place}</div>}
-          <p className="flex min-h-8 items-center gap-2 text-sm text-neutral-600">
+          <p className="planner-line flex items-center gap-2 text-sm text-neutral-600">
             <Avatar member={adder} name={name} />
             <span className="min-w-0">添加人：{name}</span>
           </p>

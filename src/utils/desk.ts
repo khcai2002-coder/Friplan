@@ -24,13 +24,20 @@ export const bottomCards = {
 } as const;
 
 export function clampPlannerDay(day: number | 'all', lastDay: number) {
-  return Math.max(1, Math.min(day === 'all' ? 1 : day, lastDay));
+  return day === 'all' ? 'all' : Math.max(1, Math.min(day, lastDay));
 }
 
-// The corner notebook can start on the overview. Its first forward flip shows Day 1.
 export function adjacentPlannerDay(day: number | 'all', lastDay: number, step: -1 | 1) {
-  const next = (day === 'all' ? 0 : day) + step;
-  return next >= 1 && next <= lastDay ? next : null;
+  const current = clampPlannerDay(day, lastDay);
+  const next = (current === 'all' ? 0 : current) + step;
+  if (next < 0 || next > lastDay) return null;
+  return next === 0 ? 'all' : next;
+}
+
+export function plannerDayLabel(startDate: string, day: number) {
+  const date = new Date(startDate + 'T00:00:00Z');
+  date.setUTCDate(date.getUTCDate() + day - 1);
+  return Number.isNaN(date.getTime()) ? `DAY ${day}` : `DAY ${day} · ${date.getUTCMonth() + 1}月${date.getUTCDate()}日`;
 }
 
 export function deskSelection(daysCount: number, stops: { day: number }[], selected: number | 'all') {

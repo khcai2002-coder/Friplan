@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { adjacentPlannerDay, bottomCards, clampPlannerDay, cornerTransform, deskSelection, pickInitialTripId, shouldShowEmptyDesk } from './desk.ts';
+import { adjacentPlannerDay, bottomCards, clampPlannerDay, cornerTransform, deskSelection, pickInitialTripId, plannerDayLabel, shouldShowEmptyDesk } from './desk.ts';
 
-test('planner starts at day one from the overview and never flips past either end', () => {
-  assert.equal(clampPlannerDay('all', 4), 1);
+test('planner preserves All and clamps numeric selections to the available days', () => {
+  assert.equal(clampPlannerDay('all', 4), 'all');
   assert.equal(clampPlannerDay(0, 4), 1);
   assert.equal(clampPlannerDay(3, 4), 3);
   assert.equal(clampPlannerDay(5, 4), 4);
@@ -13,10 +13,17 @@ test('planner starts at day one from the overview and never flips past either en
 test('notebook arrows and swipes enter Day 1 from All and stop at either end', () => {
   assert.equal(adjacentPlannerDay('all', 1, -1), null);
   assert.equal(adjacentPlannerDay('all', 1, 1), 1);
-  assert.equal(adjacentPlannerDay(1, 3, -1), null);
+  assert.equal(adjacentPlannerDay(1, 1, -1), 'all');
+  assert.equal(adjacentPlannerDay(1, 1, 1), null);
+  assert.equal(adjacentPlannerDay(1, 3, -1), 'all');
   assert.equal(adjacentPlannerDay(1, 3, 1), 2);
   assert.equal(adjacentPlannerDay(3, 3, -1), 2);
   assert.equal(adjacentPlannerDay(3, 3, 1), null);
+});
+
+test('notebook headings carry the trip date across month and year boundaries', () => {
+  assert.equal(plannerDayLabel('2026-12-31', 1), 'DAY 1 · 12月31日');
+  assert.equal(plannerDayLabel('2026-12-31', 2), 'DAY 2 · 1月1日');
 });
 
 test('desk entry honors a remembered membership and ignores a stale trip ID', () => {

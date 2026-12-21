@@ -237,13 +237,9 @@
   box-shadow: 0 8px 18px rgba(73, 56, 44, 0.12);
 }
 
-/* The phone card area begins below search and ends above the map buttons. */
+/* The deck already reserves space for search and map controls on phones. */
 .desktop-desk-object {
-  max-height: min(34dvh, 54%);
-}
-
-.desktop-desk-object.desk-top {
-  max-height: min(22dvh, 38%);
+  height: min(12.5rem, max(0px, 50% - 20px));
 }
 
 .desk-preview {
@@ -256,9 +252,15 @@
   height: var(--rule-step);
 }
 
+@media (max-height: 665px) {
+  .desk-preview {
+    --rule-step: 20px;
+  }
+}
+
 @media (min-width: 64rem) {
-  .desktop-desk-object, .desktop-desk-object.desk-top {
-    max-height: calc(50% - 12px);
+  .desktop-desk-object {
+    height: min(15rem, 50% - 12px);
   }
   .desk-preview {
     --rule-step: 28px;
@@ -303,17 +305,58 @@
   filter: drop-shadow(1px 1px 1px #49382c55);
 }
 
-.planner-ruled-lines, .planner-notes {
-  --step: var(--rule-step, 2rem);
-  background-image: repeating-linear-gradient(transparent 0 calc(var(--step) - 1px), #49382c24 calc(var(--step) - 1px) var(--step));
+.planner-notebook, .planner-ruled-lines {
+  --line-unit: 2.75rem;
+  --rule-color: #49382c30;
 }
 
-.planner-ruled-lines {
+/* Place the rule just below the text baseline, repeating once per line box. */
+.planner-ruled-lines, .planner-fields > *, .planner-fields::after,
+.planner-fields :is(input:not([type=checkbox]), select):focus-visible {
+  --step: var(--rule-step, var(--line-unit));
+  --baseline: calc(var(--step) / 2 + min(0.625rem, var(--step) / 3));
+  background-image: linear-gradient(transparent var(--baseline), var(--rule-color) var(--baseline) calc(var(--baseline) + 1px), transparent 0);
+  background-size: 100% var(--step);
   background-attachment: local;
-  background-clip: content-box;
+}
+
+.planner-line, .planner-fields, .planner-fields :is(input:not([type=checkbox]), select, textarea, summary) {
+  line-height: var(--line-unit);
+}
+
+.planner-fields::after {
+  content: "";
+  display: block;
+  flex: 1;
+}
+
+.planner-fields > * {
+  flex-shrink: 0;
+}
+
+.planner-fields [role=search] > div:first-child {
+  border: 0;
+}
+
+.planner-fields :is(input:not([type=checkbox]), select, textarea) {
+  border: 0;
+  outline: none;
+  box-shadow: none;
+}
+
+.planner-fields :is(input:not([type=checkbox]), select, textarea):focus-visible {
+  --rule-color: var(--color-espresso-muted);
+}
+
+@media (forced-colors: active) {
+  .planner-fields :is(input:not([type=checkbox]), select, textarea):focus-visible {
+    border-bottom: 2px solid Highlight;
+  }
 }
 
 .planner-notes {
+  --step: 2rem;
+  background-image: repeating-linear-gradient(transparent 0 calc(var(--step) - 1px), #49382c24 calc(var(--step) - 1px) var(--step));
   background-color: var(--paper, transparent);
   line-height: var(--step);
 }

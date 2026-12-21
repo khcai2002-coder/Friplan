@@ -330,7 +330,7 @@ export function TravelDeskWorkspace({
           activeDrawer={activeDrawer}
           desktop={desktop}
           hidden={!desktop && hideMobileCards}
-          lastDay={availableDays.length}
+          availableDays={availableDays}
           onChangeDay={handleChangeMapDayFilter}
           onOpen={drawer => {
             setMemoTarget(undefined);
