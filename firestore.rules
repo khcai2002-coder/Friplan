@@ -90,7 +90,9 @@ service cloud.firestore {
       }
 
       function validMemoFields(m) {
-        return m.text is string && m.text.size() <= 200 && m.get('reminderTime', '') is string;
+        let reminder = m.get('reminderTime', '');
+        return m.text is string && m.text.size() <= 200
+          && reminder is string && reminder.size() <= 40;
       }
 
       match /memos/{memoId} {

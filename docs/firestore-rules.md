@@ -23,7 +23,7 @@ Only trip members can read polls, votes, comments and changes. Members keep read
 
 ## Memos
 
-Under `trips/{tripId}`, members can read public memos and ticks even after lock. Locking blocks every memo write except deleting one's own private memo. Both memo types require string `text` of at most 200 characters and server `createdAt`, and allow optional string `reminderTime`. Extra fields are denied.
+Under `trips/{tripId}`, members can read public memos and ticks even after lock. Locking blocks every memo write except deleting one's own private memo. Both memo types require string `text` of at most 200 characters and server `createdAt`, and allow optional string `reminderTime` of at most 40 characters. Extra fields are denied.
 
 - Members create `memos/{memoId}` with their own `createdBy`, an `ownerMode` and a list of up to 20 UID strings in `ownerIds`. Mode `some` requires at least one ID. Rules check types but cannot verify the whole list against the roster. Mode `all` includes every current member and allows an empty list. Only the creator or organizer can edit text or delete the memo. Owners and reminders stay fixed.
 - Only a member who owns the memo can create or delete their own `memos/{memoId}/done/{uid}`. The only field is `doneAt` set to server time. Updates are denied. Deleting the parent leaves its subcollection in Firestore.

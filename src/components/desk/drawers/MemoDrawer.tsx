@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { formatCurrencyAmount, getMajorityThreshold } from '../../../utils/tripRules';
 import { CheckCircle2, Clock, MessageCircle, Send, ThumbsDown, ThumbsUp, Vote } from 'lucide-react';
-import { Bell, Check, EyeOff, Plus, Trash2, UserCheck, Users } from 'lucide-react';
+import { formatReminder, isReminderOverdue, reminderTimestamp } from '../../../utils/reminder';
+import { Check, EyeOff, Plus, Trash2, UserCheck, Users } from 'lucide-react';
 import {
   canTick, memoProgress,
   isMemoTickedByMember,
@@ -10,6 +11,29 @@ import {
 import type { MemoItem } from '../../../types/trip';
 import { isRealMode } from '../../../firebase/config';
 import type { DrawerProps } from '../DeskModuleDrawers';
+
+function MemoReminder({ value }: { value: string }) {
+  const [overdue, setOverdue] = useState(() => isReminderOverdue(value, Date.now()));
+
+  useEffect(() => {
+    const time = reminderTimestamp(value);
+    if (overdue || Number.isNaN(time)) return;
+    let timer: number;
+    function schedule() {
+      const delay = time - Date.now();
+      if (delay < 0) setOverdue(true);
+      else timer = window.setTimeout(schedule, Math.min(delay + 1, 2147483647));
+    }
+    schedule();
+    return () => window.clearTimeout(timer);
+  }, [value, overdue]);
+
+  return (
+    <span className={`block mt-1 text-[10px] font-mono ${overdue ? 'text-red-600' : 'text-gray-500'}`}>
+      ⏰ {formatReminder(value)}
+    </span>
+  );
+}
 
 export function MemoDrawer({
   shell,
@@ -31,7 +55,6 @@ export function MemoDrawer({
   const [newMemoText, setNewMemoText] = useState('');
   const [selected, setSelected] = useState<string[]>([]);
   const [newMemoReminder, setNewMemoReminder] = useState('');
-
   useEffect(() => {
     setSelected([]);
     setCommentDrafts({});
@@ -125,6 +148,7 @@ export function MemoDrawer({
           <p className={complete ? "text-xs text-[#5A6D55] line-through" : "text-xs font-semibold text-[#49382C] leading-snug"}>
             {memo.text}
           </p>
+          {memo.reminderTime && <MemoReminder key={memo.reminderTime} value={memo.reminderTime} />}
           <div className="flex flex-wrap items-center gap-1.5 mt-1">
             <span className="inline-flex items-center gap-1">
               {doneMembers.length > 0 && (
@@ -149,12 +173,6 @@ export function MemoDrawer({
               </span>
             </span>
             <span className="text-[10px] text-[#5F4B3E]">负责：{owners}</span>
-            {memo.reminderTime && (
-              <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-[#B85E47] bg-[#FBF7EE]/85 px-1.5 py-0.5 rounded">
-                <Bell className="w-2.5 h-2.5" />
-                <span>{memo.reminderTime}</span>
-              </span>
-            )}
           </div>
         </div>
         {isRealMode && !isLocked && !memo.derived &&
@@ -544,12 +562,7 @@ export function MemoDrawer({
                     >
                       {memo.text}
                     </p>
-                    {memo.reminderTime && (
-                      <span className="inline-flex items-center gap-0.5 font-mono text-[10px] text-[#4C6D73] mt-1">
-                        <Bell className="w-2.5 h-2.5" />
-                        <span>{memo.reminderTime}</span>
-                      </span>
-                    )}
+                    {memo.reminderTime && <MemoReminder key={memo.reminderTime} value={memo.reminderTime} />}
                   </div>
                   {(isRealMode || !isLocked) && (
                     <button
@@ -618,13 +631,32 @@ export function MemoDrawer({
               </fieldset>
             )}
 
-            <input
-              type="text"
-              value={newMemoReminder}
-              onChange={(e) => setNewMemoReminder(e.target.value)}
-              placeholder="提醒时间（如 04.10 18:00）"
-              className="min-h-[34px] px-2.5 rounded-lg bg-[#F5EDDC] border border-[#D8C4A4] text-xs font-mono text-[#49382C] placeholder:text-[#96816F] w-44"
-            />
+            <div className="flex items-center gap-2">
+              <label className="relative flex items-center min-h-10 px-3 rounded-lg bg-[#F5EDDC] border border-[#D8C4A4] text-xs text-[#49382C] focus-within:ring-2">
+                {newMemoReminder ? formatReminder(newMemoReminder) : '提醒时间（可选）'}
+                <input
+                  type="datetime-local"
+                  aria-label="提醒时间"
+                  max="9999-12-31T23:59"
+                  value={newMemoReminder}
+                  onChange={e => setNewMemoReminder(e.target.value)}
+                  onClick={e => e.currentTarget.showPicker?.()}
+                  onKeyDown={e => {
+                    if (e.key === 'Tab' || e.key === 'Escape') return;
+                    e.preventDefault();
+                    if (e.key === 'Enter' || e.key === ' ') e.currentTarget.showPicker?.();
+                  }}
+                  onPaste={e => e.preventDefault()}
+                  className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                />
+              </label>
+              {newMemoReminder && (
+                <button type="button" onClick={() => setNewMemoReminder('')}
+                  className="min-h-10 px-2 text-xs text-[#49382C]">
+                  清除
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="flex items-center gap-2">

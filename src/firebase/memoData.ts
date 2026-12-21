@@ -6,7 +6,8 @@ export type PrivateMemoInput = Pick<MemoItem, 'text' | 'reminderTime'>;
 export type MemoInput = PrivateMemoInput & MemoOwners;
 
 function fields({ text, reminderTime }: PrivateMemoInput) {
-  return { text, ...(reminderTime === undefined ? {} : { reminderTime }) };
+  if (typeof reminderTime !== 'string' || Array.from(reminderTime).length > 40) return { text };
+  return { text, reminderTime };
 }
 
 export function memoToDocData(input: MemoInput, uid: string) {

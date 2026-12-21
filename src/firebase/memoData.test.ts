@@ -22,6 +22,19 @@ test('public writes fix authorship and omit local state, reads start without tic
   assert.equal(memoDocToMemo(snapshot('m', all)).createdAt, 0);
 });
 
+test('memo converters omit invalid reminders and retain up to 40 characters', () => {
+  for (const reminderTime of [null, 42, {}, 'a'.repeat(41)]) {
+    const doc = snapshot('m', { reminderTime });
+    assert.equal(memoDocToMemo(doc).reminderTime, undefined);
+    assert.equal(privateMemoDocToMemo(doc, 'a').reminderTime, undefined);
+  }
+  for (const reminderTime of ['2026-12-21T09:00', 'a'.repeat(40), 'a'.repeat(41)]) {
+    const expected = reminderTime.length > 40 ? undefined : reminderTime;
+    assert.equal(memoToDocData({ ...fields, reminderTime }, 'a').reminderTime, expected);
+    assert.equal(privateMemoToDocData({ ...fields, reminderTime }).reminderTime, expected);
+  }
+});
+
 test('tick payload contains only server time and identity comes from the document ID', () => {
   assert.deepEqual(doneToDocData(timestamp), { doneAt: timestamp });
   assert.equal(doneDocToUid(snapshot('b', { uid: 'a' })), 'b');
