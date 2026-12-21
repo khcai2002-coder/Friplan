@@ -16,10 +16,15 @@ export function itemDocToItem(snapshot: Pick<QueryDocumentSnapshot, 'id' | 'data
   };
 }
 
-export function itemFields(item: StopInput) {
+// A star belongs to its day. Same-day edits must leave concurrent pin changes alone.
+export function dayMoveFields(day: number, previousDay = day) {
+  return day === previousDay ? { day } : { day, isDayPrimary: false };
+}
+
+export function itemFields(item: StopInput, previousDay?: number) {
   const { day, time, title, location, description, costName = '', costAmount, currency, lat, lng, category } = item;
   return {
-    day, time, title, location, description, costName, costAmount, currency, lat, lng, category,
+    ...dayMoveFields(day, previousDay), time, title, location, description, costName, costAmount, currency, lat, lng, category,
     pending: item.confirmed === false,
     ...(item.confirmed === false && item.pendingNote ? { pendingNote: item.pendingNote.slice(0, 120) } : {}),
   };

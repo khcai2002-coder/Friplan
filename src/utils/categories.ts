@@ -14,6 +14,25 @@ export const stickerCategories = [
 
 export type StickerKey = typeof stickerCategories[number]['key'];
 
+const pageSize = 6;
+export const categoryPages = Array.from(
+  { length: Math.ceil(stickerCategories.length / pageSize) },
+  (_, index) => stickerCategories.slice(index * pageSize, (index + 1) * pageSize),
+);
+
+export function categoryPage(key: StickerKey) {
+  return categoryPages.findIndex(page => page.some(option => option.key === key));
+}
+
+export function stepCategoryPage(page: number, direction: -1 | 1) {
+  return (page + direction + categoryPages.length) % categoryPages.length;
+}
+
+export function swipeDirection(dx: number, dy: number): -1 | 0 | 1 {
+  if (Math.abs(dx) < 40 || Math.abs(dx) <= Math.abs(dy)) return 0;
+  return dx < 0 ? 1 : -1;
+}
+
 export function normalizeCategory(category: string): StickerKey {
   if (category === '咖啡馆') return 'food';
   if (category === '活动') return 'show';

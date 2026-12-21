@@ -19,9 +19,26 @@ export function shouldShowEmptyDesk(loaded: boolean, tripCount: number, openingI
 }
 
 export const bottomCards = {
-  receipt: { position: 'left-0 bottom-3 rotate-2', paper: 'right-0 receipt-paper' },
-  planner: { position: 'right-0 bottom-3 -rotate-3', paper: 'left-0 planner-notebook planner-ruled-lines rounded-l-xl' },
+  receipt: { position: 'left-0 bottom-0 lg:left-6', paper: 'receipt-paper' },
+  planner: { position: 'right-0 bottom-0 lg:right-6', paper: 'planner-notebook pl-4 lg:pl-5' },
 } as const;
+
+export function clampPlannerDay(day: number | 'all', lastDay: number) {
+  return day === 'all' ? 'all' : Math.max(1, Math.min(day, lastDay));
+}
+
+export function adjacentPlannerDay(day: number | 'all', lastDay: number, step: -1 | 1) {
+  const current = clampPlannerDay(day, lastDay);
+  const next = (current === 'all' ? 0 : current) + step;
+  if (next < 0 || next > lastDay) return null;
+  return next === 0 ? 'all' : next;
+}
+
+export function plannerDayLabel(startDate: string, day: number) {
+  const date = new Date(startDate + 'T00:00:00Z');
+  date.setUTCDate(date.getUTCDate() + day - 1);
+  return Number.isNaN(date.getTime()) ? `DAY ${day}` : `DAY ${day} · ${date.getUTCMonth() + 1}月${date.getUTCDate()}日`;
+}
 
 export function deskSelection(daysCount: number, stops: { day: number }[], selected: number | 'all') {
   // A shortened trip can still have stops beyond its new end date.

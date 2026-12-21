@@ -9,6 +9,7 @@ import { MemoDrawer } from './drawers/MemoDrawer';
 import { PlannerDrawer } from './drawers/PlannerDrawer';
 
 export type DeskDrawerType = 'boarding' | 'receipt' | 'memo' | 'planner' | null;
+export type MemoTarget = { kind: 'pending' | 'poll'; id: string };
 
 interface DeskModuleDrawersProps {
   activeDrawer: DeskDrawerType;
@@ -31,9 +32,11 @@ interface DeskModuleDrawersProps {
   onConfirmItem: (item: ItineraryItem) => void;
   onEditItem: (item: ItineraryItem) => void;
   onCancelProposal: (item: ItineraryItem) => void;
-  onToggleItemCompleted: (itemId: string) => void;
+  onDeleteItem: (itemId: string) => void;
   onSetDayPrimaryItem: (day: number, itemId: string) => void;
-  onUpdateDailyNote: (day: number, note: string) => void;
+  memoTarget?: MemoTarget;
+  onOpenMemo: (target: MemoTarget) => void;
+  onBackToPlanner: (day: number) => void;
   onFocusMapItem: (itemId: string, day: number) => void;
   onOpenNewPoll: () => void;
   onVote: (pollId: string, choice: 'yes' | 'no') => void;
@@ -71,7 +74,7 @@ const drawerConfig = {
   },
   planner: {
     label: '螺旋笔记本',
-    closeClassName: 'min-h-[36px] min-w-[36px] rounded-xl bg-[#FBF7EE] border border-[#D8C4A4] text-[#49382C] hover:border-[#B85E47] flex items-center justify-center cursor-pointer shrink-0',
+    closeClassName: 'ml-auto size-11 rounded-full bg-black/5 hover:bg-black/10 grid place-items-center cursor-pointer shrink-0 [&>svg]:size-5',
   },
 };
 
@@ -135,14 +138,15 @@ export function DeskModuleDrawers(props: DeskModuleDrawersProps) {
     }
   };
 
+  const voting = activeDrawer === 'memo' && props.memoTarget?.kind === 'poll';
   const renderShell = (content: React.ReactNode) => (
     <dialog
       ref={dialog}
-      aria-label={activeDrawer ? drawerConfig[activeDrawer].label : undefined}
+      aria-label={voting ? '投票' : activeDrawer ? drawerConfig[activeDrawer].label : undefined}
       onCancel={event => { event.preventDefault(); shrink(); }}
       data-testid={`desk-drawer-${activeDrawer}`}
       onFocusCapture={handleDrawerFocusCapture}
-      className="fixed inset-0 m-0 size-full max-w-none max-h-none open:flex items-center justify-center p-2 sm:p-5 overflow-clip text-espresso bg-[#49382C]/34 backdrop:bg-transparent"
+      className={`fixed inset-0 m-0 size-full max-w-none max-h-none open:flex items-center justify-center ${voting ? 'p-0' : 'p-2'} sm:p-5 overflow-clip text-espresso bg-[#49382C]/34 backdrop:bg-transparent`}
       onClick={event => { if (event.target === event.currentTarget) shrink(); }}
     >
       {content}

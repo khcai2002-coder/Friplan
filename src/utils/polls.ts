@@ -2,6 +2,14 @@ import type { ItineraryItem, LegacyPoll, LocalPoll, Poll, PollChange, PollPropos
 
 const DAY = 24 * 60 * 60 * 1000;
 
+export function remainingTimeLabel(poll: Pick<PollProposal, 'status' | 'createdAt'>, now: number) {
+  if (poll.status === 'loading') return '同步中';
+  const ms = poll.createdAt + DAY - now;
+  if (poll.status !== 'active' || ms <= 0) return '已结束';
+  const hours = Math.floor(ms / 3600000);
+  return hours ? `剩 ${hours} 小时` : `剩 ${Math.max(1, Math.floor(ms / 60000))} 分钟`;
+}
+
 export function getMajorityThreshold(memberCount: number): number {
   return Math.max(1, Math.floor(memberCount / 2) + 1);
 }

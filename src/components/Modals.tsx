@@ -7,34 +7,32 @@ import { DestinationFields } from './DestinationFields';
 import { formatDestination, splitDestination } from '../utils/tripTicketMeta';
 import { validateTripDates } from '../utils/tripDates';
 import { parseCents } from '../utils/money';
-import { listCurrencies, searchCurrencies } from '../utils/currencies';
+import { listCurrencies, prioritizeCurrencies, searchCurrencies } from '../utils/currencies';
 import React, { useEffect, useState } from 'react';
 import {
-  Crosshair,
+  AlarmClock,
+  MapPin,
   ChevronDown,
+  Search,
   ExternalLink,
   FolderOpen,
   Link2,
   Lock,
   X,
 } from 'lucide-react';
-import type { ItineraryIconKey, ItineraryItem, Trip } from '../types/trip';
-import {
-  buildGoogleMapsSearchUrl,
-} from '../data/mockPlaces';
-import { normalizeCategory, stickerCategories } from '../utils/categories';
+import type { ItineraryIconKey, ItineraryItem, Member, Trip } from '../types/trip';
+import { categoryPage, categoryPages, normalizeCategory, stepCategoryPage, swipeDirection, type StickerKey } from '../utils/categories';
 import { CategorySticker } from './ItineraryIcons';
 import { getDestinationPreset } from '../data/destinations';
+import { Avatar, DeleteStopButton, stopAdder } from './desk/StopRow';
 import { StickerButton } from './NotebookDecor';
 
 function ModalBackdrop({
   title,
-  showMapPreview = false,
   onClose,
   children,
 }: {
   title: string;
-  showMapPreview?: boolean;
   onClose: () => void;
   children: React.ReactNode;
 }) {
@@ -54,10 +52,9 @@ function ModalBackdrop({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      style={showMapPreview ? { alignItems: 'flex-end', backdropFilter: 'none', backgroundColor: '#2b1f1b22' } : undefined}
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#2B1F1B]/45 backdrop-blur-[2px] p-0 sm:p-4"
     >
-      <div style={showMapPreview ? { maxHeight: '65dvh' } : undefined} className="w-full sm:max-w-lg bg-[#FFFDF8] border-t-2 sm:border-2 border-[#3B2E2A]/20 rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div className="w-full sm:max-w-lg bg-[#FFFDF8] border-t-2 sm:border-2 border-[#3B2E2A]/20 rounded-t-3xl sm:rounded-3xl shadow-2xl max-h-[88vh] flex flex-col overflow-hidden">
         <div className="px-5 pt-4 pb-3 border-b border-dashed border-[#3B2E2A]/15 flex items-center justify-between gap-2">
           <h2 className="font-serif text-lg font-bold text-[#3B2E2A]">{title}</h2>
           <button
@@ -250,11 +247,146 @@ export function InviteJoinModal({
   );
 }
 
+function CategoryPicker({ selected, onSelect }: {
+  selected: StickerKey;
+  onSelect: (category: ItineraryItem['category']) => void;
+}) {
+  const [page, setPage] = useState(() => categoryPage(selected));
+  useEffect(() => { setPage(categoryPage(selected)); }, [selected]);
+  const drag = React.useRef<{ id: number; x: number; y: number } | null>(null);
+  const swiped = React.useRef(false);
+  return (
+    <div role="group" tabIndex={0} aria-label="左右滑动或按左右方向键切换行程类型"
+      aria-keyshortcuts="ArrowLeft ArrowRight" className="touch-pan-y select-none overflow-clip pt-2"
+      onKeyDown={event => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        event.currentTarget.focus({ preventScroll: true });
+        setPage(stepCategoryPage(page, event.key === 'ArrowRight' ? 1 : -1));
+      }}
+      onPointerDown={event => {
+        if (!event.isPrimary || event.button !== 0) return;
+        swiped.current = false;
+        (event.target as Element).setPointerCapture(event.pointerId);
+        drag.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      }}
+      onLostPointerCapture={event => {
+        if (drag.current?.id === event.pointerId) drag.current = null;
+      }}
+      onPointerUp={event => {
+        const start = drag.current;
+        if (!start || start.id !== event.pointerId) return;
+        drag.current = null;
+        const direction = swipeDirection(event.clientX - start.x, event.clientY - start.y);
+        if (!direction) return;
+        swiped.current = true;
+        setPage(stepCategoryPage(page, direction));
+      }}
+      onClickCapture={event => { if (swiped.current && event.detail) event.stopPropagation(); }}>
+      <div className="flex motion-safe:transition-transform" style={{ transform: `translateX(-${page * 100}%)` }}>
+        {categoryPages.map((options, index) => (
+          <div key={index} inert={index !== page} className="grid w-full shrink-0 grid-cols-6">
+            {options.map(opt => (
+              <button key={opt.key} type="button" aria-label={opt.category} aria-pressed={selected === opt.key}
+                onClick={() => onSelect(opt.category)}
+                className="flex min-w-0 cursor-pointer flex-col items-center gap-1 px-0.5 text-sm -outline-offset-2">
+                <span className={`grid aspect-square w-full max-w-13 place-items-center rounded-full border p-1 ${selected === opt.key
+                  ? 'border-amber-500 bg-[#FDE7B8]' : 'border-espresso/25 hover:bg-espresso/5'}`}>
+                  <CategorySticker category={opt.category} className="size-full min-h-0 min-w-0" />
+                </span>
+                {opt.category}
+              </button>
+            ))}
+          </div>
+        ))}
+      </div>
+      <div className="flex justify-center">
+        {categoryPages.map((_, index) => (
+          <button key={index} type="button" aria-label={`行程类型第 ${index + 1} 页`} aria-pressed={index === page}
+            onClick={() => setPage(index)} className="grid size-8 cursor-pointer place-items-center">
+            <span className={`size-2 rounded-full ${index === page ? 'bg-espresso' : 'bg-espresso/20'}`} />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CurrencyPicker({ trip, currency, onSelect }: {
+  trip: Trip;
+  currency: string;
+  onSelect: (code: string) => void;
+}) {
+  const popup = React.useRef<HTMLDialogElement>(null);
+  const [query, setQuery] = useState<string | null>(null);
+  const recentKey = 'friplan_recent_currencies:' + trip.id;
+  const [currencies, setCurrencies] = useState(() => {
+    const list = listCurrencies();
+    const { country } = splitDestination(trip.destination);
+    const local = list.find(c => c.aliases.includes(country));
+    let recent: string[] = [];
+    try {
+      recent = localStorage.getItem(recentKey)?.split(',') ?? [];
+    } catch { /* Storage may be disabled. */ }
+    const used = trip.items.filter(item => !item.cancelled).map(item => item.currency).reverse();
+    return prioritizeCurrencies(list, [...recent, local?.code ?? '', ...used, currency]);
+  });
+  const matches = query === null ? [] : searchCurrencies(currencies, query);
+
+  function select(code: string) {
+    onSelect(code);
+    setCurrencies(list => prioritizeCurrencies(list, [code]));
+    try {
+      const recent = localStorage.getItem(recentKey)?.split(',') ?? [];
+      localStorage.setItem(recentKey, [...new Set([code, ...recent])].slice(0, 3).join(','));
+    } catch { /* The choice still applies to this stop. */ }
+    popup.current?.close();
+  }
+
+  return <>
+    <button type="button" id="item-currency" aria-haspopup="dialog" aria-label={'选择货币 ' + currency}
+      onClick={() => { setQuery(''); popup.current?.showModal(); }}
+      className="flex min-h-11 cursor-pointer items-center">
+      <span className="flex items-center gap-1 rounded-full border border-black/25 px-3 py-1 font-semibold">
+        {currency}<ChevronDown size={15} />
+      </span>
+    </button>
+    <dialog ref={popup} aria-label="选择货币" onClose={() => setQuery(null)}
+      onKeyDown={e => {
+        if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
+          e.preventDefault();
+          e.stopPropagation();
+          popup.current?.close();
+        }
+      }}
+      onClick={e => { if (e.target === e.currentTarget) popup.current?.close(); }}
+      className="m-auto w-[calc(100%-2rem)] max-w-xs rounded-2xl border border-black/15 bg-[var(--paper)] text-espresso shadow-xl backdrop:bg-black/10">
+      <div className="p-3">
+        <label className="flex items-center gap-1 rounded-lg border border-black/25 bg-white px-2 focus-within:border-espresso">
+          <Search size={17} className="shrink-0 text-neutral-500" />
+          <input type="search" aria-label="搜索货币" placeholder="搜索货币：日本 / Japan / JPY"
+            className="min-h-11 min-w-0 flex-1 outline-none placeholder:text-sm" value={query ?? ''}
+            onChange={e => setQuery(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }} />
+        </label>
+        <div key={query} className="mt-1 max-h-[min(35dvh,13.75rem)] divide-y divide-black/10 overflow-y-auto overscroll-contain">
+          {matches.length === 0 && <p className="p-3">未找到货币</p>}
+          {matches.map(({ code, zh }) => (
+            <button key={code} type="button" aria-pressed={code === currency} onClick={() => select(code)}
+              className="flex min-h-11 w-full cursor-pointer items-center px-1 text-left hover:bg-black/5 aria-pressed:bg-black/5">
+              <span className="w-14 shrink-0 font-semibold">{code}</span>{zh}
+            </button>
+          ))}
+        </div>
+      </div>
+    </dialog>
+  </>;
+}
+
 export function AddOrEditItemModal({
   mode,
-  daysCount,
-  destination,
-  existingItems,
+  trip,
+  currentMember,
   initialItem,
   initialDay = 1,
   initialPlace,
@@ -265,9 +397,8 @@ export function AddOrEditItemModal({
   onSubmitPoll,
 }: {
   mode: 'add' | 'edit';
-  daysCount: number;
-  destination: string;
-  existingItems: ItineraryItem[];
+  trip: Trip;
+  currentMember: Member;
   initialItem?: ItineraryItem | null;
   initialDay?: number;
   initialPlace?: PendingSearchPlace;
@@ -290,29 +421,36 @@ export function AddOrEditItemModal({
     lng: number;
   }) => void;
 }) {
-  const [submitMode, setSubmitMode] = useState<'direct' | 'poll'>(
-    mode === 'edit' ? 'direct' : defaultSubmissionMode
-  );
+  const { destination } = trip;
+  const daysCount = Math.max(trip.daysCount, initialItem?.day ?? initialDay);
+  const firstStop = trip.items.find(item => !item.cancelled);
+  const adder = initialItem ? stopAdder(trip, initialItem) : { member: currentMember, name: '我' };
+  const dialog = React.useRef<HTMLDialogElement>(null);
   const [title, setTitle] = useState(initialItem?.title ?? initialPlace?.name ?? '');
   const [day, setDay] = useState(initialItem?.day ?? initialDay);
-  const [time, setTime] = useState(initialItem?.time ?? '10:30');
+  const [time, setTime] = useState(initialItem?.time ?? '');
   const [location, setLocation] = useState(initialItem?.location ?? (initialPlace?.address || initialPlace?.name || ''));
   const [category, setCategory] = useState<ItineraryItem['category']>(
     initialItem?.category ?? initialPlace?.category ?? '景点'
   );
   const selectedKey = normalizeCategory(category);
   const center = getDestinationPreset(splitDestination(destination));
-  const [lat, setLat] = useState(initialItem?.lat ?? initialPlace?.lat ?? center?.lat ?? existingItems[0]?.lat ?? 0);
-  const [lng, setLng] = useState(initialItem?.lng ?? initialPlace?.lng ?? center?.lng ?? existingItems[0]?.lng ?? 0);
+  const [lat, setLat] = useState(initialItem?.lat ?? initialPlace?.lat ?? center?.lat ?? firstStop?.lat ?? 0);
+  const [lng, setLng] = useState(initialItem?.lng ?? initialPlace?.lng ?? center?.lng ?? firstStop?.lng ?? 0);
   const [pinPlaced, setPinPlaced] = useState<boolean>(Boolean(initialItem || initialPlace));
   const [picking, setPicking] = useState(false);
+  React.useLayoutEffect(() => {
+    const page = dialog.current;
+    if (!page) return;
+    page.showModal();
+    return () => page.close();
+  }, [picking]);
   const [picked, setPicked] = useState<{ lat: number; lng: number }>();
-  const manualTitle = React.useRef(Boolean(initialItem));
   const manualCategory = React.useRef(Boolean(initialItem));
   const fillPlace = React.useCallback((place: PendingSearchPlace) => {
-    const fields = stopFields(place, manualTitle.current, manualCategory.current);
+    const fields = stopFields(place, false, manualCategory.current);
     setLocation(fields.location);
-    if (fields.title !== undefined) setTitle(fields.title);
+    setTitle(place.name);
     if (fields.category) setCategory(fields.category);
   }, []);
   useEffect(() => {
@@ -333,12 +471,9 @@ export function AddOrEditItemModal({
   }, [picked, fillPlace]);
   const [costName, setCostName] = useState(initialItem?.costName ?? '');
   const [costAmount, setCostAmount] = useState(
-    initialItem ? String(initialItem.costAmount) : '30'
+    initialItem ? String(initialItem.costAmount) : ''
   );
   const [currency, setCurrency] = useState(initialItem?.currency ?? 'EUR');
-  const [currencies] = useState(() => listCurrencies());
-  const [currencyQuery, setCurrencyQuery] = useState<string | null>(null);
-  const matches = currencyQuery === null ? [] : searchCurrencies(currencies, currencyQuery);
   const [confirmed, setConfirmed] = useState<boolean>(
     initialItem?.confirmed !== false
   );
@@ -348,12 +483,13 @@ export function AddOrEditItemModal({
 
   if (picking) return (
     <ModalBackdrop title="点击地图选择落点" onClose={() => setPicking(false)}>
-      <LocationPicker point={{ lat, lng }} zoom={pinPlaced ? 16 : center?.zoom ?? (existingItems.length ? 13 : 1)}
+      <LocationPicker point={{ lat, lng }} zoom={pinPlaced ? 16 : center?.zoom ?? (firstStop ? 13 : 1)}
         onPick={point => {
           setLat(point.lat);
           setLng(point.lng);
-          setLocation(point.lat.toFixed(5) + ', ' + point.lng.toFixed(5));
-          if (!manualTitle.current) setTitle('');
+          const coordinates = point.lat.toFixed(5) + ', ' + point.lng.toFixed(5);
+          setLocation(coordinates);
+          setTitle(coordinates);
           if (!manualCategory.current) setCategory('景点');
           setPicked(point);
           setPinPlaced(true);
@@ -362,10 +498,11 @@ export function AddOrEditItemModal({
     </ModalBackdrop>
   );
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const submitMode = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') ?? defaultSubmissionMode;
     if (!title.trim() || !location.trim()) {
-      setError('请填写景点/事项名称以及地点位置');
+      setError('请搜索地点或在地图上选择');
       return;
     }
     const cents = parseCents(costAmount);
@@ -398,308 +535,104 @@ export function AddOrEditItemModal({
         completed: initialItem?.completed ?? false,
         confirmed,
         pendingNote: confirmed ? undefined : pendingNote.trim() || undefined,
-        isDayPrimary: initialItem?.isDayPrimary,
       });
     }
   };
 
+  // The first submit button is the implicit Enter action, including from the memo's new-poll shortcut.
+  const actions = mode === 'edit' ? ['direct'] : defaultSubmissionMode === 'poll' ? ['poll', 'direct'] : ['direct', 'poll'];
+  const heading = `${mode === 'edit' ? '编辑行程' : '新增行程'} · DAY ${day}`;
+  const field = 'block min-h-11 w-full min-w-0';
   return (
-    <ModalBackdrop
-      showMapPreview={Boolean(initialPlace)}
-      title={mode === 'edit' ? '编辑行程事项' : '添加景点 / 发起24小时投票'}
-      onClose={onClose}
-    >
-      <form onSubmit={handleSubmit} className="space-y-3.5">
-        {mode === 'add' && (
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F5EDE0] border border-[#3B2E2A]/12">
-            {(['direct', 'poll'] as const).map(option => (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={submitMode === option}
-                onClick={() => setSubmitMode(option)}
-                className={`min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-                  submitMode === option
-                    ? 'bg-[#FFFDF8] text-[#C85A32] shadow-xs'
-                    : 'text-[#6E5D57]'
-                }`}
-              >
-                {option === 'direct' ? '直接加入行程' : '提交24小时投票'}
+    <dialog ref={dialog} aria-label={heading} onCancel={e => { if (e.target === e.currentTarget) onClose(); }}
+      onClick={event => { if (event.target === event.currentTarget) onClose(); }}
+      className="planner-notebook fixed inset-0 m-auto h-[94dvh] max-h-none w-[calc(100%-1rem)] max-w-lg overflow-visible backdrop:bg-black/35 sm:h-[90dvh]">
+      <form onSubmit={handleSubmit} className="flex h-full flex-col">
+        <header className="relative flex min-h-16 shrink-0 items-center justify-center pt-[env(safe-area-inset-top)]">
+          <h2 className="text-xl font-bold">{heading}</h2>
+          <button type="button" aria-label="关闭弹窗" onClick={onClose}
+            className="absolute right-2 grid size-11 cursor-pointer place-items-center"><X /></button>
+        </header>
+        <div className="planner-fields flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain gap-2 pl-5 pr-3 sm:px-7">
+          <div className="flex items-center gap-3">
+            <select aria-label="天数" id="item-day" value={day} onChange={e => setDay(Number(e.target.value))}
+              className="h-11 cursor-pointer text-sm font-medium">
+              {Array.from({ length: daysCount }, (_, i) =>
+                <option key={i} value={i + 1}>Day {i + 1}</option>)}
+            </select>
+            <label className="group relative flex min-w-0 flex-1 items-center gap-3">
+              <AlarmClock size={22} className="shrink-0" strokeWidth={1.6} />
+              <input type="time" aria-label="选择时间" id="item-time" value={time} onChange={e => setTime(e.target.value)}
+                className={field + ' border-b border-black/20 focus:border-espresso outline-none' + (time ? '' : ' text-transparent focus:text-espresso')} />
+              {!time && <span className="pointer-events-none absolute left-9 text-neutral-500 group-focus-within:hidden">选择时间</span>}
+            </label>
+          </div>
+          <div className="flex items-start gap-2">
+            <MapPin size={23} strokeWidth={1.6} className="mt-2.5 shrink-0" />
+            <div className="min-w-0 flex-1">
+              <MapSearch field={{ value: location, onChange: value => {
+                setPicked(undefined);
+                setLocation(value);
+                setTitle(value);
+              } }} onPick={place => {
+                setPicked(undefined);
+                setLat(place.lat);
+                setLng(place.lng);
+                setPinPlaced(true);
+                fillPlace(place);
+              }} />
+            </div>
+            <button type="button" aria-label="在地图上选择" title="在地图上选择" onClick={() => setPicking(true)}
+              className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl border border-espresso/30 hover:bg-black/5">
+              <MapPin size={22} strokeWidth={1.6} />
+            </button>
+          </div>
+          <CategoryPicker selected={selectedKey}
+            onSelect={value => { manualCategory.current = true; setCategory(value); }} />
+          <p className="flex items-center gap-2 [overflow-wrap:anywhere]">
+            <span className="shrink-0 text-neutral-600">添加人：</span>{adder.name}
+            <Avatar member={adder.member} name={adder.member?.name || adder.name} />
+          </p>
+          <textarea aria-label="备注与攻略链接" id="item-desc" rows={3} className="planner-ruled-lines block w-full resize-none border-0 leading-8 shadow-none outline-none"
+            value={description} onChange={e => setDescription(e.target.value)} placeholder="写备注…" />
+          <div className="grid grid-cols-[minmax(0,3fr)_auto_minmax(0,5fr)] items-center gap-3">
+            <input type="number" inputMode="decimal" min="0" step="0.01" aria-label="金额" placeholder="金额"
+              value={costAmount} onChange={e => setCostAmount(e.target.value)}
+              className={field + ' border-b border-black/20 focus:border-espresso outline-none'} />
+            <CurrencyPicker trip={trip} currency={currency} onSelect={setCurrency} />
+            <input aria-label="项目" placeholder="项目" maxLength={40} value={costName}
+              onChange={e => setCostName(e.target.value)}
+              className={field + ' border-b border-black/20 focus:border-espresso outline-none'} />
+          </div>
+          {!initialItem?.fromPollId && (
+            <div className="flex items-center gap-3">
+              <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-2">
+                待确认
+                <input type="checkbox" role="switch" checked={!confirmed} className="peer sr-only"
+                  onChange={e => { setConfirmed(!e.target.checked); if (!e.target.checked) setPendingNote(''); }} />
+                <span className="w-11 rounded-full bg-neutral-300 p-0.5 after:block after:size-5 after:rounded-full after:bg-white peer-checked:bg-[#77A990] peer-checked:after:translate-x-5 peer-focus-visible:ring-2" />
+              </label>
+              {!confirmed && <input aria-label="要确认什么?" placeholder="要确认什么?" maxLength={120}
+                className={field + ' border-b border-black/20 focus:border-espresso outline-none'} value={pendingNote} onChange={e => setPendingNote(e.target.value)} />}
+            </div>
+          )}
+          {initialItem && onDeleteItem && <DeleteStopButton title={initialItem.title} onDelete={onDeleteItem} />}
+        </div>
+        <footer className="shrink-0 px-6 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-8">
+          {error && <p role="alert" className="mb-2 text-sm text-red-800">{error}</p>}
+          {!confirmed && mode === 'add' && <p className="mb-2 text-xs text-neutral-600">待确认仅适用于直接加入行程</p>}
+          <div className="flex gap-3 font-semibold">
+            {actions.map(action => (
+              <button key={action} type="submit" value={action}
+                className={`min-h-12 flex-1 cursor-pointer rounded-xl border border-espresso ${action === 'poll'
+                  ? 'order-last' : 'bg-espresso text-white'}`}>
+                {mode === 'edit' ? '保存' : action === 'poll' ? '24 小时投票' : '加入行程'}
               </button>
             ))}
           </div>
-        )}
-
-        <div>
-          <label
-            htmlFor="item-title"
-            className="block text-xs font-semibold text-[#3B2E2A] mb-1"
-          >
-            景点 / 事项名称 *
-          </label>
-          <input
-            id="item-title"
-            type="text"
-            value={title}
-            onChange={(e) => { manualTitle.current = true; setTitle(e.target.value); }}
-            placeholder="例如：粉色街角早午餐馆"
-            className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/20 text-sm text-[#3B2E2A] focus:outline-none focus:border-[#C85A32]"
-          />
-        </div>
-
-        {/* Day & Time Row (Category merged into unified Icon & Type Picker below) */}
-        <div className="grid grid-cols-2 gap-2.5">
-          <div>
-            <label
-              htmlFor="item-day"
-              className="block text-xs font-semibold text-[#3B2E2A] mb-1"
-            >
-              天数
-            </label>
-            <select
-              id="item-day"
-              value={day}
-              onChange={(e) => setDay(Number(e.target.value))}
-              className="w-full min-h-[44px] px-2.5 rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/20 text-sm text-[#3B2E2A]"
-            >
-              {Array.from({ length: daysCount }, (_, i) => (
-                <option key={i + 1} value={i + 1}>
-                  第{i + 1}天
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label
-              htmlFor="item-time"
-              className="block text-xs font-semibold text-[#3B2E2A] mb-1"
-            >
-              时间
-            </label>
-            <input
-              id="item-time"
-              type="time"
-              value={time}
-              onChange={(e) => setTime(e.target.value)}
-              className="w-full min-h-[44px] px-2.5 rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/20 text-sm font-mono text-[#3B2E2A]"
-            />
-          </div>
-        </div>
-
-        <div>
-          <p className="text-xs font-semibold text-[#3B2E2A] mb-1.5">行程类型</p>
-          <div role="group" aria-label="选择行程类型" className="grid grid-cols-3 gap-1.5">
-            {stickerCategories.map((opt) => {
-              const active = selectedKey === opt.key;
-              return (
-                <button
-                  key={opt.key}
-                  type="button"
-                  onClick={() => { manualCategory.current = true; setCategory(opt.category); }}
-                  aria-label={opt.category}
-                  aria-pressed={active}
-                  className={`min-h-[44px] min-w-[44px] py-1 flex-col rounded-xl border flex items-center justify-center gap-1.5 text-xs font-medium cursor-pointer transition-colors ${
-                    active
-                      ? 'bg-[#FCEEE8] border-[#C85A32] text-[#963F24] ring-1 ring-[#C85A32]'
-                      : 'bg-[#FAF5EB] border-[#3B2E2A]/15 text-[#6E5D57] hover:border-[#C85A32]/45'
-                  }`}
-                >
-                  <CategorySticker category={opt.category} />
-                  <span>{opt.category}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <label
-              htmlFor="item-location"
-              className="text-xs font-semibold text-[#3B2E2A]"
-            >
-              地点位置与地图落点 *
-            </label>
-            {location.trim() && (
-              <a
-                href={buildGoogleMapsSearchUrl(location, destination)}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-[11px] font-medium text-[#C85A32] hover:underline inline-flex items-center gap-0.5 whitespace-nowrap"
-              >
-                <span>Google 地图核对</span>
-                <ExternalLink className="w-3 h-3" />
-              </a>
-            )}
-          </div>
-
-          <MapSearch
-            field={{ value: location, onChange: value => { setPicked(undefined); setLocation(value); } }}
-            onPick={place => {
-              setPicked(undefined);
-              setLat(place.lat);
-              setLng(place.lng);
-              setPinPlaced(true);
-              fillPlace(place);
-            }}
-          />
-
-          <button type="button" onClick={() => setPicking(true)}
-            className="flex items-center gap-2 min-h-11 w-full rounded-xl px-3 bg-[#F4EAD8] text-sm">
-            <Crosshair size={16} />
-            在地图上选择
-            {pinPlaced && <span className="ml-auto text-xs tabular-nums">{lat.toFixed(5)}, {lng.toFixed(5)}</span>}
-          </button>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2.5">
-          <div className="col-span-2">
-            <label htmlFor="item-cost-name" className="block text-xs font-semibold text-[#3B2E2A] mb-1">
-              费用名称
-            </label>
-            <input
-              id="item-cost-name"
-              type="text"
-              maxLength={40}
-              placeholder="选填，例如缆车票"
-              value={costName}
-              onChange={(e) => setCostName(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/20 text-sm text-[#3B2E2A]"
-            />
-          </div>
-          <div>
-            <label
-              htmlFor="item-currency"
-              className="block text-xs font-semibold text-[#3B2E2A] mb-1"
-            >
-              币种代码
-            </label>
-            <button
-              type="button"
-              id="item-currency"
-              aria-expanded={currencyQuery !== null}
-              onClick={() => setCurrencyQuery(currencyQuery === null ? '' : null)}
-              className="flex items-center gap-1 w-full min-h-[44px] px-3 rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/20 text-sm text-[#3B2E2A]"
-            >
-              <span className="font-mono">{currency}</span>
-              <span className="truncate">{currencies.find(c => c.code === currency)?.zh}</span>
-              <ChevronDown size={16} className="ml-auto shrink-0" />
-            </button>
-          </div>
-
-          <div>
-            <label
-              htmlFor="item-cost"
-              className="block text-xs font-semibold text-[#3B2E2A] mb-1"
-            >
-              估算预算
-            </label>
-            <input
-              id="item-cost"
-              type="text"
-              inputMode="decimal"
-              value={costAmount}
-              onChange={(e) => setCostAmount(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/20 text-sm font-mono text-[#3B2E2A]"
-            />
-          </div>
-          {currencyQuery !== null && (
-            <div className="col-span-2 rounded-xl border border-[#3B2E2A]/20 bg-[#FAF5EB]">
-              <input
-                autoFocus
-                type="search"
-                aria-label="搜索币种"
-                placeholder="搜索代码、中文或英文名称"
-                value={currencyQuery}
-                onChange={event => setCurrencyQuery(event.target.value)}
-                onKeyDown={event => {
-                  if (event.key === 'Enter') event.preventDefault();
-                }}
-                className="w-full min-h-[44px] px-3 text-base"
-              />
-              <div key={currencyQuery} className="max-h-52 overflow-y-auto overscroll-contain border-t border-[#3B2E2A]/10">
-                {matches.length === 0 && <p className="p-3 text-sm">未找到币种</p>}
-                {matches.map(({ code, zh, en }) => (
-                  <button key={code} type="button" aria-pressed={code === currency}
-                    onClick={() => { setCurrency(code); setCurrencyQuery(null); }}
-                    className="flex items-center gap-3 w-full min-h-[44px] px-3 py-1 text-left text-sm hover:bg-[#F4EAD8] aria-pressed:bg-[#F4EAD8]">
-                    <span className="font-mono">{code}</span>
-                    <span>{zh} <span className="text-xs text-[#735D50]">{en}</span></span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-
-        {submitMode === 'direct' && !initialItem?.fromPollId && (
-          <label className="flex min-h-11 items-center gap-2 rounded-xl bg-[#F5EDDC]/80 border border-[#D8C4A4] px-3 py-2 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={!confirmed}
-              onChange={(event) => {
-                setConfirmed(!event.target.checked);
-                if (!event.target.checked) setPendingNote('');
-              }}
-              className="size-4 accent-[#B85E47]"
-            />
-            <span className="text-xs font-semibold text-[#49382C]">待确认</span>
-            <span className="text-[11px] text-[#7C6552]">在地图和日程中半透明显示</span>
-          </label>
-        )}
-
-        {!confirmed && submitMode === 'direct' && !initialItem?.fromPollId && (
-          <label className="block text-xs font-semibold text-[#49382C]">
-            要确认什么（例：营业时间、是否订位）
-            <input
-              maxLength={120}
-              value={pendingNote}
-              onChange={event => setPendingNote(event.target.value)}
-              className="mt-1 w-full min-h-11 rounded-xl bg-[#F5EDDC]/80 border border-[#D8C4A4] px-3 text-sm"
-            />
-          </label>
-        )}
-
-        <div>
-          <label
-            htmlFor="item-desc"
-            className="block text-xs font-semibold text-[#3B2E2A] mb-1"
-          >
-            备注与攻略链接（自动识别小红书 / Instagram 链接）
-          </label>
-          <textarea
-            id="item-desc"
-            rows={2}
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="贴入小红书或 Instagram 链接会自动高亮，如 https://www.xiaohongshu.com/explore/..."
-            className="w-full p-3 rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/20 text-sm text-[#3B2E2A] focus:outline-none focus:border-[#C85A32]"
-          />
-        </div>
-
-        {error && <p className="text-xs text-[#8F3524] font-medium">{error}</p>}
-
-        <div className="pt-2 flex gap-2.5">
-          {onDeleteItem && (
-            <button type="button" className="text-sm text-terracotta-dark"
-              onClick={() => { if (window.confirm('确定删除这个景点？')) onDeleteItem(); }}>
-              删除景点
-            </button>
-          )}
-          <StickerButton type="submit" variant="primary" size="md" className="flex-1">
-            {mode === 'edit'
-              ? '保存修改'
-              : submitMode === 'poll'
-                ? '发起24小时投票'
-                : '确认加入行程'}
-          </StickerButton>
-          <StickerButton type="button" variant="neutral" size="md" onClick={onClose}>
-            取消
-          </StickerButton>
-        </div>
+        </footer>
       </form>
-    </ModalBackdrop>
+    </dialog>
   );
 }
 

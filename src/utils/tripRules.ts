@@ -14,7 +14,7 @@ import type {
   UserRole,
 } from '../types/trip';
 
-const URL_REGEX = /(https?:\/\/[^\s，。！？、）)]+)/g;
+const URL_REGEX = /https?:\/\/[^\s<>"“”‘’，。！？、；：（）【】《》「」]+/gi;
 
 /**
  * Splits a description string into plain text and clickable external guide link segments,
@@ -24,17 +24,20 @@ export function extractTextSegments(description: string): TextSegment[] {
   if (!description) return [];
   const segments: TextSegment[] = [];
   let lastIndex = 0;
-  let match: RegExpExecArray | null;
-
-  URL_REGEX.lastIndex = 0;
-  while ((match = URL_REGEX.exec(description)) !== null) {
+  for (const match of description.matchAll(URL_REGEX)) {
+    // Leave sentence punctuation in the note, but keep balanced parentheses in paths.
+    let url = match[0];
+    const bracketed = url.includes('[');
+    let extra = (url.match(/\)/g)?.length ?? 0) - (url.match(/\(/g)?.length ?? 0);
+    while (/[.,!?;:'…}]$/.test(url) || (url.endsWith(')') && extra-- > 0) ||
+           (url.endsWith(']') && !bracketed)) url = url.slice(0, -1);
+    try { new URL(url); } catch { continue; }
     if (match.index > lastIndex) {
       segments.push({
         type: 'text',
         text: description.slice(lastIndex, match.index),
       });
     }
-    const url = match[0];
     let platform: TextSegment['platform'] = '参考链接';
     if (/xiaohongshu\.com|xhslink\.com/i.test(url)) {
       platform = '小红书攻略';
@@ -62,7 +65,7 @@ export function extractTextSegments(description: string): TextSegment[] {
 /**
  * Sorts itinerary items chronologically by day then HH:mm time.
  */
-export function sortItineraryItems(items: ItineraryItem[]): ItineraryItem[] {
+export function sortItineraryItems<T extends Pick<ItineraryItem, 'day' | 'time'>>(items: T[]): T[] {
   return [...items].sort((a, b) => {
     if (a.day !== b.day) return a.day - b.day;
     return a.time.localeCompare(b.time, 'en', { numeric: true });
@@ -198,8 +201,12 @@ export function buildGoogleMapsDirectionsUrl(
   return `https://www.google.com/maps/dir/?${params.toString()}`;
 }
 
-export function canEditTimelineItem(role: UserRole, status: TripStatus, addedBy?: string, uid?: string): boolean {
-  return status === 'active' && (role === 'organizer' || (!!addedBy && addedBy === uid));
+export function canEditTimelineItem(role: UserRole, status: TripStatus): boolean {
+  return status === 'active' && role === 'organizer';
+}
+
+export function canEditStop(status: TripStatus, addedBy: string | undefined, uid: string): boolean {
+  return status === 'active' && !!addedBy && addedBy === uid;
 }
 
 export function canAddOrVote(status: TripStatus): boolean {
@@ -227,12 +234,12 @@ export interface TimelineProgress {
   nextStopDay: number | null;
 }
 
-export function dayPrimaryChanges(trip: Pick<Trip, 'items' | 'status'>, target: ItineraryItem, role: UserRole, uid: string) {
-  if (target.cancelled) return null;
+export function dayPrimaryChanges(trip: Pick<Trip, 'items' | 'status' | 'members'>, target: ItineraryItem, uid: string) {
+  if (trip.status !== 'active' || !trip.members.some(member => member.id === uid)) return null;
+  if (target.cancelled || target.fromPollId || target.confirmed === false) return null;
   const affected = trip.items.filter(item =>
     !item.cancelled && item.day === target.day && (item.id === target.id || item.isDayPrimary)
   );
-  if (!affected.every(item => canEditTimelineItem(role, trip.status, item.addedBy, uid))) return null;
   return affected.map(item => ({ id: item.id, isDayPrimary: item.id === target.id }));
 }
 
@@ -395,11 +402,17 @@ export function taskBadgeText(count: number): string {
   return count === 0 ? '' : count > 9 ? '9+' : String(count);
 }
 
-export function getDeskDays(items: ItineraryItem[], daysCount: number, day: number | 'all') {
-  const days = getPlannerDays(items, daysCount);
-  return day === 'all'
-    ? days.map((stops, index) => ({ day: index + 1, stops }))
-    : [{ day, stops: days[day - 1] ?? [] }];
+export function plannerRows(trip: Pick<Trip, 'items' | 'polls'>, day: number) {
+  return sortItineraryItems([
+    ...trip.items.filter(item => item.day === day),
+    ...trip.polls.filter(poll => poll.day === day && poll.status === 'active'),
+  ]);
+}
+
+/** The planner, map detail and overview all receive one day's chronological rows. */
+export function dayPrimary(rows: (ItineraryItem | PollProposal)[]): ItineraryItem | undefined {
+  const stops = rows.filter((row): row is ItineraryItem => !('proposerId' in row) && !row.cancelled);
+  return stops.find(stop => stop.isDayPrimary) ?? stops[0];
 }
 
 /** Include every stop, even when another stop represents its day on the map. */
@@ -439,7 +452,7 @@ export function getMapDisplayItems(
   const sortedDays = Array.from(daysMap.keys()).sort((a, b) => a - b);
   for (const day of sortedDays) {
     const dayItems = daysMap.get(day)!;
-    const primary = dayItems.find((it) => it.isDayPrimary) ?? dayItems[0];
+    const primary = dayPrimary(dayItems);
     if (primary) anchors.push(primary);
   }
   return anchors;

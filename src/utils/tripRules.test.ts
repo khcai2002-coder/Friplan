@@ -9,6 +9,7 @@ import {
   buildGoogleMapsDirectionsUrl,
   calculateTripDaysInclusive,
   canAddOrVote,
+  canEditStop,
   canEditTimelineItem,
   canLockTrip,
   computeMapCameraFocus,
@@ -16,7 +17,6 @@ import {
   formatPublicMemoProgress,
   getMajorityThreshold,
   getMapDisplayItems,
-  getDeskDays,
   getDeskPolls,
   countMyOpenTasks,
   taskBadgeText,
@@ -24,6 +24,8 @@ import {
   getPublicMemoDoneMembers,
   getTimelineProgress,
   dayPrimaryChanges,
+  dayPrimary,
+  plannerRows,
   nextCompletion,
   getReceiptPage,
   receiptPages,
@@ -133,6 +135,20 @@ test('extractTextSegments detects Xiaohongshu and Instagram URLs', () => {
   assert.equal(links[1].platform, 'Instagram 灵感');
 });
 
+test('notes keep punctuation, line breaks and balanced URL paths in order', () => {
+  const note = '订位（HTTPS://example.org/a?q=1&b=2#top），\n(see http://example.com/wiki/Foo_(bar)). 再看 https://example.net! ';
+  const parts = extractTextSegments(note);
+  assert.equal(parts.map(p => p.text).join(''), note);
+  assert.deepEqual(parts.filter(p => p.type === 'link').map(p => p.url),
+    ['HTTPS://example.org/a?q=1&b=2#top', 'http://example.com/wiki/Foo_(bar)', 'https://example.net']);
+});
+
+test('non-web schemes and malformed URLs stay plain text', () => {
+  const text = 'javascript:alert(1) data:text/html,<b> ftp://example.com https://?';
+  assert.deepEqual(extractTextSegments(text), [{ type: 'text', text }]);
+  assert.deepEqual(extractTextSegments(''), []);
+});
+
 test('getMajorityThreshold requires strict majority (> 50%)', () => {
   assert.equal(getMajorityThreshold(4), 3);
   assert.equal(getMajorityThreshold(5), 3);
@@ -212,7 +228,7 @@ test('buildPublicShare strips album links, memos, invite codes, and member email
   assert.equal(pure.budgetSummary.length, 2);
 });
 
-test('role and lock permissions behave strictly as specified', () => {
+test('trip permissions depend on role and lock status', () => {
   assert.equal(canEditTimelineItem('organizer', 'active'), true);
   assert.equal(canEditTimelineItem('friend', 'active'), false);
   assert.equal(canEditTimelineItem('organizer', 'locked'), false);
@@ -221,6 +237,20 @@ test('role and lock permissions behave strictly as specified', () => {
   assert.equal(canLockTrip('organizer', 'active'), true);
   assert.equal(canLockTrip('friend', 'active'), false);
   assert.equal(canLockTrip('organizer', 'locked'), false);
+});
+
+test('only the adder can edit or delete a stop, even when the viewer is the organizer', () => {
+  const [organizer, friend] = sampleTrip.members;
+  assert.equal(canEditStop('active', friend.id, organizer.id), false);
+  assert.equal(canEditStop('active', organizer.id, friend.id), false);
+  assert.equal(canEditStop('active', friend.id, friend.id), true);
+  assert.equal(canEditStop('active', organizer.id, organizer.id), true);
+  assert.equal(canEditStop('active', undefined, organizer.id), false);
+  assert.equal(canEditStop('active', '', ''), false);
+  for (const { id } of sampleTrip.members) {
+    assert.equal(canEditStop('locked', friend.id, id), false);
+    assert.equal(canEditStop('locked', organizer.id, id), false);
+  }
 });
 
 test('buildGoogleMapsDirectionsUrl generates valid directions link with waypoints', () => {
@@ -308,8 +338,8 @@ test('cancelled stops remain in the planner but leave routes, pins, primary, mon
     assert.deepEqual(getMapDisplayItems(items, page), [stop]);
     assert.deepEqual(getReceiptPage(items, page, 2), getReceiptPage([stop], page, 2));
   }
-  assert.equal(dayPrimaryChanges(trip, cancelled, 'organizer', 'u1'), null);
-  assert.deepEqual(dayPrimaryChanges(trip, stop, 'organizer', 'u1'), [{ id: stop.id, isDayPrimary: true }]);
+  assert.equal(dayPrimaryChanges(trip, cancelled, 'u1'), null);
+  assert.deepEqual(dayPrimaryChanges(trip, stop, 'u1'), [{ id: stop.id, isDayPrimary: true }]);
   assert.equal(buildGoogleMapsDirectionsUrl(items, 'City'), buildGoogleMapsDirectionsUrl([stop], 'City'));
   assert.deepEqual(buildPublicShare(trip), buildPublicShare({ ...trip, items: [stop] }));
   assert.deepEqual(getTimelineProgress(items), getTimelineProgress([stop]));
@@ -349,6 +379,35 @@ test('getMapDisplayItems returns primary/first stop per day in all-days mode and
     day1Only.map((i) => i.id),
     ['d1-a', 'd1-b']
   );
+});
+
+test('planner interleaves active polls, even after voting, without using them as default pins', () => {
+  const poll = { ...sampleTrip.polls[0], day: 1, time: '08:00' };
+  const cancelled = { ...sampleTrip.items[0], id: 'cancelled', time: '07:00', cancelled: true, isDayPrimary: true };
+  const adopted = { ...sampleTrip.items[1], fromPollId: 'adopted' };
+  const pending = { ...sampleTrip.items[0], confirmed: false };
+  const trip = {
+    items: [adopted, pending, cancelled],
+    polls: [poll, { ...poll, id: 'adopted', status: 'adopted' as const }, { ...poll, id: 'later', day: 2 }],
+  };
+  const rows = plannerRows(trip, 1);
+  assert.deepEqual(rows, [cancelled, poll, pending, adopted]);
+  assert.equal(dayPrimary(rows), pending);
+  assert.equal(dayPrimary(plannerRows(trip, 2)), undefined);
+  assert.deepEqual(plannerRows(trip, 3), []);
+});
+
+test('changing a pin clears all old flags for the day and the notebook agrees with the overview', () => {
+  const old = sampleTrip.items.map(item => ({ ...item, isDayPrimary: true }));
+  const target = { ...old[0], id: 'new', time: '15:00', isDayPrimary: false };
+  const other = { ...old[0], id: 'other', day: 2 };
+  const trip = { ...sampleTrip, items: [other, target, ...old] };
+  assert.equal(dayPrimary(plannerRows(trip, 1)), old[0]);
+  const changes = dayPrimaryChanges(trip, target, 'u1')!;
+  assert.equal(changes.length, 3);
+  const items = trip.items.map(item => ({ ...item, ...changes.find(c => c.id === item.id) }));
+  assert.deepEqual(items.filter(item => item.isDayPrimary).map(item => item.id), ['other', 'new']);
+  assert.equal(dayPrimary(plannerRows({ ...trip, items }, 1)), getMapDisplayItems(items, 'all')[0]);
 });
 
 test('computeMapCameraFocus bounds a single point or a cluster in longitude, latitude order', () => {
@@ -554,14 +613,12 @@ test('receipt totals round half up after summing each currency in cents', () => 
     { currency: 'JPY', total: 2000, perPerson: 500 });
 });
 
-test('desk preserves day numbers, free stops and empty days, and restores every stop on all days', () => {
+test('the notebook lists just the shown day, including free stops and empty days', () => {
   const free = { ...sampleTrip.items[0], id: 'free', day: 2, costAmount: 0 };
-  const items = [free, ...sampleTrip.items];
-  assert.deepEqual(getDeskDays(items, 3, 2), [{ day: 2, stops: [free] }]);
-  assert.deepEqual(getDeskDays(items, 3, 3), [{ day: 3, stops: [] }]);
-  assert.deepEqual(getDeskDays(items, 3, 'all'), [
-    { day: 1, stops: sampleTrip.items }, { day: 2, stops: [free] }, { day: 3, stops: [] },
-  ]);
+  const trip = { items: [free, ...sampleTrip.items], polls: [] };
+  assert.deepEqual(plannerRows(trip, 1), sampleTrip.items);
+  assert.deepEqual(plannerRows(trip, 2), [free]);
+  assert.deepEqual(plannerRows(trip, 3), []);
 });
 
 test('desk receipt recalculates each currency and split for the selected day', () => {
@@ -604,19 +661,20 @@ test('pending poll filter includes all open polls in scope including own proposa
   assert.equal(getDeskPolls(polls, 'all', 'u4').length, 5);
 });
 
-test('switching map anchors requires edit rights on both stops and leaves other days alone', () => {
-  const old = { ...sampleTrip.items[0], id: 'old', day: 1, addedBy: 'a', isDayPrimary: true };
-  const target = { ...old, id: 'new', addedBy: 'b', isDayPrimary: false };
+test('any active member can switch the day pin across adders, leaving other days alone', () => {
+  const old = { ...sampleTrip.items[0], id: 'old', addedBy: 'u1', isDayPrimary: true };
+  const target = { ...old, id: 'new', addedBy: 'u2', isDayPrimary: false };
   const other = { ...old, id: 'other', day: 2 };
-  const trip = { status: 'active' as const, items: [old, target, other] };
+  const trip = { ...sampleTrip, items: [old, target, other] };
   const changes = [{ id: 'old', isDayPrimary: false }, { id: 'new', isDayPrimary: true }];
-  assert.equal(dayPrimaryChanges(trip, target, 'friend', 'a'), null);
-  assert.equal(dayPrimaryChanges(trip, target, 'friend', 'b'), null);
-  assert.deepEqual(dayPrimaryChanges(trip, target, 'organizer', 'c'), changes);
-  assert.equal(dayPrimaryChanges({ ...trip, status: 'locked' }, target, 'organizer', 'c'), null);
-  const own = { ...trip, items: [{ ...old, addedBy: 'b' }, target, other] };
-  assert.deepEqual(dayPrimaryChanges(own, target, 'friend', 'b'), changes);
-  assert.deepEqual(dayPrimaryChanges({ ...trip, items: [target, other] }, target, 'friend', 'b'), [changes[1]]);
+  for (const { id: uid } of trip.members) {
+    assert.deepEqual(dayPrimaryChanges(trip, target, uid), changes);
+    assert.equal(dayPrimaryChanges({ ...trip, status: 'locked' }, target, uid), null);
+  }
+  assert.equal(dayPrimaryChanges(trip, target, 'outsider'), null);
+  assert.equal(dayPrimaryChanges(trip, { ...target, confirmed: false }, 'u3'), null);
+  assert.equal(dayPrimaryChanges(trip, { ...target, fromPollId: 'poll' }, 'u3'), null);
+  assert.deepEqual(dayPrimaryChanges({ ...trip, items: [target, other] }, target, 'u3'), [changes[1]]);
 });
 
 test('memo badge counts unvoted active polls across days and excludes either vote', () => {

@@ -2,21 +2,20 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { GeoJSONSource, Map as LibreMap, Marker } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-import { ConfirmChip, StampButton } from './StampButton';
-import { AdoptedActions, AdoptedTag } from './AdoptedStop';
+import { StopRow } from './StopRow';
+import type { MemoTarget } from './DeskModuleDrawers';
 import { RouteDiagram } from './RouteDiagram';
 import { pinZIndex, shouldShowDiagram } from '../../utils/routeDiagram';
-import { CalendarDays, Clock, ExternalLink, MapPin, Minus, Plus, RotateCcw, Search, Wallet, X } from 'lucide-react';
+import { CalendarDays, ExternalLink, Minus, Plus, RotateCcw, Search, X } from 'lucide-react';
 import { initialMapView } from '../../utils/mapCenter';
 import { getDestinationPreset } from '../../data/destinations';
 import { splitDestination } from '../../utils/tripTicketMeta';
-import type { ItineraryItem, Trip, UserRole } from '../../types/trip';
+import type { ItineraryItem, Trip } from '../../types/trip';
 import { isRealMode } from '../../firebase/config';
 import { createSearchClient, readSearchConfig } from '../../search/client';
 import type { Place } from '../../search/providers';
 import {
-  buildGoogleMapsDirectionsUrl, canEditTimelineItem, computeMapCameraFocus,
-  extractTextSegments, formatCurrencyAmount, getMapDisplayItems, routeStops,
+  buildGoogleMapsDirectionsUrl, computeMapCameraFocus, dayPrimary, getMapDisplayItems, routeStops,
 } from '../../utils/tripRules';
 import { CategorySticker } from '../ItineraryIcons';
 
@@ -24,17 +23,16 @@ export type PendingSearchPlace = Place;
 
 interface LiveMapProps {
   trip: Trip;
-  role: UserRole;
   memberId: string;
   mapDayFilter: number | 'all';
   onChangeMapDayFilter: (day: number | 'all') => void;
   selectedItemId: string | null;
   onSelectItem: (itemId: string | null) => void;
-  onToggleItemCompleted: (itemId: string) => void;
-  onConfirmItem: (item: ItineraryItem) => void;
+  onDeleteItem: (itemId: string) => void;
+  onSetDayPrimaryItem: (day: number, itemId: string) => void;
   onEditItem: (item: ItineraryItem) => void;
   onCancelProposal: (item: ItineraryItem) => void;
-  onOpenMemoFromMap?: () => void;
+  onOpenMemo: (target: MemoTarget) => void;
   searchPreview?: Place;
   onSelectSearchPlace?: (place: Place) => void;
   availableDays: number[];
@@ -211,8 +209,8 @@ export function LocationPicker({ point, zoom, onPick }: {
 }
 
 export function LiveMap({
-  trip, role, memberId, mapDayFilter, onChangeMapDayFilter, selectedItemId, onSelectItem,
-  onToggleItemCompleted, onConfirmItem, onEditItem, onCancelProposal, onOpenMemoFromMap, searchPreview, onSelectSearchPlace, availableDays, variant,
+  trip, memberId, mapDayFilter, onChangeMapDayFilter, selectedItemId, onSelectItem,
+  onDeleteItem, onSetDayPrimaryItem, onEditItem, onCancelProposal, onOpenMemo, searchPreview, onSelectSearchPlace, availableDays, variant,
 }: LiveMapProps) {
   const { container, engine, diagram } = usePaperMap(true);
   const note = useRef<HTMLDivElement>(null);
@@ -314,7 +312,7 @@ export function LiveMap({
     <section aria-label="行程地图" className="relative w-full h-full overflow-hidden bg-[#f3e9d2] text-[#49382c]">
       <div ref={container} inert={diagram} className="live-map desk-map isolate w-full h-full"
         style={{ visibility: diagram ? 'hidden' : undefined }} />
-      {diagram && <RouteDiagram stops={stops} selected={selected} desktop={desktop} onPick={stop => {
+      {diagram && <RouteDiagram stops={displayed} selected={selected} desktop={desktop} onPick={stop => {
         if (overview) onChangeMapDayFilter(stop.day);
         onSelectItem(stop.id);
       }} />}
@@ -328,7 +326,7 @@ export function LiveMap({
             aria-label={`${label} Day ${item.day} · ${item.title}${tentative ? ' 待定' : ''}`}
             data-testid={`map-marker-${idx + 1}`} data-day={item.day}
             onClick={() => {
-              if (poll) onOpenMemoFromMap?.();
+              if (poll) onOpenMemo({ kind: 'poll', id: item.id });
               else if (overview) onChangeMapDayFilter(item.day);
               else onSelectItem(active ? null : item.id);
             }}
@@ -366,54 +364,15 @@ export function LiveMap({
       {selected && (
         <div key={selected.id + diagram} ref={diagram ? null : note} role="dialog" aria-label={selected.title + ' 地点详情便签'}
           style={diagram ? { left: '50%', top: 'calc(100% - 110px)', maxHeight: 'calc(100% - 220px)' } : undefined}
-          className="absolute -translate-x-1/2 -translate-y-full flex flex-col w-[calc(100%-24px)] max-w-[344px] rounded-xl shadow-xl bg-[#fffaf0] px-3 text-xs border-b-2 border-terracotta-dark">
+          className="absolute z-1 -translate-x-1/2 -translate-y-full box-border flex min-w-0 flex-col w-[calc(100%-24px)] max-w-[344px] rounded-xl shadow-xl bg-[#fffaf0] text-xs border-b-2 border-terracotta-dark">
           <span aria-hidden className="absolute top-full left-1/2 -translate-x-1/2 border-x-[11px] border-x-transparent border-t-[16px] border-t-terracotta-dark" />
-          <div className="overflow-y-auto overscroll-contain [overflow-wrap:anywhere] pb-2">
-            <div className="flex items-center justify-between gap-2 border-b border-dashed border-espresso/30">
-              <h2 className="min-w-0 flex-1 font-serif font-bold text-lg">{selected.title}</h2>
-              {selected.fromPollId ? <AdoptedTag item={selected} /> : selected.confirmed === false ? (
-                <ConfirmChip disabled={!canEditTimelineItem(role, trip.status, selected.addedBy, memberId)}
-                  onConfirm={() => onConfirmItem(selected)} />
-              ) : (
-                <StampButton
-                  completed={!!selected.completed}
-                  disabled={trip.status === 'locked'}
-                  onToggle={() => onToggleItemCompleted(selected.id)}
-                />
-              )}
-              <button className="grid size-11 shrink-0 place-items-center cursor-pointer" aria-label="关闭地点详情便签" onClick={() => onSelectItem(null)}><X size={18} /></button>
-            </div>
-            <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1.5 py-2 text-[13px] leading-5">
-              {([
-                [Clock, 'Time', `Day ${selected.day} · ${selected.time}`],
-                [MapPin, 'Place', selected.location],
-                [null, 'Type', selected.confirmed === false ? selected.category : `${selected.category} · 已确认`],
-                [Wallet, 'Cost', formatCurrencyAmount(selected.currency, selected.costAmount)],
-              ] as const).map(([Icon, label, value]) => (
-                <div key={label} className="contents">
-                  <dt className="flex items-center gap-1.5 text-terracotta-dark font-bold text-[10px] uppercase tracking-wider">
-                    {Icon ? <Icon size={15} /> : <CategorySticker category={selected.category} className="size-7" />}
-                    {label}
-                  </dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </dl>
-            <p className="leading-5">
-              {extractTextSegments(selected.description).map((segment, index) => segment.type === 'link' ? (
-                <a key={index} href={segment.url} target="_blank" rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center gap-1 rounded-full border border-[#A5C6CC] bg-[#E8F1F2] px-2.5 align-middle text-[#34595F] hover:underline">
-                  <ExternalLink className="size-3.5" />
-                  {segment.platform}
-                </a>
-              ) : segment.text)}
-            </p>
+          <div className="box-border min-h-0 w-full min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain px-3 py-1">
+            <StopRow item={selected} trip={trip} memberId={memberId} primary={selected === dayPrimary(stops)}
+              onSetDayPrimaryItem={onSetDayPrimaryItem} onOpenMemo={onOpenMemo}
+              onDeleteItem={onDeleteItem} onEditItem={onEditItem} onCancelProposal={onCancelProposal} />
           </div>
-          <div className="flex shrink-0 gap-2 items-center font-bold border-t border-dashed border-espresso/30">
-            {selected.fromPollId ? (
-              <AdoptedActions trip={trip} item={selected} memberId={memberId}
-                onEditItem={onEditItem} onCancelProposal={onCancelProposal} />
-            ) : canEditTimelineItem(role, trip.status, selected.addedBy, memberId) && <button className="size-11 shrink-0 cursor-pointer" onClick={() => onEditItem(selected)}>编辑</button>}
+          <div className="mx-3 flex min-w-0 shrink-0 gap-2 items-center font-bold border-t border-dashed border-espresso/30">
+            <button className="grid size-11 shrink-0 place-items-center cursor-pointer" aria-label="关闭地点详情便签" onClick={() => onSelectItem(null)}><X size={18} /></button>
             <a className="inline-flex min-h-11 min-w-11 items-center gap-1 ml-auto text-[#983f2a]" target="_blank" rel="noopener noreferrer"
               href={`https://www.google.com/maps/search/?api=1&query=${selected.lat},${selected.lng}`}>打开 Google 地图 <ExternalLink size={13} /></a>
           </div>
@@ -463,16 +422,16 @@ export function MapSearch({ onPick, field }: {
     <div role="search" className={field ? 'text-sm' : 'relative flex flex-1 min-w-0 h-11 rounded-full shadow-md bg-[#fffaf0] text-sm'}
       onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) clear(); }}
       onKeyDown={e => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) clear(); }}>
-      <div className={field ? 'flex min-h-11 rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/20 focus-within:border-[#C85A32]' : 'contents'}>
-        <input id={field ? 'item-location' : undefined} aria-label={field ? undefined : '搜索地图地点'}  
-          placeholder={field ? '输入地点或地址' : '搜索地点'} value={query} enterKeyHint="search"  
+      <div className={field ? 'flex min-h-11 border-b border-black/20 focus-within:border-neutral-900' : 'contents'}>
+        <input id={field ? 'item-location' : undefined} aria-label={field ? '搜索地点' : '搜索地图地点'}
+          placeholder="搜索地点" value={query} enterKeyHint="search"
           onKeyDown={e => {  
             if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) {  
               e.preventDefault();  
               submit();  
             }  
           }}  
-          className="pl-4 min-w-0 flex-1 rounded-full text-base lg:text-sm placeholder:text-[#705C4E]"  
+          className={field ? 'min-w-0 flex-1 text-base outline-none' : 'pl-4 min-w-0 flex-1 rounded-full text-base lg:text-sm placeholder:text-[#705C4E]'}
           onChange={e => {  
             if (field) field.onChange(e.target.value);  
             else setMapQuery(e.target.value);  
@@ -480,7 +439,7 @@ export function MapSearch({ onPick, field }: {
             setMessage('');  
             client?.suggest(e.target.value, setResults);  
           }} />  
-        {client && <button type="button" onClick={submit} className="size-11 grid place-items-center" aria-label="搜索地点" onMouseDown={e => e.preventDefault()}><Search size={17} /></button>}
+        {client && <button type="button" onClick={submit} className="size-11 grid place-items-center" aria-label="搜索地点" onMouseDown={e => e.preventDefault()}><Search size={field ? 21 : 17} /></button>}
       </div>
       {(results.length > 0 || message) && (
         <div className={`${field ? '' : 'absolute top-12'} w-full bg-[#fffaf0] rounded-xl shadow-lg max-h-[40dvh] overflow-auto overscroll-contain`}>

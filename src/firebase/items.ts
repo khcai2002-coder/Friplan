@@ -9,10 +9,10 @@ export function subscribeItems(tripId: string, receive: (items: ItineraryItem[])
   return onSnapshot(items(tripId), snapshot => receive(snapshot.docs.map(itemDocToItem)), fail);
 }
 
-export async function saveItem(tripId: string, item: StopInput, uid: string) {
+export async function saveItem(tripId: string, item: StopInput, uid: string, previousDay?: number) {
   if (item.id) {
     // Preserve attribution, check-ins and primary changes made while the form was open.
-    const fields = itemFields(item);
+    const fields = itemFields(item, previousDay);
     await updateDoc(doc(items(tripId), item.id), {
       ...fields, pendingNote: fields.pendingNote ?? deleteField(),
     });
