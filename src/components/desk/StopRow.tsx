@@ -89,7 +89,7 @@ export function StopRow({ trip, item, memberId, primary, onFocus, onOpenMemo, on
               <button type="button" className={action} aria-label="编辑" onClick={() => onEditItem(item)}>
                 <Pencil size={19} />
               </button>
-              <DeleteStopButton title={item.title} icon cancelProposal={!!item.fromPollId}
+              <DeleteButton title={item.title} variant="icon" cancelProposal={!!item.fromPollId}
                 onDelete={() => item.fromPollId ? onCancelProposal(item) : onDeleteItem(item.id)} />
             </>}
           </div>
@@ -108,15 +108,21 @@ export function StopRow({ trip, item, memberId, primary, onFocus, onOpenMemo, on
   );
 }
 
-export function DeleteStopButton({ title, onDelete, icon, cancelProposal }: {
-  title: string; onDelete: () => void; icon?: boolean; cancelProposal?: boolean;
+export function DeleteButton({ title, onDelete, variant, cancelProposal }: {
+  title: string; onDelete: () => void; variant?: 'icon' | 'memo'; cancelProposal?: boolean;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const label = cancelProposal ? '取消此提议' : '删除';
+  const memo = variant === 'memo';
+  const style = memo ? 'flex h-full w-20 items-center justify-center gap-1 bg-red-600 text-white cursor-pointer'
+    : variant === 'icon' ? action : 'min-h-11 min-w-11 text-terracotta-dark cursor-pointer';
   return <>
-    <button type="button" className={icon ? action : 'min-h-11 min-w-11 text-terracotta-dark cursor-pointer'}
-      aria-label={label} onClick={() => dialog.current?.showModal()}>{icon ? <Trash2 size={20} /> : label}</button>
-    <dialog ref={dialog} aria-label={cancelProposal ? label : '删除景点'} onCancel={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}
+    <button type="button" className={style} aria-label={label} onClick={() => dialog.current?.showModal()}>
+      {variant !== 'icon' && label}
+      {variant && <Trash2 size={memo ? 17 : 20} />}
+    </button>
+    <dialog ref={dialog} aria-label={memo ? '删除事项' : cancelProposal ? label : '删除景点'}
+      onCancel={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}
       className="m-auto w-72 rounded-xl bg-sand p-4 text-sm text-espresso shadow-xl backdrop:bg-black/40">
       <p className="[overflow-wrap:anywhere]">{cancelProposal
         ? `确定取消「${title}」？取消后将保留行程记录，但不再计入路线和预算。`

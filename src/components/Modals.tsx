@@ -24,7 +24,7 @@ import type { ItineraryIconKey, ItineraryItem, Member, Trip } from '../types/tri
 import { categoryPage, categoryPages, normalizeCategory, stepCategoryPage, swipeDirection, type StickerKey } from '../utils/categories';
 import { CategorySticker } from './ItineraryIcons';
 import { getDestinationPreset } from '../data/destinations';
-import { Avatar, DeleteStopButton, stopAdder } from './desk/StopRow';
+import { Avatar, DeleteButton, stopAdder } from './desk/StopRow';
 import { StickerButton } from './NotebookDecor';
 
 function ModalBackdrop({
@@ -390,7 +390,6 @@ export function AddOrEditItemModal({
   initialItem,
   initialDay = 1,
   initialPlace,
-  defaultSubmissionMode = 'direct',
   onClose,
   onDeleteItem,
   onSaveDirect,
@@ -402,7 +401,6 @@ export function AddOrEditItemModal({
   initialItem?: ItineraryItem | null;
   initialDay?: number;
   initialPlace?: PendingSearchPlace;
-  defaultSubmissionMode?: 'direct' | 'poll';
   onClose: () => void;
   onDeleteItem?: () => void;
   onSaveDirect: (item: Omit<ItineraryItem, 'id' | 'createdBy'> & { id?: string }) => void;
@@ -500,7 +498,7 @@ export function AddOrEditItemModal({
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const submitMode = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') ?? defaultSubmissionMode;
+    const submitMode = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') ?? 'direct';
     if (!title.trim() || !location.trim()) {
       setError('请搜索地点或在地图上选择');
       return;
@@ -539,8 +537,7 @@ export function AddOrEditItemModal({
     }
   };
 
-  // The first submit button is the implicit Enter action, including from the memo's new-poll shortcut.
-  const actions = mode === 'edit' ? ['direct'] : defaultSubmissionMode === 'poll' ? ['poll', 'direct'] : ['direct', 'poll'];
+  const actions = mode === 'edit' ? ['direct'] : ['direct', 'poll'];
   const heading = `${mode === 'edit' ? '编辑行程' : '新增行程'} · DAY ${day}`;
   const field = 'block min-h-11 w-full min-w-0';
   return (
@@ -616,7 +613,7 @@ export function AddOrEditItemModal({
                 className={field + ' border-b border-black/20 focus:border-espresso outline-none'} value={pendingNote} onChange={e => setPendingNote(e.target.value)} />}
             </div>
           )}
-          {initialItem && onDeleteItem && <DeleteStopButton title={initialItem.title} onDelete={onDeleteItem} />}
+          {initialItem && onDeleteItem && <DeleteButton title={initialItem.title} onDelete={onDeleteItem} />}
         </div>
         <footer className="shrink-0 px-6 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-8">
           {error && <p role="alert" className="mb-2 text-sm text-red-800">{error}</p>}

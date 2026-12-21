@@ -29,16 +29,14 @@ interface DeskModuleDrawersProps {
   onCopyPureShareLink: () => void;
   onUpdateTripMeta: (patch: TripMetaUpdatePayload) => void;
   onOpenAddItem: (day?: number) => void;
-  onConfirmItem: (item: ItineraryItem) => void;
   onEditItem: (item: ItineraryItem) => void;
   onCancelProposal: (item: ItineraryItem) => void;
   onDeleteItem: (itemId: string) => void;
   onSetDayPrimaryItem: (day: number, itemId: string) => void;
   memoTarget?: MemoTarget;
   onOpenMemo: (target: MemoTarget) => void;
-  onBackToPlanner: (day: number) => void;
+  onBackToPlanner: (day: number, target?: MemoTarget) => void;
   onFocusMapItem: (itemId: string, day: number) => void;
-  onOpenNewPoll: () => void;
   onVote: (pollId: string, choice: 'yes' | 'no') => void;
   onAddComment: (pollId: string, content: string) => void;
   onToggleMemo: (memo: MemoItem) => void;
@@ -69,8 +67,8 @@ const drawerConfig = {
     closeClassName: 'min-h-[38px] min-w-[38px] rounded-xl text-[#705C4E] hover:bg-[#F5EDDC] flex items-center justify-center cursor-pointer',
   },
   memo: {
-    label: '便利贴墙',
-    closeClassName: 'min-h-[38px] min-w-[38px] rounded-xl bg-[#FBF7EE] border border-[#D8C4A4] text-[#49382C] hover:border-[#B85E47] flex items-center justify-center cursor-pointer',
+    label: '备忘录',
+    closeClassName: 'ml-auto grid size-10 shrink-0 place-items-center rounded-full bg-black/5 hover:bg-black/10 cursor-pointer [&>svg]:size-5',
   },
   planner: {
     label: '螺旋笔记本',
@@ -105,6 +103,16 @@ export function DeskModuleDrawers(props: DeskModuleDrawersProps) {
       node.close();
     };
   }, [activeDrawer]);
+
+  useLayoutEffect(() => {
+    if (!props.memoTarget) return;
+    const row = dialog.current?.querySelector<HTMLElement>('[data-jump-target]');
+    if (!row) return;
+    row.focus({ preventScroll: true });
+    row.scrollIntoView({ block: 'center' });
+    const ring = activeDrawer === 'planner' ? '0 0 0 3px #b45309' : 'inset 0 0 0 2px #b45309';
+    row.animate([{ boxShadow: ring }, { boxShadow: ring, offset: 0.7 }, { boxShadow: 'none' }], 1800);
+  }, [activeDrawer, props.memoTarget]);
 
   const shrink = () => {
     const animation = zoom.current;
@@ -172,7 +180,7 @@ export function DeskModuleDrawers(props: DeskModuleDrawersProps) {
     <>
       <BoardingPassDrawer {...props} shell={getShell('boarding')} />
       <ReceiptDrawer {...props} shell={getShell('receipt')} />
-      <MemoDrawer {...props} shell={getShell('memo')} />
+      <MemoDrawer key={JSON.stringify([props.trip.id, props.currentMember.id])} {...props} shell={getShell('memo')} />
       <PlannerDrawer {...props} shell={getShell('planner')} />
     </>
   );

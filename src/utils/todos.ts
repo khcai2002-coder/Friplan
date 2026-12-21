@@ -1,4 +1,4 @@
-import type { ItineraryItem, Member, MemoItem, TripStatus } from '../types/trip';
+import type { ItineraryItem, Member, MemoItem, PollProposal, Trip, TripStatus } from '../types/trip';
 
 export function ownerIds(memo: MemoItem, members: Member[]): string[] {
   if (memo.scope === 'private') return memo.ownerId ? [memo.ownerId] : [];
@@ -37,6 +37,7 @@ export function memoProgress(memo: MemoItem, members: Member[]) {
   const done = owners.filter(id => memo.doneBy?.includes(id));
   return {
     doneMembers: members.filter(m => done.includes(m.id)),
+    count: done.length, total: owners.length,
     label: formatPublicMemoProgress(done.length, owners.length),
     complete: owners.length > 0 && done.length === owners.length,
   };
@@ -50,7 +51,53 @@ export function isPublicMemoFullyDone(memo: MemoItem, members: Member[]) {
   return memo.scope === 'private' ? !!memo.completed : memoProgress(memo, members).complete;
 }
 
-type Stop = Pick<ItineraryItem, 'id' | 'title' | 'confirmed' | 'wasPending' | 'addedBy' | 'createdBy'
+export function canDeleteMemo(memo: MemoItem, uid: string, trip: Pick<Trip, 'members' | 'status'>) {
+  if (memo.derived || isMemoTickedByMember(memo, uid)) return false;
+  if (memo.scope === 'private') return memo.ownerId === uid;
+  return trip.status === 'active' && memo.createdBy === uid && !memoProgress(memo, trip.members).complete;
+}
+
+export interface MemoRow {
+  memo: MemoItem;
+  poll?: PollProposal;
+  checked: boolean;
+  count: number;
+  total: number;
+  doneMembers: Member[];
+  group: number;
+}
+
+// Pending stops, unvoted polls, just me, shared with me, others, finished.
+function memoGroup(memo: MemoItem, uid: string, checked: boolean, total: number) {
+  if (checked) return 5;
+  if (memo.derived) return 0;
+  if (memo.ownerMode !== 'some') return 3;
+  if (!memo.ownerIds?.includes(uid)) return 4;
+  return total === 1 ? 2 : 3;
+}
+
+export function orderedMemoRows(trip: Pick<Trip, 'memos' | 'members' | 'polls'>, uid: string, scope: MemoItem['scope']) {
+  const { members } = trip;
+  const rows = trip.memos.filter(m => m.scope === scope && (scope === 'public' || m.ownerId === uid))
+    .map(memo => {
+      const progress = memoProgress(memo, members);
+      const checked = isMemoTickedByMember(memo, uid) || progress.complete;
+      return { memo, ...progress, checked, group: memoGroup(memo, uid, checked, progress.total) };
+    });
+  // Polls are read-only rows. Voting and discussion stay on the vote page.
+  const polls = scope === 'private' ? [] : trip.polls.filter(p => p.status !== 'loading').map(poll => {
+    const voters = [...poll.yesVoterIds, ...poll.noVoterIds];
+    const checked = poll.status !== 'active' || voters.includes(uid);
+    const memo: MemoItem = { id: 'poll-' + poll.id, scope, text: poll.title, createdAt: poll.createdAt, derived: true };
+    return { memo, poll, checked, group: checked ? 5 : 1, count: voters.length, total: poll.memberCount,
+      doneMembers: members.filter(m => voters.includes(m.id)) };
+  });
+  // Old demo entries have no timestamp. Preserve their input order on ties.
+  const ordered: MemoRow[] = [...rows, ...polls];
+  return ordered.sort((a, b) => a.group - b.group || (a.memo.createdAt ?? 0) - (b.memo.createdAt ?? 0));
+}
+
+type Stop = Pick<ItineraryItem, 'id' | 'title' | 'confirmed' | 'wasPending' | 'addedBy' | 'createdBy' | 'createdAt'
   | 'pendingNote' | 'day' | 'time' | 'location' | 'cancelled'>;
 
 export function pendingTodos(items: Stop[], members: Member[] = []): MemoItem[] {
@@ -58,7 +105,8 @@ export function pendingTodos(items: Stop[], members: Member[] = []): MemoItem[] 
     // Older demo stops stored the adder's display name.
     const creator = item.addedBy ?? members.find(m => m.name === item.createdBy)?.id ?? item.createdBy;
     return {
-      id: `pending-${item.id}`, text: `确认「${item.title}」`, scope: 'public',
+      id: `pending-${item.id}`, text: `确认「${item.title.replace(/（待确认）$/, '')}」`, scope: 'public',
+      ...(item.createdAt !== undefined && { createdAt: item.createdAt }),
       ownerMode: 'some', ownerIds: [creator], createdBy: creator,
       derived: true, sourceItemId: item.id, doneBy: item.confirmed === false ? [] : [creator],
       stopDetails: {

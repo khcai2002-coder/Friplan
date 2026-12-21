@@ -33,7 +33,7 @@ import { parseJoinHash } from './utils/invite';
 import { pickInitialTripId, shouldShowEmptyDesk } from './utils/desk';
 import { isRealMode } from './firebase/config';
 import { useAuth } from './firebase/AuthProvider';
-import { canTick, isMemoTickedByMember, pendingTodos, toggleMemoForMember } from './utils/todos';
+import { canDeleteMemo, canTick, isMemoTickedByMember, pendingTodos, toggleMemoForMember } from './utils/todos';
 import {
   EmptyTravelDesk,
   TravelDeskWorkspace,
@@ -80,6 +80,7 @@ function normalizeTripData(trip: SavedTrip): Trip {
             : [];
         return {
           id: memo.id,
+          createdAt: memo.createdAt,
           text: memo.text,
           scope: 'public' as const,
           doneBy,
@@ -92,6 +93,7 @@ function normalizeTripData(trip: SavedTrip): Trip {
       }
       return {
         id: memo.id,
+        createdAt: memo.createdAt,
         text: memo.text,
         scope: 'private' as const,
         completed: Boolean(memo.completed),
@@ -155,12 +157,10 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     initialPlace?: PendingSearchPlace;
     open: boolean;
     mode: 'add' | 'edit';
-    defaultSubmit: 'direct' | 'poll';
     editingItem: ItineraryItem | null;
   }>({
     open: false,
     mode: 'add',
-    defaultSubmit: 'direct',
     editingItem: null,
   });
 
@@ -620,6 +620,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       const newItem: ItineraryItem = {
         ...payload,
         id: `item-${Date.now()}`,
+        createdAt: Date.now(),
         addedBy: currentMember.id,
         createdBy: currentMember.name,
       };
@@ -820,6 +821,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           scope === 'public'
             ? {
                 id: `memo-${Date.now()}`,
+                createdAt: Date.now(),
                 text,
                 scope: 'public',
                 doneBy: [],
@@ -829,6 +831,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
               }
             : {
                 id: `memo-${Date.now()}`,
+                createdAt: Date.now(),
                 text,
                 scope: 'private',
                 completed: false,
@@ -844,25 +847,19 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   };
 
   const handleDeleteMemo = (memo: MemoItem) => {
-    if (memo.derived) return;
+    if (!currentMember || !canDeleteMemo(memo, currentMember.id, activeTrip)) return;
     if (isRealMode) {
-      if (!data || !uid || !currentMember) return;
-      if (memo.scope === 'private' && memo.ownerId === uid) {
-        data.deletePrivateMemo(activeTrip.id, memo.id, uid).catch(memoWriteFailed);
-      } else if (memo.scope === 'public' && activeTrip.status === 'active' &&
-        (memo.createdBy === uid || role === 'organizer')) {
-        data.deleteMemo(activeTrip.id, memo.id).catch(memoWriteFailed);
-      }
+      if (!data || !uid) return;
+      const write = memo.scope === 'private'
+        ? data.deletePrivateMemo(activeTrip.id, memo.id, uid)
+        : data.deleteMemo(activeTrip.id, memo.id);
+      write.catch(memoWriteFailed);
       return;
     }
-    if (memo.scope !== 'private') return;
-    updateActiveTrip((trip) => {
-      if (trip.status === 'locked') return trip;
-      return {
-        ...trip,
-        memos: trip.memos.filter((m) => m.id !== memo.id),
-      };
-    });
+    updateActiveTrip(trip => ({
+      ...trip,
+      memos: trip.memos.filter(m => m.id !== memo.id || m.scope !== memo.scope),
+    }));
   };
 
   const handleConfirmLockTrip = async () => {
@@ -941,7 +938,6 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
               initialPlace,
               open: true,
               mode: 'add',
-              defaultSubmit: 'direct',
               editingItem: null,
             })
           }
@@ -949,25 +945,14 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
             setItemModalState({
               open: true,
               mode: 'edit',
-              defaultSubmit: 'direct',
               editingItem: item,
             })
           }
           mapDayFilter={mapDayFilter}
           setMapDayFilter={setMapDayFilter}
-          onConfirmItem={item => handleSaveDirectItem({ ...item, confirmed: true })}
           onCancelProposal={item => handlePollChange(item, { kind: 'cancel' })}
           onDeleteItem={handleDeleteItem}
           onSetDayPrimaryItem={handleSetDayPrimaryItem}
-          onOpenNewPoll={() =>
-            setItemModalState({
-              open: true,
-              mode: 'add',
-              defaultSubmit: 'poll',
-              initialDay: mapDayFilter === 'all' ? 1 : mapDayFilter,
-              editingItem: null,
-            })
-          }
           onVote={handleVote}
           onAddComment={handleAddComment}
           onToggleMemo={handleToggleMemo}
@@ -1003,7 +988,6 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           initialItem={itemModalState.editingItem}
           initialPlace={itemModalState.initialPlace}
           initialDay={itemModalState.initialDay}
-          defaultSubmissionMode={itemModalState.defaultSubmit}
           onClose={() => setItemModalState((s) => ({ ...s, open: false }))}
           onDeleteItem={editingItem && !editingItem.fromPollId && canEditItem ? () => {
             setItemModalState(s => ({ ...s, open: false }));

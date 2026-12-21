@@ -53,7 +53,6 @@ interface TravelDeskWorkspaceProps {
   isEditingItem: boolean;
   mapDayFilter: number | 'all';
   setMapDayFilter: (day: number | 'all') => void;
-  onConfirmItem: (item: ItineraryItem) => void;
   role: UserRole;
   currentMember: Member;
   onBackToTrips: () => void;
@@ -70,7 +69,6 @@ interface TravelDeskWorkspaceProps {
   onCancelProposal: (item: ItineraryItem) => void;
   onDeleteItem: (itemId: string) => void;
   onSetDayPrimaryItem: (day: number, itemId: string) => void;
-  onOpenNewPoll: () => void;
   onVote: (pollId: string, choice: 'yes' | 'no') => void;
   onAddComment: (pollId: string, content: string) => void;
   onToggleMemo: (memo: MemoItem) => void;
@@ -121,7 +119,6 @@ export function TravelDeskWorkspace({
   isEditingItem,
   mapDayFilter: requestedDay,
   setMapDayFilter,
-  onConfirmItem,
   role,
   currentMember,
   onBackToTrips,
@@ -138,7 +135,6 @@ export function TravelDeskWorkspace({
   onCancelProposal,
   onDeleteItem,
   onSetDayPrimaryItem,
-  onOpenNewPoll,
   onVote,
   onAddComment,
   onToggleMemo,
@@ -358,20 +354,18 @@ export function TravelDeskWorkspace({
         onCopyPureShareLink={onCopyPureShareLink}
         onUpdateTripMeta={onUpdateTripMeta}
         onOpenAddItem={(day) => onOpenAddItem(day ?? (mapDayFilter === 'all' ? 1 : mapDayFilter))}
-        onConfirmItem={onConfirmItem}
         onEditItem={onEditItem}
         onCancelProposal={onCancelProposal}
         onDeleteItem={onDeleteItem}
         onSetDayPrimaryItem={onSetDayPrimaryItem}
         memoTarget={memoTarget}
         onOpenMemo={openMemo}
-        onBackToPlanner={day => {
+        onBackToPlanner={(day, target) => {
           handleChangeMapDayFilter(day);
-          setMemoTarget(undefined);
+          setMemoTarget(target);
           setActiveDrawer('planner');
         }}
         onFocusMapItem={handleFocusItemFromPlannerOrReceipt}
-        onOpenNewPoll={onOpenNewPoll}
         onVote={onVote}
         onAddComment={onAddComment}
         onToggleMemo={onToggleMemo}

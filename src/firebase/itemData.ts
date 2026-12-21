@@ -7,10 +7,11 @@ export function itemDocToItem(snapshot: Pick<QueryDocumentSnapshot, 'id' | 'data
   const {
     day = 1, time = '', title = '', location = '', description = '', costName = '', costAmount = 0,
     currency = 'EUR', lat = 0, lng = 0, category = '其他', completed = false,
-    pending = false, pendingNote, addedBy = '', isDayPrimary = false,
-  } = snapshot.data();
+    pending = false, pendingNote, addedBy = '', isDayPrimary = false, createdAt,
+  } = snapshot.data({ serverTimestamps: 'estimate' });
   return {
     id: snapshot.id, day, time, title, location, description, costName, costAmount, currency,
+    ...(createdAt && { createdAt: createdAt.toMillis() }),
     ...(pending && pendingNote ? { pendingNote } : {}),
     lat, lng, category, completed, isDayPrimary, confirmed: !pending, addedBy, createdBy: '',
   };

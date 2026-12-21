@@ -46,7 +46,10 @@ export function PlannerDrawer(props: DrawerProps) {
               )}
               <ol className="space-y-6">
                 {rows.map(item => (
-                  <li key={('proposerId' in item ? 'poll:' : 'stop:') + item.id}>
+                  <li key={('proposerId' in item ? 'poll:' : 'stop:') + item.id} tabIndex={-1}
+                    className="rounded-md outline-none"
+                    data-jump-target={props.memoTarget?.id === item.id &&
+                      props.memoTarget.kind === ('proposerId' in item ? 'poll' : 'pending') || undefined}>
                     <StopRow {...props} item={item} memberId={currentMember.id} primary={item === primary}
                       onFocus={() => { onFocusMapItem(item.id, day); onClose(); }} />
                   </li>

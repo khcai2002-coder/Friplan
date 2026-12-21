@@ -6,7 +6,7 @@ import { usePlannerNavigation } from './PlannerNavigation';
 import {
   countMyOpenTasks, formatCurrencyAmount, getReceiptPage, plannerRows, receiptLabel, taskBadgeText,
 } from '../../utils/tripRules';
-import { ownerIds, isMemoTickedByMember, memoProgress } from '../../utils/todos';
+import { ownerIds, isMemoTickedByMember, orderedMemoRows } from '../../utils/todos';
 import { formatBoardingPassDate, generateBarcodeBars, getTicketCountryMeta } from '../../utils/tripTicketMeta';
 import type { DeskDrawerType } from './DeskModuleDrawers';
 
@@ -34,6 +34,7 @@ function tripDetails({ trip, mapDayFilter, currentMember }: DeskObjectsProps) {
   const mine = memos.filter(m => ownerIds(m, trip.members).includes(currentMember.id));
   const done = mine.filter(m => isMemoTickedByMember(m, currentMember.id)).length;
   const openTasks = countMyOpenTasks(trip, currentMember.id, trip.polls, memos);
+  const rows = orderedMemoRows(trip, currentMember.id, 'public');
   const polls = trip.polls.filter(p => p.status === 'active').length;
   const { items, totals } = getReceiptPage(trip.items, mapDayFilter, trip.members.length);
   return {
@@ -58,22 +59,20 @@ function tripDetails({ trip, mapDayFilter, currentMember }: DeskObjectsProps) {
       <>
         <Paperclip aria-hidden className="absolute bottom-1 left-2 lg:bottom-auto lg:-top-2 size-5 lg:size-7 -rotate-45" />
         {openTasks > 0 && (
-          <span className="absolute bottom-1 right-1 lg:bottom-auto lg:-top-2 lg:-right-1 min-w-5 rounded-full bg-red-700 px-1 text-xs leading-5 font-bold text-white">
+          <span className="absolute z-10 bottom-1 right-1 lg:bottom-auto lg:-top-2 lg:-right-1 min-w-5 rounded-full bg-red-700 px-1 text-xs leading-5 font-bold text-white">
             <span aria-hidden>{taskBadgeText(openTasks)}</span>
             <span className="sr-only">{openTasks} 件待办</span>
           </span>
         )}
         <span className="order-1 lg:order-none shrink-0 truncate leading-5">投票 {polls} · 我已完成 {done}/{mine.length}</span>
         <span className={`${preview} divide-y divide-espresso/15`}>
-          {!memos.length && '暂无公开待办'}
-          {memos.map(memo => {
-            const { doneMembers, label } = memoProgress(memo, trip.members);
-            const checked = isMemoTickedByMember(memo, currentMember.id);
+          {!rows.length && '暂无公开待办'}
+          {rows.map(({ memo, doneMembers, count, total, checked }) => {
             const Box = checked ? SquareCheck : Square;
             return (
-              <span key={memo.id} className="flex items-center gap-1" title={memo.text + ' · ' + label}>
+              <span key={memo.id} className="flex items-center gap-1" title={memo.text + ' · ' + count + '/' + total}>
                 <Box aria-label={checked ? '已完成' : '未完成'} className="size-4 shrink-0 text-[#385334]" />
-                <span className="truncate">{memo.text}</span>
+                <span className={checked ? "truncate text-neutral-500 line-through" : "truncate"}>{memo.text}</span>
                 <span className="ml-auto flex shrink-0 -space-x-1">
                   {doneMembers.slice(0, 3).map(member => (
                     <span key={member.id} title={member.name} aria-label={member.name} role="img"
@@ -81,6 +80,7 @@ function tripDetails({ trip, mapDayFilter, currentMember }: DeskObjectsProps) {
                       style={{ backgroundColor: member.avatarBg }}>{Array.from(member.name)[0]}</span>
                   ))}
                 </span>
+                <span className="shrink-0 text-xs">{count}/{total}</span>
               </span>
             );
           })}
