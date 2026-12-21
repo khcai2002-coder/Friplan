@@ -1,5 +1,10 @@
 type Stop = { lat: number; lng: number };
 
+// Both maps receive stops sorted by day, then time.
+export function pinZIndex(index: number, total: number, selected: boolean) {
+  return selected ? total + 1 : total - index;
+}
+
 export function shouldShowDiagram(view: {
   online: boolean;
   usable: boolean;

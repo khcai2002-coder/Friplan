@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { projectStops, shouldShowDiagram } from './routeDiagram.ts';
+import { pinZIndex, projectStops, shouldShowDiagram } from './routeDiagram.ts';
+
+test('earlier stops stack above later stops across days until selection', () => {
+  const [day1First, day1Second, day2First] = [0, 1, 2].map(i => pinZIndex(i, 3, false));
+  assert.ok(day1First > day1Second && day1Second > day2First);
+  assert.ok(pinZIndex(2, 3, true) > day1First);
+});
 
 test('online fallback requires multiple failures or a missing style and no usable tiles', () => {
   const view = { online: true, usable: false, failedTiles: 1 };
