@@ -50,7 +50,7 @@ function fitStops(map: LibreMap, stops: Stop[], desktop: boolean, preset?: Retur
   const { clientHeight: height, clientWidth: width } = map.getContainer();
   if (!height || !width) return;
   if (selected) {
-    // Leave room above the pin for the note.
+    // Leave room above the pin for the note and below it for the zoom controls.
     const top = Math.max(0, Math.min(300, height - 232));
     map.jumpTo({ center: position(selected), zoom: 15.5, padding: { top, bottom: 0, left: 0, right: 0 } });
     return;
@@ -64,13 +64,11 @@ function fitStops(map: LibreMap, stops: Stop[], desktop: boolean, preset?: Retur
     map.jumpTo({ center: bounds[0], zoom: 15.5, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
     return;
   }
-  // Allow for the right-hand controls and the sticker radius at the edge.
-  const left = Math.min(desktop ? 320 : 42, width * 0.4);
-  const right = Math.min(desktop ? 384 : 90, width * 0.4);
+  const side = Math.min(desktop ? 320 : 42, width * 0.4);
   map.fitBounds(bounds, {
     padding: {
       top: Math.min(104, height * 0.26), bottom: Math.min(120, height * 0.35),
-      left, right,
+      left: side, right: side,
     },
     absolutePadding: true, maxZoom: 15.5, duration: 0,
   });
@@ -315,7 +313,7 @@ export function LiveMap({
     <section aria-label="行程地图" className="relative w-full h-full overflow-hidden bg-[#f3e9d2] text-[#49382c]">
       <div ref={container} inert={diagram} className="live-map isolate w-full h-full"
         style={{ visibility: diagram ? 'hidden' : undefined }} />
-      {diagram && <RouteDiagram dayView={!overview} stops={stops} selected={selected} desktop={desktop} onPick={stop => {
+      {diagram && <RouteDiagram stops={stops} selected={selected} desktop={desktop} onPick={stop => {
         if (overview) onChangeMapDayFilter(stop.day);
         onSelectItem(stop.id);
       }} />}
@@ -341,22 +339,18 @@ export function LiveMap({
           </button>, element, item.id);
       })}
 
-      {map && onSelectSearchPlace && (
-        <div hidden={!!searchPreview} className="absolute top-3 left-1/2 -translate-x-1/2 flex w-[calc(100%-8rem)] max-w-[424px] z-10">
-          <MapSearch key={trip.id} onPick={onSelectSearchPlace} />
-        </div>
-      )}
-      <div className="absolute top-1/2 -translate-y-1/2 right-2 lg:right-72 xl:right-76 flex flex-col bg-[#fffaf0] rounded-xl shadow-md divide-y divide-[#49382c]/20 [&>button]:grid [&>button]:place-items-center [&>button]:size-11 [&>button]:cursor-pointer">
-        {!diagram && <>
-          <button type="button" aria-label="放大地图" data-testid="map-zoom-in" onClick={() => map?.zoomIn()}><Plus size={19} /></button>
-          <button type="button" aria-label="缩小地图" data-testid="map-zoom-out" onClick={() => map?.zoomOut()}><Minus size={19} /></button>
-          <button type="button" aria-label="重置地图并显示全部地点" data-testid="map-zoom-reset"
-            onClick={() => { onSelectItem(null); if (map) fitStops(map, overview ? stops : focus, desktop, preset); }}><RotateCcw size={17} /></button>
-        </>}
+      <div hidden={!!searchPreview} className="absolute top-3 left-1/2 -translate-x-1/2 flex w-[calc(100%-8rem)] lg:w-[calc(100%-40rem)] max-w-[424px] z-10">
         {!overview && <button type="button" data-testid="map-back-all-days" onClick={() => onChangeMapDayFilter('all')}
-          aria-label={`返回全部天数 · D${mapDayFilter}`} title="返回全部天数" className="text-xs font-bold text-terracotta-dark">
+          aria-label={`返回全部天数 · D${mapDayFilter}`} title="返回全部天数" className="absolute right-full mr-2 size-11 rounded-xl bg-[#fffaf0] shadow-md cursor-pointer text-xs font-bold text-terracotta-dark">
           <span><CalendarDays className="mx-auto" size={17} />全部</span>
         </button>}
+        {map && onSelectSearchPlace && <MapSearch key={trip.id} onPick={onSelectSearchPlace} />}
+      </div>
+      <div hidden={diagram} className="absolute bottom-10 left-1/2 -translate-x-1/2 flex bg-[#fffaf0] rounded-xl shadow-md divide-x divide-[#49382c]/20 [&>button]:grid [&>button]:place-items-center [&>button]:size-11 [&>button]:cursor-pointer">
+        <button type="button" aria-label="放大地图" data-testid="map-zoom-in" onClick={() => map?.zoomIn()}><Plus size={19} /></button>
+        <button type="button" aria-label="缩小地图" data-testid="map-zoom-out" onClick={() => map?.zoomOut()}><Minus size={19} /></button>
+        <button type="button" aria-label="重置地图并显示全部地点" data-testid="map-zoom-reset"
+          onClick={() => { onSelectItem(null); if (map) fitStops(map, overview ? stops : focus, desktop, preset); }}><RotateCcw size={17} /></button>
       </div>
       {selected && (
         <div key={selected.id + diagram} ref={diagram ? null : note} role="dialog" aria-label={selected.title + ' 地点详情便签'}
