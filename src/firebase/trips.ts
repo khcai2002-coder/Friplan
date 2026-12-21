@@ -1,6 +1,6 @@
 import type { User } from 'firebase/auth';
 import {
-  collection, doc, getDoc, onSnapshot, serverTimestamp, updateDoc, writeBatch,
+  collection, doc, getDoc, getDocsFromServer, onSnapshot, serverTimestamp, updateDoc, writeBatch,
   type QueryDocumentSnapshot, type Unsubscribe,
 } from 'firebase/firestore';
 import type { Trip } from '../types/trip';
@@ -10,6 +10,16 @@ import { db } from './db';
 import { docToTrip, generateInviteToken } from './tripData';
 
 export { docToTrip, generateInviteToken };
+
+export async function updateMemberNames(uid: string, displayName: string) {
+  const store = db();
+  const index = await getDocsFromServer(collection(store, 'users', uid, 'trips'));
+  const results = await Promise.allSettled(index.docs.map(({ id }) =>
+    updateDoc(doc(store, 'trips', id, 'members', uid), { displayName })
+  ));
+  const failed = results.filter(result => result.status === 'rejected').length;
+  return { succeeded: results.length - failed, failed };
+}
 
 type TripInput = Pick<Trip, 'title' | 'destination' | 'startDate' | 'endDate'>;
 type TripFields = Partial<TripInput & Pick<Trip, 'daysCount'>>;

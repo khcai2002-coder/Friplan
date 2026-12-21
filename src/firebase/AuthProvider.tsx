@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { User } from 'firebase/auth';
 import { authErrorMessage } from './authError';
+import { accountCapabilities, type AccountChange } from './account';
 import { parseJoinHash } from '../utils/invite';
 
 const pendingInvite = 'friplan_pending_invite';
@@ -17,10 +18,15 @@ function restoreInvite() {
   }
 }
 
-type Account = Pick<User, 'uid' | 'displayName' | 'email'>;
+type Account = Pick<User, 'uid' | 'displayName' | 'email'> & {
+  capabilities: ReturnType<typeof accountCapabilities>;
+};
 
 function account(user: User | null): Account | null {
-  return user && { uid: user.uid, displayName: user.displayName, email: user.email };
+  return user && {
+    uid: user.uid, displayName: user.displayName, email: user.email,
+    capabilities: accountCapabilities(user.providerData.map(provider => provider.providerId)),
+  };
 }
 
 function errorCode(error: unknown) {
@@ -60,8 +66,44 @@ function useAuthState(sdk?: AuthClient) {
     }
   }
 
+  async function saveAccount(change: AccountChange): Promise<string> {
+    const current = sdk?.auth().currentUser;
+    if (!sdk || !current || current.uid !== user?.uid) return '请重新登录后再试。';
+    if (busy) return '请稍后再试。';
+    setBusy(true);
+    try {
+      if (change.kind === 'name') {
+        const displayName = change.displayName.trim();
+        if (!displayName || Array.from(displayName).length > 20) return '显示名称需为 1 至 20 个字符。';
+        await sdk.updateProfile(current, { displayName });
+        if (sdk.auth().currentUser === current) setUser(account(current));
+        try {
+          const { updateMemberNames } = await import('./trips');
+          const { succeeded, failed } = await updateMemberNames(current.uid, displayName);
+          return `名称已保存。行程同步成功 ${succeeded} 个，失败 ${failed} 个。`;
+        } catch {
+          return '名称已保存，无法读取行程列表，请稍后重新保存。';
+        }
+      }
+      if (!current.email || !user.capabilities.canChangePassword) return '无法修改登录信息。';
+      const credential = sdk.EmailAuthProvider.credential(current.email, change.currentPassword);
+      await sdk.reauthenticateWithCredential(current, credential);
+      if (change.kind === 'email') {
+        const newEmail = change.newEmail.trim();
+        await sdk.verifyBeforeUpdateEmail(current, newEmail);
+        return `验证邮件已发送到 ${newEmail}，点击邮件里的链接后邮箱才会更换；在此之前仍用旧邮箱登录。`;
+      }
+      await sdk.updatePassword(current, change.password);
+      return '密码已更新。';
+    } catch (reason) {
+      return authErrorMessage(errorCode(reason), 'account');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return {
-    user, loading, busy, error,
+    user, loading, busy, error, saveAccount,
     clearError: () => setError(''),
     signInWithGoogle: () => run(async ({ auth, GoogleAuthProvider, signInWithPopup, signInWithRedirect }) => {
       const provider = new GoogleAuthProvider();

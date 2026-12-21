@@ -1,5 +1,17 @@
-export function authErrorMessage(code: string): string {
+export function authErrorMessage(code: string, context?: 'account'): string {
+  if (context === 'account') {
+    switch (code) {
+      case 'auth/invalid-credential':
+      case 'auth/wrong-password': return '当前密码不正确。';
+      case 'auth/email-already-in-use': return '这个邮箱已被使用。';
+      case 'auth/password-does-not-meet-requirements':
+      case 'auth/weak-password': return '密码强度不足，请使用更复杂的密码。';
+      case 'auth/operation-not-allowed': return '暂时无法修改，请联系管理员。';
+      case 'auth/unauthorized-continue-uri': return '验证链接配置有误，请联系管理员。';
+    }
+  }
   switch (code) {
+    case 'auth/requires-recent-login': return '请重新登录后再试。';
     case 'auth/invalid-email': return '请输入有效的邮箱地址。';
     case 'auth/invalid-credential':
     case 'auth/user-not-found':
