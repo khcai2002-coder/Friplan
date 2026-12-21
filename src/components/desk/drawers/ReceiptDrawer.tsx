@@ -12,15 +12,15 @@ const arrowClass = 'size-11 shrink-0 rounded-full text-3xl leading-none cursor-p
 export function ReceiptDrawer({
   shell,
   availableDays,
+  mapDayFilter: page,
+  onChangeMapDayFilter,
   trip,
   onClose,
   onFocusMapItem,
 }: DrawerProps) {
   const [perPerson, setPerPerson] = useState(false);
-  const [pageIndex, setPageIndex] = useState(0);
   const pages = receiptPages(availableDays);
-  const index = Math.min(pageIndex, pages.length - 1);
-  const page = pages[index];
+  const index = pages.indexOf(page);
   const { items, totals } = useMemo(
     () => getReceiptPage(trip.items, page, trip.members.length),
     [trip.items, page, trip.members.length]
@@ -40,7 +40,7 @@ export function ReceiptDrawer({
             type="button"
             aria-label="上一页"
             disabled={index === 0}
-            onClick={() => setPageIndex(index - 1)}
+            onClick={() => onChangeMapDayFilter(pages[index - 1])}
             className={arrowClass}
           >
             ‹
@@ -53,7 +53,7 @@ export function ReceiptDrawer({
             type="button"
             aria-label="下一页"
             disabled={index === pages.length - 1}
-            onClick={() => setPageIndex(index + 1)}
+            onClick={() => onChangeMapDayFilter(pages[index + 1])}
             className={arrowClass}
           >
             ›

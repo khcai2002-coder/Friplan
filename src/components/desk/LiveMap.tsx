@@ -37,7 +37,7 @@ interface LiveMapProps {
   onOpenMemoFromMap?: () => void;
   searchPreview?: Place;
   onSelectSearchPlace?: (place: Place) => void;
-  dimmed?: boolean;
+  availableDays: number[];
   variant: 'desktop' | 'mobile';
 }
 
@@ -51,7 +51,7 @@ function fitStops(map: LibreMap, stops: Stop[], desktop: boolean, preset?: Retur
   if (!height || !width) return;
   if (selected) {
     // Leave room above the pin for the note and below it for the zoom controls.
-    const top = Math.max(0, Math.min(300, height - 232));
+    const top = Math.max(0, Math.min(300, height - 288));
     map.jumpTo({ center: position(selected), zoom: 15.5, padding: { top, bottom: 0, left: 0, right: 0 } });
     return;
   }
@@ -64,10 +64,10 @@ function fitStops(map: LibreMap, stops: Stop[], desktop: boolean, preset?: Retur
     map.jumpTo({ center: bounds[0], zoom: 15.5, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
     return;
   }
-  const side = Math.min(desktop ? 320 : 42, width * 0.4);
+  const side = Math.min(desktop ? 224 : 42, width * 0.4);
   map.fitBounds(bounds, {
     padding: {
-      top: Math.min(104, height * 0.26), bottom: Math.min(120, height * 0.35),
+      top: Math.min(140, height * 0.26), bottom: Math.min(148, height * 0.35),
       left: side, right: side,
     },
     absolutePadding: true, maxZoom: 15.5, duration: 0,
@@ -211,7 +211,7 @@ export function LocationPicker({ point, zoom, onPick }: {
 
 export function LiveMap({
   trip, role, memberId, mapDayFilter, onChangeMapDayFilter, selectedItemId, onSelectItem,
-  onToggleItemCompleted, onConfirmItem, onEditItem, onCancelProposal, onOpenMemoFromMap, searchPreview, onSelectSearchPlace, dimmed, variant,
+  onToggleItemCompleted, onConfirmItem, onEditItem, onCancelProposal, onOpenMemoFromMap, searchPreview, onSelectSearchPlace, availableDays, variant,
 }: LiveMapProps) {
   const { container, engine, diagram } = usePaperMap(true);
   const note = useRef<HTMLDivElement>(null);
@@ -272,7 +272,7 @@ export function LiveMap({
       }
       fitStops(map, recenter ? [] : focus, desktop, preset, selected);
       if (note.current && selected) {
-        const available = map.project(position(selected)).y - NOTE_OFFSET - 68;
+        const available = map.project(position(selected)).y - NOTE_OFFSET - 108;
         note.current.style.maxHeight = Math.max(96, available) + 'px';
       }
     };
@@ -288,7 +288,7 @@ export function LiveMap({
       const { x, y } = map.project(position(selected));
       note.current.style.left = x + 'px';
       note.current.style.top = y - NOTE_OFFSET + 'px';
-      note.current.style.maxHeight = Math.max(96, y - NOTE_OFFSET - 68) + 'px';
+      note.current.style.maxHeight = Math.max(96, y - NOTE_OFFSET - 108) + 'px';
     };
     anchor();
     map.on('move', anchor);
@@ -311,7 +311,7 @@ export function LiveMap({
 
   return (
     <section aria-label="行程地图" className="relative w-full h-full overflow-hidden bg-[#f3e9d2] text-[#49382c]">
-      <div ref={container} inert={diagram} className="live-map isolate w-full h-full"
+      <div ref={container} inert={diagram} className="live-map desk-map isolate w-full h-full"
         style={{ visibility: diagram ? 'hidden' : undefined }} />
       {diagram && <RouteDiagram stops={stops} selected={selected} desktop={desktop} onPick={stop => {
         if (overview) onChangeMapDayFilter(stop.day);
@@ -339,22 +339,32 @@ export function LiveMap({
           </button>, element, item.id);
       })}
 
-      <div hidden={!!searchPreview} className="absolute top-3 left-1/2 -translate-x-1/2 flex w-[calc(100%-8rem)] lg:w-[calc(100%-40rem)] max-w-[424px] z-10">
-        {!overview && <button type="button" data-testid="map-back-all-days" onClick={() => onChangeMapDayFilter('all')}
-          aria-label={`返回全部天数 · D${mapDayFilter}`} title="返回全部天数" className="absolute right-full mr-2 size-11 rounded-xl bg-[#fffaf0] shadow-md cursor-pointer text-xs font-bold text-terracotta-dark">
-          <span><CalendarDays className="mx-auto" size={17} />全部</span>
-        </button>}
+      <div hidden={!!searchPreview} className="absolute top-3 left-1/2 -translate-x-1/2 flex justify-center gap-2 w-[calc(100%-8rem)] max-w-[424px] z-10">
+        <label className="relative grid place-content-center text-center shrink-0 size-11 rounded-xl bg-[#fffaf0] shadow-md text-xs font-bold text-terracotta-dark focus-within:ring-2">
+          <CalendarDays aria-hidden className="mx-auto" size={17} />
+          {overview ? '全部' : `D${mapDayFilter}`}
+          <select aria-label="选择地图天数" value={mapDayFilter} className="absolute inset-0 size-full cursor-pointer opacity-0"
+            onChange={event => onChangeMapDayFilter(event.target.value === 'all' ? 'all' : Number(event.target.value))}>
+            <option value="all">全部</option>
+            {availableDays.map(day => <option key={day} value={day}>Day {day}</option>)}
+          </select>
+        </label>
         {map && onSelectSearchPlace && <MapSearch key={trip.id} onPick={onSelectSearchPlace} />}
       </div>
-      <div hidden={diagram} className="absolute bottom-10 left-1/2 -translate-x-1/2 flex bg-[#fffaf0] rounded-xl shadow-md divide-x divide-[#49382c]/20 [&>button]:grid [&>button]:place-items-center [&>button]:size-11 [&>button]:cursor-pointer">
+      <div hidden={diagram} className="absolute bottom-14 lg:bottom-10 left-1/2 -translate-x-1/2 flex bg-[#fffaf0] rounded-xl shadow-md divide-x divide-[#49382c]/20 [&>button]:grid [&>button]:place-items-center [&>button]:size-11 [&>button]:cursor-pointer">
         <button type="button" aria-label="放大地图" data-testid="map-zoom-in" onClick={() => map?.zoomIn()}><Plus size={19} /></button>
         <button type="button" aria-label="缩小地图" data-testid="map-zoom-out" onClick={() => map?.zoomOut()}><Minus size={19} /></button>
         <button type="button" aria-label="重置地图并显示全部地点" data-testid="map-zoom-reset"
           onClick={() => { onSelectItem(null); if (map) fitStops(map, overview ? stops : focus, desktop, preset); }}><RotateCcw size={17} /></button>
+        {!desktop && isRealMode && !overview && !selected && !searchPreview && stops.length > 0 && (
+          <a className="grid size-11 place-items-center" aria-label="打开 Google 地图"
+            href={buildGoogleMapsDirectionsUrl(stops, trip.destination)}
+            target="_blank" rel="noopener noreferrer"><ExternalLink size={18} /></a>
+        )}
       </div>
       {selected && (
         <div key={selected.id + diagram} ref={diagram ? null : note} role="dialog" aria-label={selected.title + ' 地点详情便签'}
-          style={diagram ? { left: '50%', top: '95%', maxHeight: 'calc(95% - 100px)' } : undefined}
+          style={diagram ? { left: '50%', top: 'calc(100% - 110px)', maxHeight: 'calc(100% - 220px)' } : undefined}
           className="absolute -translate-x-1/2 -translate-y-full flex flex-col w-[calc(100%-24px)] max-w-[344px] rounded-xl shadow-xl bg-[#fffaf0] px-3 text-xs border-b-2 border-terracotta-dark">
           <span aria-hidden className="absolute top-full left-1/2 -translate-x-1/2 border-x-[11px] border-x-transparent border-t-[16px] border-t-terracotta-dark" />
           <div className="overflow-y-auto overscroll-contain [overflow-wrap:anywhere] pb-2">
@@ -408,14 +418,8 @@ export function LiveMap({
           </div>
         </div>
       )}
-      {!desktop && !diagram && isRealMode && !overview && !selected && !searchPreview && stops.length > 0 && (
-        <a className="absolute bottom-10 left-[calc(50%+80px)] grid size-11 place-items-center rounded-xl bg-[#fffaf0] shadow-md"
-          aria-label="打开 Google 地图" href={buildGoogleMapsDirectionsUrl(stops, trip.destination)}
-          target="_blank" rel="noopener noreferrer"><ExternalLink size={18} /></a>
-      )}
       {desktop && !diagram && !selected && <a className="absolute bottom-10 left-[calc(50%+80px)] rounded-full bg-[#fffaf0] shadow-md px-4 py-3 text-sm"
         href={buildGoogleMapsDirectionsUrl(stops, trip.destination, isRealMode)} target="_blank" rel="noopener noreferrer">Google 地图路线</a>}
-      {dimmed && <div aria-hidden className="absolute inset-0 bg-[#49382C]/22 pointer-events-none z-20" />}
     </section>
   );
 }
