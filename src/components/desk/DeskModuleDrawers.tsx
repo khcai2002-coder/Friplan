@@ -1,4 +1,5 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useLayoutEffect, useRef } from 'react';
+import { cornerTransform } from '../../utils/desk';
 import { X } from 'lucide-react';
 import type { ItineraryItem, Member, MemoItem, MemoOwners, Trip, UserRole } from '../../types/trip';
 import type { TripMetaUpdatePayload } from '../TravelDeskWorkspace';
@@ -11,6 +12,7 @@ export type DeskDrawerType = 'boarding' | 'receipt' | 'memo' | 'planner' | null;
 
 interface DeskModuleDrawersProps {
   activeDrawer: DeskDrawerType;
+  availableDays: number[];
   trip: Trip;
   role: UserRole;
   currentMember: Member;
@@ -47,7 +49,6 @@ interface DeskModuleDrawersProps {
 }
 
 export interface DrawerProps extends DeskModuleDrawersProps {
-  availableDays: number[];
   shell: {
     originAnim: string;
     closeButton: React.ReactElement;
@@ -57,54 +58,77 @@ export interface DrawerProps extends DeskModuleDrawersProps {
 
 const drawerConfig = {
   boarding: {
-    originAnim: 'animate-mobile-sheet-up lg:animate-desk-zoom-tl',
-    closeLabel: '收起登机牌返回地图',
+    label: '登机牌',
     closeClassName: 'min-h-[38px] min-w-[38px] rounded-xl bg-[#F5EDDC]/12 text-[#F5EDDC] hover:bg-[#F5EDDC]/24 flex items-center justify-center cursor-pointer',
   },
   receipt: {
-    originAnim: 'animate-mobile-sheet-up lg:animate-desk-zoom-bl',
-    closeLabel: '收起预算收据',
+    label: '预算收据',
     closeClassName: 'min-h-[38px] min-w-[38px] rounded-xl text-[#705C4E] hover:bg-[#F5EDDC] flex items-center justify-center cursor-pointer',
   },
   memo: {
-    originAnim: 'animate-mobile-sheet-up lg:animate-desk-zoom-tr',
-    closeLabel: '收起便利贴墙',
+    label: '便利贴墙',
     closeClassName: 'min-h-[38px] min-w-[38px] rounded-xl bg-[#FBF7EE] border border-[#D8C4A4] text-[#49382C] hover:border-[#B85E47] flex items-center justify-center cursor-pointer',
   },
   planner: {
-    originAnim: 'animate-mobile-sheet-up lg:animate-desk-zoom-br',
-    closeLabel: '收起螺旋笔记本',
+    label: '螺旋笔记本',
     closeClassName: 'min-h-[36px] min-w-[36px] rounded-xl bg-[#FBF7EE] border border-[#D8C4A4] text-[#49382C] hover:border-[#B85E47] flex items-center justify-center cursor-pointer shrink-0',
   },
 };
 
 export function DeskModuleDrawers(props: DeskModuleDrawersProps) {
-  const { activeDrawer, onClose, trip } = props;
+  const { activeDrawer, onClose } = props;
 
-  useEffect(() => {
-    if (!activeDrawer) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const zoom = useRef<Animation | null>(null);
+
+  const animatePanel = (direction: 'normal' | 'reverse') => {
+    const card = document.getElementById(`desk-card-${activeDrawer}`);
+    const panel = dialog.current?.querySelector('.desk-panel');
+    if (!card || !panel || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return null;
+    const transform = cornerTransform(card.getBoundingClientRect(), panel.getBoundingClientRect());
+    return panel.animate([{ transform }, { transform: 'none' }], {
+      direction, duration: 250, easing: 'ease-out', fill: 'both',
+    });
+  };
+
+  useLayoutEffect(() => {
+    const node = dialog.current;
+    if (!node) return;
+    node.showModal();
+    zoom.current = animatePanel('normal');
+    return () => {
+      zoom.current?.cancel();
+      zoom.current = null;
+      node.close();
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [activeDrawer, onClose]);
+  }, [activeDrawer]);
 
-  const availableDays = useMemo(() => {
-    const count = Math.max(trip.daysCount, ...trip.items.map((i) => i.day), 1);
-    return Array.from({ length: count }, (_, idx) => idx + 1);
-  }, [trip.daysCount, trip.items]);
+  const shrink = () => {
+    const animation = zoom.current;
+    if (!animation) return onClose();
+    if (animation.onfinish) return;
+    if (animation.playState === 'finished') {
+      // The panel may have resized after a page flip or orientation change.
+      animation.cancel();
+      zoom.current = animatePanel('reverse');
+    } else {
+      animation.reverse();
+    }
+    if (zoom.current) zoom.current.onfinish = onClose;
+    else onClose();
+  };
 
-  const handleDrawerFocusCapture = (e: React.FocusEvent<HTMLDivElement>) => {
+  const handleDrawerFocusCapture = (e: React.FocusEvent<HTMLDialogElement>) => {
     const target = e.target as HTMLElement | null;
     if (!target) return;
     const tag = target.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
       if (typeof target.scrollIntoView === 'function') {
-        target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+        target.scrollIntoView({ block: 'center', behavior });
         window.setTimeout(() => {
           if (document.activeElement === target) {
-            target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            target.scrollIntoView({ block: 'center', behavior });
           }
         }, 220);
       }
@@ -112,25 +136,26 @@ export function DeskModuleDrawers(props: DeskModuleDrawersProps) {
   };
 
   const renderShell = (content: React.ReactNode) => (
-    <div
-      role="dialog"
-      aria-modal="true"
+    <dialog
+      ref={dialog}
+      aria-label={activeDrawer ? drawerConfig[activeDrawer].label : undefined}
+      onCancel={event => { event.preventDefault(); shrink(); }}
       data-testid={`desk-drawer-${activeDrawer}`}
       onFocusCapture={handleDrawerFocusCapture}
-      className="fixed inset-0 z-50 flex items-end lg:items-center justify-center p-2 sm:p-5 animate-desk-backdrop bg-[#49382C]/34"
-      onClick={onClose}
+      className="fixed inset-0 m-0 size-full max-w-none max-h-none open:flex items-center justify-center p-2 sm:p-5 overflow-clip text-espresso bg-[#49382C]/34 backdrop:bg-transparent"
+      onClick={event => { if (event.target === event.currentTarget) shrink(); }}
     >
       {content}
-    </div>
+    </dialog>
   );
 
   const getShell = (drawer: NonNullable<DeskDrawerType>) => {
     if (drawer !== activeDrawer) return null;
-    const { originAnim, closeLabel, closeClassName } = drawerConfig[drawer];
+    const { label, closeClassName } = drawerConfig[drawer];
     return {
-      originAnim,
+      originAnim: 'desk-panel',
       closeButton: (
-        <button type="button" onClick={onClose} aria-label={closeLabel} className={closeClassName}>
+        <button type="button" onClick={shrink} aria-label={`收起${label}`} className={closeClassName}>
           <X className="w-4 h-4" />
         </button>
       ),
@@ -139,13 +164,12 @@ export function DeskModuleDrawers(props: DeskModuleDrawersProps) {
   };
 
   // Keep drawers mounted so closing one preserves its drafts and filters.
-  const drawerProps = { ...props, availableDays };
   return (
     <>
-      <BoardingPassDrawer {...drawerProps} shell={getShell('boarding')} />
-      <ReceiptDrawer {...drawerProps} shell={getShell('receipt')} />
-      <MemoDrawer {...drawerProps} shell={getShell('memo')} />
-      <PlannerDrawer {...drawerProps} shell={getShell('planner')} />
+      <BoardingPassDrawer {...props} shell={getShell('boarding')} />
+      <ReceiptDrawer {...props} shell={getShell('receipt')} />
+      <MemoDrawer {...props} shell={getShell('memo')} />
+      <PlannerDrawer {...props} shell={getShell('planner')} />
     </>
   );
 }

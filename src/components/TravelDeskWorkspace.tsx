@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type {
   ItineraryIconKey,
   ItineraryItem,
@@ -9,6 +9,7 @@ import type {
   UserRole,
 } from '../types/trip';
 import { isMobileKeyboardViewport } from '../utils/placeSearch';
+import { deskSelection } from '../utils/desk';
 import { DeskHeader } from './desk/DeskHeader';
 import { DeskObjects } from './desk/DeskObjects';
 import {
@@ -85,7 +86,7 @@ export function TravelDeskWorkspace({
   trip,
   searchPreview,
   isEditingItem,
-  mapDayFilter,
+  mapDayFilter: requestedDay,
   setMapDayFilter,
   onConfirmItem,
   role,
@@ -113,6 +114,17 @@ export function TravelDeskWorkspace({
   onDeleteMemo,
 }: TravelDeskWorkspaceProps) {
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
+  const { availableDays, day: mapDayFilter } = useMemo(
+    () => deskSelection(trip.daysCount, trip.items, requestedDay),
+    [trip.daysCount, trip.items, requestedDay]
+  );
+  useEffect(() => {
+    if (requestedDay !== mapDayFilter) {
+      setMapDayFilter(mapDayFilter);
+      setSelectedItemId(null);
+    }
+  }, [requestedDay, mapDayFilter, setMapDayFilter]);
+
   const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 64rem)').matches);
   useEffect(() => {
     const breakpoint = window.matchMedia('(min-width: 64rem)');
@@ -134,7 +146,7 @@ export function TravelDeskWorkspace({
     setActiveDrawer(null);
   }, [trip.id]);
 
-  // Mobile keyboard & input-focus guard: hide bottom deck whenever any text input/textarea is focused
+  // Mobile keyboard & input-focus guard: hide corner cards whenever any text input/textarea is focused
   // or visualViewport shrinks below 75% of window.innerHeight.
   useEffect(() => {
     const NON_TEXT_INPUT_TYPES = new Set([
@@ -222,7 +234,7 @@ export function TravelDeskWorkspace({
     };
   }, []);
 
-  const hideMobileDeck = isMobileInputFocused || isKeyboardViewportOpen;
+  const hideMobileCards = isMobileInputFocused || isKeyboardViewportOpen;
 
   const handleChangeMapDayFilter = (nextDay: number | 'all') => {
     setMapDayFilter(nextDay);
@@ -274,7 +286,7 @@ export function TravelDeskWorkspace({
               setSelectedItemId(null);
               onOpenAddItem(mapDayFilter === 'all' ? 1 : mapDayFilter, place);
             }}
-            dimmed={activeDrawer !== null}
+            availableDays={availableDays}
             variant={desktop ? 'desktop' : 'mobile'}
           />
         </div>
@@ -282,15 +294,20 @@ export function TravelDeskWorkspace({
           trip={trip}
           mapDayFilter={mapDayFilter}
           currentMember={currentMember}
-          onToggleMemo={onToggleMemo}
+          activeDrawer={activeDrawer}
           desktop={desktop}
-          hidden={!desktop && hideMobileDeck}
-          onOpen={setActiveDrawer}
+          hidden={!desktop && hideMobileCards}
+          onOpen={drawer => {
+            // The notebook opens on its first page when coming from the overview.
+            if (drawer === 'planner' && mapDayFilter === 'all') handleChangeMapDayFilter(1);
+            setActiveDrawer(drawer);
+          }}
         />
       </main>
 
       {/* Hide the drawer during edits, retaining its day and leaving map edits on the map. */}
       <DeskModuleDrawers
+        availableDays={availableDays}
         activeDrawer={isEditingItem ? null : activeDrawer}
         trip={trip}
         role={role}
