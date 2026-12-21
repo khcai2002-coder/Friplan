@@ -2,6 +2,7 @@ import React from 'react';
 import { Settings } from 'lucide-react';
 import { useAuth } from '../../firebase/AuthProvider';
 import { InviteLinkPanel } from './InviteLinkPanel';
+import { AccountDialog } from './AccountDialog';
 import { isRealMode } from '../../firebase/config';
 import type { Member, Trip, UserRole } from '../../types/trip';
 
@@ -79,6 +80,13 @@ export function DeskHeader({
   }, [trip.id, currentMember.id, trip.status]);
 
   const { user, signOut, busy, error } = useAuth();
+  const [accountOpen, setAccountOpen] = React.useState(false);
+  const settings = React.useRef<HTMLButtonElement>(null);
+  const accountName = user?.displayName || currentMember.name;
+  const details = <>
+    <strong>{accountName}</strong>
+    <span className="block text-xs text-espresso-muted">{isRealMode ? user?.email : currentMember.mockEmail}</span>
+  </>;
   const [connected, setConnected] = React.useState(navigator.onLine);
   React.useEffect(() => {
     const update = () => setConnected(navigator.onLine);
@@ -114,15 +122,17 @@ export function DeskHeader({
           ? <InviteLinkPanel trip={trip} role={role} testId="header-copy-invite" onCopyInviteLink={onCopyInviteLink} />
           : <p className="p-4">请联系行程发起人获取邀请链接。</p>}
       </div>}
-      <button type="button" aria-label="设置" popoverTarget="desk-settings"
+      <button ref={settings} type="button" aria-label="设置" popoverTarget="desk-settings"
         className="size-11 shrink-0 grid place-items-center cursor-pointer rounded-xl hover:bg-cream-deep">
         <Settings size={21} />
       </button>
       <div id="desk-settings" popover="auto" className={`${panel} w-60 p-2`}>
-        <div className="p-2 wrap-anywhere border-b border-kraft">
-          <strong>{user?.displayName || currentMember.name}</strong>
-          <p className="text-xs text-espresso-muted">{isRealMode ? user?.email : currentMember.mockEmail}</p>
-        </div>
+        {isRealMode ? <button type="button" aria-haspopup="dialog"
+          popoverTarget="desk-settings" popoverTargetAction="hide"
+          onClick={() => { settings.current?.focus(); setAccountOpen(true); }}
+          className="block min-h-11 w-full p-2 text-left wrap-anywhere border-b border-kraft hover:bg-cream-deep cursor-pointer">
+          {details}
+        </button> : <div className="p-2 wrap-anywhere border-b border-kraft">{details}</div>}
         {!isRealMode && <button type="button" onClick={onToggleRole} data-testid="header-role-switch"
           popoverTarget="desk-settings" popoverTargetAction="hide"
           className="block text-left w-full min-h-11 px-2 rounded-lg hover:bg-cream-deep cursor-pointer">
@@ -134,6 +144,8 @@ export function DeskHeader({
         </button>
         {error && <p role="alert" className="p-2 text-red-800">{error}</p>}
       </div>
+      {isRealMode && accountOpen && user &&
+        <AccountDialog name={accountName} onClose={() => setAccountOpen(false)} />}
     </header>
   );
 }
