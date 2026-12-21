@@ -25,12 +25,12 @@ export function Notes({ text, bullets = true }: { text: string; bullets?: boolea
   const lines = text.split(/\r?\n/).filter(line => line.trim());
   if (!lines.length) return null;
   return (
-    <ul className={`planner-notes border-t border-black/15 text-base ${bullets ? 'mt-2 list-disc' : ''}`}>
+    <ul className={`planner-notes min-w-0 wrap-anywhere border-t border-black/15 text-base ${bullets ? 'mt-2 list-disc' : ''}`}>
       {lines.map((line, i) => (
         <li key={i} className={bullets ? 'ml-5 whitespace-pre-wrap' : 'whitespace-pre-wrap'}>
           {extractTextSegments(line).map((part, index) => part.type === 'link' ? (
             <a key={index} href={part.url} target="_blank" rel="noopener noreferrer"
-              className="text-blue-700 underline underline-offset-2">{part.text}</a>
+              className="break-all text-blue-700 underline underline-offset-2">{part.text}</a>
           ) : part.text)}
         </li>
       ))}
@@ -58,14 +58,14 @@ export function StopRow({ trip, item, role, memberId, primary, onFocus, onOpenMe
     : canEditTimelineItem(role, trip.status, item.addedBy, memberId));
   const place = <>
     <MapPin size={22} strokeWidth={1.6} className="shrink-0" />
-    <span>{item.title || item.location}</span>
+    <span className="min-w-0">{item.title || item.location}</span>
   </>;
-  const placeClass = 'flex min-h-9 items-center gap-2 text-left text-xl font-bold';
+  const placeClass = 'flex max-w-full min-w-0 min-h-9 items-center gap-2 text-left text-xl font-bold';
   return (
-    <article className="text-neutral-950 [overflow-wrap:anywhere]">
-      <div className="flex min-h-11 items-center gap-2">
-        <AlarmClock size={22} strokeWidth={1.6} />
-        <time className="text-[22px] font-bold tabular-nums">{item.time || '--:--'}</time>
+    <article className="box-border w-full min-w-0 wrap-anywhere">
+      <div className="flex min-h-11 flex-wrap items-center gap-x-2">
+        <AlarmClock size={22} strokeWidth={1.6} className="shrink-0" />
+        <time className="whitespace-nowrap text-[22px] font-bold tabular-nums">{item.time || '--:--'}</time>
         {cancelled ? <span className="text-sm text-neutral-500">已取消</span> : poll || pending ? (
           <button type="button" className="min-h-11 cursor-pointer"
             onClick={() => onOpenMemo({ kind: poll ? 'poll' : 'pending', id: item.id })}>
@@ -74,7 +74,7 @@ export function StopRow({ trip, item, role, memberId, primary, onFocus, onOpenMe
             </span>
           </button>
         ) : (
-          <div className="ml-auto -mr-2 flex shrink-0">
+          <div className="ml-auto flex shrink-0">
             {(!item.fromPollId || primary) && (
               <button type="button" aria-pressed={primary} aria-label="设为当天地图主位置"
                 data-testid={`set-day-primary-${item.id}`} className={action}
@@ -99,7 +99,7 @@ export function StopRow({ trip, item, role, memberId, primary, onFocus, onOpenMe
             : <div title={item.location} className={placeClass + (cancelled ? ' line-through' : '')}>{place}</div>}
           <p className="flex min-h-8 items-center gap-2 text-sm text-neutral-600">
             <Avatar member={adder} name={name} />
-            添加人：{name}
+            <span className="min-w-0">添加人：{name}</span>
           </p>
         </div>
         <CategorySticker category={item.category} className="size-10" />

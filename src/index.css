@@ -237,41 +237,85 @@
   box-shadow: 0 8px 18px rgba(73, 56, 44, 0.12);
 }
 
-/* Metal loops and punched holes across the top of the corner notebook. */
-.planner-notebook::before {
-  content: "";
-  position: absolute;
-  inset: -7px 0 auto 4px;
-  height: 17px;
-  background:
-    radial-gradient(ellipse 4px 8px at 50% 48%, transparent 42%, #756e64 48%, #bfb9af 65%, #494039 84%, transparent 92%),
-    radial-gradient(circle 3px at 50% 75%, #483c31 80%, transparent);
-  background-size: 14px 100%;
-  filter: drop-shadow(1px 1px 1px #49382c55);
+/* The phone card area begins below search and ends above the map buttons. */
+.desktop-desk-object {
+  max-height: min(34dvh, 54%);
 }
 
+.desktop-desk-object.desk-top {
+  max-height: min(22dvh, 38%);
+}
+
+.desk-preview {
+  --rule-step: 23px;
+  line-height: var(--rule-step);
+  max-height: calc(5 * var(--rule-step));
+}
+
+.desk-preview > span {
+  height: var(--rule-step);
+}
+
+@media (min-width: 64rem) {
+  .desktop-desk-object, .desktop-desk-object.desk-top {
+    max-height: calc(50% - 12px);
+  }
+  .desk-preview {
+    --rule-step: 28px;
+  }
+}
+
+@media (min-width: 64rem) and (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .desktop-desk-object {
+    transition: rotate 140ms ease-out, translate 140ms ease-out;
+  }
+  .desktop-desk-object:hover {
+    rotate: 0deg;
+    translate: 0 -4px;
+  }
+}
+
+/* Shared paper, left binding and ruling for both sizes of the notebook. */
 .planner-notebook {
-  background-color: #FCF8EE;
+  --paper: #FCF8EE;
+  font-family: var(--font-sans);
+  color: var(--color-espresso);
+  background-color: var(--paper);
   border: 1px solid rgba(73, 56, 44, 0.22);
+  border-radius: 3px 14px 14px 3px;
   box-shadow:
     2px 2px 0 #EFE5CF,
     4px 4px 0 #E3D4B7,
     0 8px 20px rgba(73, 56, 44, 0.16);
 }
 
+.planner-notebook::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 5px auto 5px -7px;
+  width: 18px;
+  background:
+    radial-gradient(ellipse 9px 4px at 50% 50%, transparent 34%, #756e64 43%, #e4e0db 60%, #494039 82%, transparent 93%),
+    radial-gradient(circle 4px at 76% 50%, #483c31 80%, transparent);
+  background-size: 100% 21px;
+  background-repeat: no-repeat round;
+  filter: drop-shadow(1px 1px 1px #49382c55);
+}
+
+.planner-ruled-lines, .planner-notes {
+  --step: var(--rule-step, 2rem);
+  background-image: repeating-linear-gradient(transparent 0 calc(var(--step) - 1px), #49382c24 calc(var(--step) - 1px) var(--step));
+}
+
 .planner-ruled-lines {
-  background-image: repeating-linear-gradient(
-    to bottom,
-    transparent 0px,
-    transparent 26px,
-    rgba(73, 56, 44, 0.085) 26px,
-    rgba(73, 56, 44, 0.085) 27px
-  );
+  background-attachment: local;
+  background-clip: content-box;
 }
 
 .planner-notes {
-  line-height: 2rem;
-  background: repeating-linear-gradient(transparent 0 calc(2rem - 1px), #26221c26 calc(2rem - 1px) 2rem);
+  background-color: var(--paper, transparent);
+  line-height: var(--step);
 }
 
 /* Keep credits centered between the two lower cards. */

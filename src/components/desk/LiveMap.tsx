@@ -365,14 +365,14 @@ export function LiveMap({
       {selected && (
         <div key={selected.id + diagram} ref={diagram ? null : note} role="dialog" aria-label={selected.title + ' 地点详情便签'}
           style={diagram ? { left: '50%', top: 'calc(100% - 110px)', maxHeight: 'calc(100% - 220px)' } : undefined}
-          className="absolute -translate-x-1/2 -translate-y-full flex flex-col w-[calc(100%-24px)] max-w-[344px] rounded-xl shadow-xl bg-[#fffaf0] px-3 text-xs border-b-2 border-terracotta-dark">
+          className="absolute z-1 -translate-x-1/2 -translate-y-full box-border flex min-w-0 flex-col w-[calc(100%-24px)] max-w-[344px] rounded-xl shadow-xl bg-[#fffaf0] text-xs border-b-2 border-terracotta-dark">
           <span aria-hidden className="absolute top-full left-1/2 -translate-x-1/2 border-x-[11px] border-x-transparent border-t-[16px] border-t-terracotta-dark" />
-          <div className="overflow-y-auto overscroll-contain">
+          <div className="box-border min-h-0 w-full min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain px-3 py-1">
             <StopRow item={selected} trip={trip} role={role} memberId={memberId} primary={selected === dayPrimary(stops)}
               onSetDayPrimaryItem={onSetDayPrimaryItem} onOpenMemo={onOpenMemo}
               onDeleteItem={onDeleteItem} onEditItem={onEditItem} onCancelProposal={onCancelProposal} />
           </div>
-          <div className="flex shrink-0 gap-2 items-center font-bold border-t border-dashed border-espresso/30">
+          <div className="mx-3 flex min-w-0 shrink-0 gap-2 items-center font-bold border-t border-dashed border-espresso/30">
             <button className="grid size-11 shrink-0 place-items-center cursor-pointer" aria-label="关闭地点详情便签" onClick={() => onSelectItem(null)}><X size={18} /></button>
             <a className="inline-flex min-h-11 min-w-11 items-center gap-1 ml-auto text-[#983f2a]" target="_blank" rel="noopener noreferrer"
               href={`https://www.google.com/maps/search/?api=1&query=${selected.lat},${selected.lng}`}>打开 Google 地图 <ExternalLink size={13} /></a>

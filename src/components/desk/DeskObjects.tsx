@@ -1,11 +1,12 @@
-import { NotebookPen, Plane, Plus, ReceiptText, StickyNote } from 'lucide-react';
+import { useRef } from 'react';
+import { Paperclip, Plane, Plus, Square, SquareCheck } from 'lucide-react';
 import type { Member, Trip } from '../../types/trip';
-import { bottomCards, clampPlannerDay } from '../../utils/desk';
+import { bottomCards } from '../../utils/desk';
 import { usePlannerNavigation } from './PlannerNavigation';
 import {
-  countMyOpenTasks, formatCurrencyAmount, plannerRows, getReceiptPage, taskBadgeText,
+  countMyOpenTasks, formatCurrencyAmount, getReceiptPage, plannerRows, receiptLabel, sortItineraryItems, taskBadgeText,
 } from '../../utils/tripRules';
-import { ownerIds, isMemoTickedByMember } from '../../utils/todos';
+import { ownerIds, isMemoTickedByMember, memoProgress } from '../../utils/todos';
 import { formatBoardingPassDate, generateBarcodeBars, getTicketCountryMeta } from '../../utils/tripTicketMeta';
 import type { DeskDrawerType } from './DeskModuleDrawers';
 
@@ -21,76 +22,126 @@ interface DeskObjectsProps {
   onOpen: (drawer: NonNullable<DeskDrawerType>) => void;
 }
 
-function tripDetails({ trip, mapDayFilter, currentMember, desktop }: DeskObjectsProps) {
+const card = `desktop-desk-object absolute pointer-events-auto flex flex-col w-[46vw] lg:w-64 xl:w-68
+  px-2 lg:px-3 pb-1 lg:pb-2 text-espresso text-xs lg:text-sm tabular-nums touch-pan-y select-none`;
+const heading = 'flex shrink-0 items-center justify-center gap-1 h-8 lg:h-11 border-b border-dashed border-espresso/30 font-serif font-bold text-sm lg:text-lg';
+const scroll = 'min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain [scrollbar-width:thin]';
+const preview = `desk-preview ${scroll}`;
+
+function tripDetails({ trip, mapDayFilter, currentMember }: DeskObjectsProps) {
   const meta = getTicketCountryMeta(trip.destination);
   const memos = trip.memos.filter(m => m.scope === 'public');
   const mine = memos.filter(m => ownerIds(m, trip.members).includes(currentMember.id));
   const done = mine.filter(m => isMemoTickedByMember(m, currentMember.id)).length;
   const openTasks = countMyOpenTasks(trip, currentMember.id, trip.polls, memos);
   const polls = trip.polls.filter(p => p.status === 'active').length;
-  const scope = mapDayFilter === 'all' ? '全部' : `Day ${mapDayFilter}`;
+  const { items, totals } = getReceiptPage(trip.items, mapDayFilter, trip.members.length);
   return {
     boarding: (
       <>
-        <span className="hidden lg:block truncate w-full font-bold">{trip.title}</span>
-        <span className="truncate w-full">{desktop ? trip.destination : meta.airportCode}</span>
-        <span className="hidden lg:block">
-          {formatBoardingPassDate(trip.startDate).monthDay} – {formatBoardingPassDate(trip.endDate).monthDay}
-        </span>
-        <svg aria-hidden viewBox="0 0 60 8" preserveAspectRatio="none" className="w-full h-2 mt-1">
+        <svg aria-hidden viewBox="0 0 16 60" preserveAspectRatio="none"
+          className="absolute inset-y-2 right-1.5 h-[calc(100%-16px)] w-4 lg:w-8 border-l border-dashed border-espresso/40 pl-1 lg:pl-2">
           {generateBarcodeBars(trip.id, 60).map(bar => (
-            <rect key={bar.x} x={bar.x} width={bar.width} height="8" fill="currentColor" />
+            <rect key={bar.x} x="0" y={bar.x} width="16" height={bar.width} fill="currentColor" />
           ))}
         </svg>
+        <span className={`${scroll} pt-1 font-semibold leading-5 lg:text-base lg:leading-7`}>
+          <span className="block truncate">{meta.country}{meta.city && ` · ${meta.city}`}</span>
+          <span className="lg:hidden">
+            {formatBoardingPassDate(trip.startDate).monthDay} – {formatBoardingPassDate(trip.endDate).monthDay}
+          </span>
+          <span className="hidden lg:block text-xs">{trip.startDate} — {trip.endDate}</span>
+        </span>
       </>
     ),
     memo: (
       <>
+        <Paperclip aria-hidden className="absolute -top-2 left-2 size-5 lg:size-7 -rotate-45" />
         {openTasks > 0 && (
-          <span className="absolute -top-2 -left-1 min-w-5 rounded-full bg-red-700 px-1 text-xs leading-5 font-bold text-white">
+          <span className="absolute -top-2 -right-1 min-w-5 rounded-full bg-red-700 px-1 text-xs leading-5 font-bold text-white">
             <span aria-hidden>{taskBadgeText(openTasks)}</span>
             <span className="sr-only">{openTasks} 件待办</span>
           </span>
         )}
-        <span className="w-full truncate">投票 {polls}</span>
-        <span className="whitespace-nowrap text-[10px] lg:text-sm">
-          <span className="hidden lg:inline">我已完成 </span><span className="lg:hidden">待办 </span>{done}/{mine.length}
+        <span className="shrink-0 truncate leading-5">投票 {polls} · 我已完成 {done}/{mine.length}</span>
+        <span className={`${preview} divide-y divide-espresso/15`}>
+          {!memos.length && '暂无公开待办'}
+          {memos.map(memo => {
+            const { doneMembers, label } = memoProgress(memo, trip.members);
+            const checked = isMemoTickedByMember(memo, currentMember.id);
+            const Box = checked ? SquareCheck : Square;
+            return (
+              <span key={memo.id} className="flex items-center gap-1" title={memo.text + ' · ' + label}>
+                <Box aria-label={checked ? '已完成' : '未完成'} className="size-4 shrink-0 text-[#385334]" />
+                <span className="truncate">{memo.text}</span>
+                <span className="ml-auto flex shrink-0 -space-x-1">
+                  {doneMembers.slice(0, 3).map(member => (
+                    <span key={member.id} title={member.name} aria-label={member.name} role="img"
+                      className="grid size-4 lg:size-5 place-items-center rounded-full text-[10px] leading-none text-white"
+                      style={{ backgroundColor: member.avatarBg }}>{Array.from(member.name)[0]}</span>
+                  ))}
+                </span>
+              </span>
+            );
+          })}
         </span>
-        {desktop && <span className="truncate w-full">{memos[0]?.text || '暂无公开待办'}</span>}
       </>
     ),
     receipt: (
       <>
         <span aria-hidden className="receipt-jagged-top absolute inset-x-0 -top-1.5" />
-        <span>{scope}</span>
-        {desktop && getReceiptPage(trip.items, mapDayFilter, trip.members.length).totals.slice(0, 2).map(({ currency, total }) => (
-          <span key={currency} className="w-full truncate font-mono">{formatCurrencyAmount(currency, total)}</span>
-        ))}
+        <span aria-hidden className="receipt-jagged-bottom absolute inset-x-0 -bottom-1.5" />
+        <span key={mapDayFilter} className={preview}>
+          {!items.length && '暂无费用'}
+          {items.map(item => (
+            <span key={item.id} className="flex justify-between gap-1">
+              <span className="truncate" title={receiptLabel(item)}>{receiptLabel(item)}</span>
+              <span className="max-w-2/3 shrink-0 truncate">{formatCurrencyAmount(item.currency.trim(), item.costAmount)}</span>
+            </span>
+          ))}
+        </span>
+        {!!totals.length && (
+          <span className={`${scroll} max-h-[41px] border-t border-dashed border-espresso/40 leading-5`}>
+            {totals.map(({ currency, total, perPerson }) => (
+              <span key={currency}>
+                <span className="flex justify-between font-bold">总计 <span className="truncate">{formatCurrencyAmount(currency, total)}</span></span>
+                <span className="flex justify-between text-terracotta-dark">人均 <span className="truncate">{formatCurrencyAmount(currency, perPerson)}</span></span>
+              </span>
+            ))}
+          </span>
+        )}
       </>
     ),
   };
 }
 
 function PlannerCard({ trip, desktop, lastDay, mapDayFilter, activeDrawer, onChangeDay, onOpen }: DeskObjectsProps) {
-  const day = clampPlannerDay(mapDayFilter, lastDay);
-  const { gestures, arrow } = usePlannerNavigation(day, lastDay, onChangeDay);
+  const all = mapDayFilter === 'all';
+  const { gestures, arrow } = usePlannerNavigation(mapDayFilter, lastDay, onChangeDay);
+  const rows = all
+    ? sortItineraryItems([...trip.items, ...trip.polls.filter(p => p.status === 'active')])
+    : plannerRows(trip, mapDayFilter);
   return (
     <div {...gestures} id="desk-card-planner"
-      className={`absolute isolate pointer-events-auto touch-pan-y select-none w-16 h-21 lg:w-44 lg:h-30 text-espresso ${bottomCards.planner.position} ${activeDrawer === 'planner' ? 'opacity-0' : ''}`}>
-      <span aria-hidden className={`absolute inset-y-0 w-[110%] -z-10 ${bottomCards.planner.paper}`} />
+      className={`${card} ${bottomCards.planner.position} ${bottomCards.planner.paper} ${activeDrawer === 'planner' ? 'opacity-0' : ''}`}>
       <button type="button" aria-haspopup="dialog" onClick={() => onOpen('planner')}
         data-testid={desktop ? 'desk-object-planner' : 'mobile-edge-planner'}
-        className="flex size-full cursor-pointer flex-col items-center justify-center px-1 pb-7 pt-2 lg:px-3 lg:pb-0">
-        <span className="font-serif text-xs font-bold lg:text-lg">日程</span>
-        <span className="font-bold text-xs lg:text-base">DAY {day}</span>
-        {desktop && plannerRows(trip, day).slice(0, 2).map(stop => (
-          <span key={('proposerId' in stop ? 'poll:' : 'stop:') + stop.id}
-            className={`w-full truncate text-sm ${'cancelled' in stop && stop.cancelled ? 'line-through' : ''}`}>
-            {stop.time} {stop.title}
-          </span>
-        ))}
+        className="flex min-h-0 min-w-0 flex-col cursor-pointer">
+        <span className={`${heading} px-7 lg:px-10`}>
+          <span className="truncate">日程 · {all ? '全部' : `Day ${mapDayFilter}`}</span>
+        </span>
+        <span key={mapDayFilter} className={`${preview} planner-ruled-lines text-left`}>
+          {!rows.length && '待安排'}
+          {rows.map(stop => (
+            <span key={('proposerId' in stop ? 'poll:' : 'stop:') + stop.id} title={stop.title}
+              className={`block truncate ${'cancelled' in stop && stop.cancelled ? 'line-through' : ''}`}>
+              {all && <strong className="text-terracotta-dark">Day {stop.day} </strong>}
+              <time>{stop.time || '--:--'}</time> {stop.title}
+            </span>
+          ))}
+        </span>
       </button>
-      <div className="pointer-events-none absolute inset-x-1 bottom-0 flex justify-between lg:bottom-auto lg:top-7 [&>button]:pointer-events-auto">
+      <div className="pointer-events-none absolute left-3 right-1 top-0.5 flex justify-between [&>button]:pointer-events-auto">
         {arrow(-1, true)}{arrow(1, true)}
       </div>
     </div>
@@ -101,42 +152,44 @@ export function DeskObjects(props: DeskObjectsProps | { desktop: boolean; onCrea
   const { desktop } = props;
   const empty = 'onCreate' in props;
   const hidden = !empty && props.hidden;
+  const scrolled = useRef(false);
   const details = empty ? {
-    boarding: <span lang="en" className="whitespace-nowrap">Add trip</span>,
+    boarding: <span lang="en" className="leading-7">Add trip</span>,
     memo: '暂无待办',
     receipt: '暂无预算',
   } : tripDetails(props);
+  const scope = empty || props.mapDayFilter === 'all' ? '全部' : `Day ${props.mapDayFilter}`;
   const objects = [
     {
-      id: 'boarding', label: empty ? '新增行程' : '登机牌', icon: empty ? Plus : Plane,
-      position: 'left-0 top-3 -rotate-3', paper: 'right-0 ticket-card rounded-r-xl',
+      id: 'boarding', label: empty ? '新增行程' : props.trip.title, icon: empty ? Plus : Plane,
+      position: 'desk-top left-2 top-0 lg:left-6 lg:-rotate-2', paper: 'ticket-card rounded-xl pr-7 lg:pr-12',
     },
     {
-      id: 'memo', label: '备忘录', icon: StickyNote,
-      position: 'right-0 top-3 rotate-3', paper: 'left-0 memo-sticky-paper rounded-l-sm',
+      id: 'memo', label: '备忘录', icon: null,
+      position: 'desk-top right-2 top-0 lg:right-6 lg:rotate-2', paper: 'memo-sticky-paper memo-curled-corner rounded-sm',
     },
-    { id: 'planner', label: '日程', icon: NotebookPen, ...bottomCards.planner },
-    { id: 'receipt', label: '预算', icon: ReceiptText, ...bottomCards.receipt },
+    { id: 'planner', label: '日程', icon: null, ...bottomCards.planner },
+    { id: 'receipt', label: empty ? '预算' : `预算 · ${scope}`, icon: null, ...bottomCards.receipt },
   ] as const;
 
   return (
     <nav aria-label="旅行工具" aria-hidden={hidden} data-deck-hidden={hidden}
       data-testid={desktop ? 'desktop-objects' : 'mobile-objects'}
-      className={`absolute inset-0 overflow-clip pointer-events-none ${hidden ? 'invisible' : ''}`}>
+      onPointerDownCapture={() => { scrolled.current = false; }}
+      onScrollCapture={() => { scrolled.current = true; }}
+      onClickCapture={event => { if (scrolled.current && event.detail) event.stopPropagation(); }}
+      className={`absolute inset-x-0 top-[68px] bottom-28 lg:inset-y-6 pointer-events-none ${hidden ? 'invisible' : ''}`}>
       {objects.map(({ id, label, icon: Icon, position, paper }) => id === 'planner' && !empty ? (
         <PlannerCard key={id} {...props} />
       ) : (
         <button key={id} type="button" id={`desk-card-${id}`} aria-haspopup={!empty || id === 'boarding' ? 'dialog' : undefined}
-          aria-label={empty && id === 'boarding' ? '新增行程 / Add trip' : undefined}
+          aria-label={id === 'boarding' ? empty ? '新增行程 / Add trip' : '登机牌 · ' + label : undefined}
           disabled={empty && id !== 'boarding'}
           data-testid={`${desktop ? 'desk-object' : 'mobile-edge'}-${id}`}
           onClick={empty ? (id === 'boarding' ? props.onCreate : undefined) : () => props.onOpen(id)}
-          className={`absolute isolate w-14 h-21 lg:w-44 lg:h-30 flex flex-col items-center justify-center px-1 lg:px-3
-            enabled:cursor-pointer pointer-events-auto text-espresso text-[11px] lg:text-sm tabular-nums enabled:hover:text-terracotta-dark
-            focus-visible:-outline-offset-2 ${position} ${!empty && props.activeDrawer === id ? 'opacity-0' : ''}`}>
-          <span aria-hidden className={`absolute inset-y-0 w-[270%] -z-10 ${paper}`} />
-          <span className={`flex flex-col lg:flex-row items-center gap-1 font-serif font-bold ${empty ? 'text-[11px]' : 'text-[13px]'} lg:text-lg`}>
-            <Icon aria-hidden className="size-5 text-terracotta-dark" />{label}
+          className={`${card} ${position} ${paper} enabled:cursor-pointer focus-visible:-outline-offset-2 ${!empty && props.activeDrawer === id ? 'opacity-0' : ''}`}>
+          <span className={heading}>
+            {Icon && <Icon aria-hidden className="size-4 shrink-0 text-terracotta-dark" />}<span className="truncate">{label}</span>
           </span>
           {id === 'planner' ? '暂无日程' : details[id]}
         </button>

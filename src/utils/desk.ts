@@ -19,12 +19,18 @@ export function shouldShowEmptyDesk(loaded: boolean, tripCount: number, openingI
 }
 
 export const bottomCards = {
-  receipt: { position: 'left-0 bottom-3 rotate-2', paper: 'right-0 receipt-paper' },
-  planner: { position: 'right-0 bottom-3 -rotate-3', paper: 'left-0 planner-notebook planner-ruled-lines rounded-l-xl' },
+  receipt: { position: 'left-2 bottom-0 lg:left-6 lg:rotate-2', paper: 'receipt-paper' },
+  planner: { position: 'right-2 bottom-0 lg:right-6 lg:-rotate-2', paper: 'planner-notebook pl-4 lg:pl-5' },
 } as const;
 
 export function clampPlannerDay(day: number | 'all', lastDay: number) {
   return Math.max(1, Math.min(day === 'all' ? 1 : day, lastDay));
+}
+
+// The corner notebook can start on the overview. Its first forward flip shows Day 1.
+export function adjacentPlannerDay(day: number | 'all', lastDay: number, step: -1 | 1) {
+  const next = (day === 'all' ? 0 : day) + step;
+  return next >= 1 && next <= lastDay ? next : null;
 }
 
 export function deskSelection(daysCount: number, stops: { day: number }[], selected: number | 'all') {

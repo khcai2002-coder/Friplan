@@ -1,13 +1,13 @@
 import { useRef, type HTMLAttributes } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { clampPlannerDay } from '../../utils/desk';
+import { adjacentPlannerDay } from '../../utils/desk';
 
-export function usePlannerNavigation(day: number, lastDay: number, onChange: (day: number) => void) {
+export function usePlannerNavigation(day: number | 'all', lastDay: number, onChange: (day: number) => void) {
   const start = useRef<{ id: number; x: number; y: number } | null>(null);
   const swiped = useRef(false);
-  function flip(step: number) {
-    const next = clampPlannerDay(day + step, lastDay);
-    if (next !== day) onChange(next);
+  function flip(step: -1 | 1) {
+    const next = adjacentPlannerDay(day, lastDay, step);
+    if (next !== null) onChange(next);
   }
   const gestures: HTMLAttributes<HTMLElement> = {
     onPointerDown(e) {
@@ -43,7 +43,7 @@ export function usePlannerNavigation(day: number, lastDay: number, onChange: (da
     return (
       <button type="button" aria-label={previous ? '前一天' : '后一天'}
         data-testid={`${small ? 'corner' : 'notebook'}-${previous ? 'prev' : 'next'}-day`}
-        disabled={previous ? day <= 1 : day >= lastDay} onClick={() => flip(step)}
+        disabled={adjacentPlannerDay(day, lastDay, step) === null} onClick={() => flip(step)}
         className={`grid shrink-0 place-items-center rounded-full enabled:cursor-pointer enabled:hover:bg-black/5 disabled:opacity-25 ${small ? 'size-7 lg:size-10' : 'size-11'}`}>
         <Icon size={small ? 17 : 26} strokeWidth={1.7} />
       </button>

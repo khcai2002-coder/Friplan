@@ -22,15 +22,15 @@ export function PlannerDrawer(props: DrawerProps) {
   const rows = plannerRows(trip, day);
   const primary = dayPrimary(rows);
   return shell.render(
-    <div {...gestures} className={`${shell.originAnim} relative flex h-[90dvh] w-full max-w-lg touch-pan-y flex-col overflow-hidden rounded-3xl bg-[#faf8f1] text-neutral-950 shadow-2xl`}>
+    <div {...gestures} className={`${shell.originAnim} planner-notebook relative flex h-[90dvh] w-full min-w-0 max-w-lg touch-pan-y flex-col`}>
       <span aria-hidden className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-black/20" />
-      <header className="flex shrink-0 items-center px-2 pt-2 pb-3 sm:px-4">
+      <header className="flex shrink-0 items-center pl-3 pr-2 pt-2 pb-3 sm:px-4">
         {arrow(-1)}
-        <h2 aria-live="polite" className="text-[clamp(1rem,5vw,1.5rem)] font-bold">{dayLabel(trip.startDate, day)}</h2>
+        <h2 aria-live="polite" className="font-serif text-[clamp(1rem,5vw,1.5rem)] font-bold">{dayLabel(trip.startDate, day)}</h2>
         {arrow(1)}
         {shell.closeButton}
       </header>
-      <ol key={day} className="min-h-0 flex-1 touch-pan-y space-y-7 overflow-y-auto overscroll-contain px-5 pt-2 pb-24 sm:px-7">
+      <ol key={day} className="planner-ruled-lines min-h-0 min-w-0 flex-1 touch-pan-y space-y-7 overflow-x-hidden overflow-y-auto overscroll-contain px-5 pt-2 pb-24 sm:px-7">
         {rows.length === 0 && (
           <li>
             <button type="button" disabled={locked} onClick={() => onOpenAddItem(day)}

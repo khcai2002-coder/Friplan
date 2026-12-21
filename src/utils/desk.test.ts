@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bottomCards, clampPlannerDay, cornerTransform, deskSelection, pickInitialTripId, shouldShowEmptyDesk } from './desk.ts';
+import { adjacentPlannerDay, bottomCards, clampPlannerDay, cornerTransform, deskSelection, pickInitialTripId, shouldShowEmptyDesk } from './desk.ts';
 
 test('planner starts at day one from the overview and never flips past either end', () => {
   assert.equal(clampPlannerDay('all', 4), 1);
@@ -8,6 +8,15 @@ test('planner starts at day one from the overview and never flips past either en
   assert.equal(clampPlannerDay(3, 4), 3);
   assert.equal(clampPlannerDay(5, 4), 4);
   assert.equal(clampPlannerDay(2, 1), 1);
+});
+
+test('notebook arrows and swipes enter Day 1 from All and stop at either end', () => {
+  assert.equal(adjacentPlannerDay('all', 1, -1), null);
+  assert.equal(adjacentPlannerDay('all', 1, 1), 1);
+  assert.equal(adjacentPlannerDay(1, 3, -1), null);
+  assert.equal(adjacentPlannerDay(1, 3, 1), 2);
+  assert.equal(adjacentPlannerDay(3, 3, -1), 2);
+  assert.equal(adjacentPlannerDay(3, 3, 1), null);
 });
 
 test('desk entry honors a remembered membership and ignores a stale trip ID', () => {
@@ -35,11 +44,11 @@ test('the blank ticket waits for membership reads and a pending join or creation
   assert.equal(shouldShowEmptyDesk(true, 0, ''), true);
 });
 
-test('receipt peeks from bottom left and planner from bottom right', () => {
-  assert.equal(bottomCards.receipt.position, 'left-0 bottom-3 rotate-2');
-  assert.match(bottomCards.receipt.paper, /\bright-0\b/);
-  assert.equal(bottomCards.planner.position, 'right-0 bottom-3 -rotate-3');
-  assert.match(bottomCards.planner.paper, /\bleft-0\b/);
+test('receipt and notebook stand inside opposite bottom corners on both layouts', () => {
+  assert.match(bottomCards.receipt.position, /left-2 bottom-0 lg:left-6/);
+  assert.match(bottomCards.receipt.paper, /\breceipt-paper\b/);
+  assert.match(bottomCards.planner.position, /right-2 bottom-0 lg:right-6/);
+  assert.match(bottomCards.planner.paper, /\bplanner-notebook\b/);
 });
 
 test('the shared selection includes empty days and stops beyond the trip dates', () => {
