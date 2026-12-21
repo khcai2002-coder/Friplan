@@ -1,18 +1,33 @@
 import { useRef } from 'react';
 import { AlarmClock, MapPin, Pencil, Star, Trash2 } from 'lucide-react';
-import type { ItineraryItem, PollProposal } from '../../types/trip';
+import type { ItineraryItem, Member, PollProposal, Trip } from '../../types/trip';
 import { canEditTimelineItem, extractTextSegments } from '../../utils/tripRules';
 import { canChangeAdoptedStop } from '../../utils/polls';
 import { CategorySticker } from '../ItineraryIcons';
 import type { DrawerProps } from './DeskModuleDrawers';
 
-function Notes({ text }: { text: string }) {
+export function stopAdder(trip: Trip, item: ItineraryItem | PollProposal) {
+  const poll = 'proposerId' in item;
+  const id = poll ? item.proposerId : item.fromPollId
+    ? trip.polls.find(p => p.id === item.fromPollId)?.proposerId : item.addedBy;
+  const member = trip.members.find(m => m.id === id);
+  return { id, member, name: member?.name || (poll ? item.proposerName : item.createdBy) || '旅伴' };
+}
+
+export function Avatar({ member, name = member?.name || '旅伴' }: { member?: Member; name?: string }) {
+  return <span role="img" aria-label={name} title={name} style={{ backgroundColor: member?.avatarBg }}
+    className="grid size-7 shrink-0 place-items-center rounded-full bg-neutral-500 text-xs text-white">
+    {Array.from(name)[0]}
+  </span>;
+}
+
+export function Notes({ text, bullets = true }: { text: string; bullets?: boolean }) {
   const lines = text.split(/\r?\n/).filter(line => line.trim());
   if (!lines.length) return null;
   return (
-    <ul className="planner-notes mt-2 list-disc border-t border-black/15 text-base">
+    <ul className={`planner-notes border-t border-black/15 text-base ${bullets ? 'mt-2 list-disc' : ''}`}>
       {lines.map((line, i) => (
-        <li key={i} className="ml-5 whitespace-pre-wrap">
+        <li key={i} className={bullets ? 'ml-5 whitespace-pre-wrap' : 'whitespace-pre-wrap'}>
           {extractTextSegments(line).map((part, index) => part.type === 'link' ? (
             <a key={index} href={part.url} target="_blank" rel="noopener noreferrer"
               className="text-blue-700 underline underline-offset-2">{part.text}</a>
@@ -38,10 +53,7 @@ export function StopRow({ trip, item, role, memberId, primary, onFocus, onOpenMe
   const poll = 'proposerId' in item;
   const pending = !poll && !item.fromPollId && item.confirmed === false;
   const cancelled = !poll && item.cancelled;
-  const adderId = poll ? item.proposerId : item.fromPollId
-    ? trip.polls.find(p => p.id === item.fromPollId)?.proposerId : item.addedBy;
-  const adder = trip.members.find(m => m.id === adderId);
-  const name = adder?.name || (poll ? item.proposerName : item.createdBy) || '旅伴';
+  const { id: adderId, member: adder, name } = stopAdder(trip, item);
   const editable = !poll && (item.fromPollId ? canChangeAdoptedStop(trip, item, memberId)
     : canEditTimelineItem(role, trip.status, item.addedBy, memberId));
   const place = <>
@@ -86,8 +98,7 @@ export function StopRow({ trip, item, role, memberId, primary, onFocus, onOpenMe
             ? <button type="button" title={item.location} onClick={onFocus} className={placeClass + ' cursor-pointer'}>{place}</button>
             : <div title={item.location} className={placeClass + (cancelled ? ' line-through' : '')}>{place}</div>}
           <p className="flex min-h-8 items-center gap-2 text-sm text-neutral-600">
-            <span aria-hidden className="grid size-[22px] shrink-0 place-items-center rounded-full bg-neutral-500 text-xs text-white"
-              style={{ backgroundColor: adder?.avatarBg }}>{Array.from(name)[0]}</span>
+            <Avatar member={adder} name={name} />
             添加人：{name}
           </p>
         </div>

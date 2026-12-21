@@ -1,4 +1,5 @@
 import { canChangeAdoptedStop, evaluatePoll, mergeAdoptedItems, presentPoll, restorePoll } from './utils/polls';
+import { dayMoveFields } from './firebase/itemData';
 import { changeToDocData } from './firebase/pollData';
 import type { PendingSearchPlace } from './components/desk/LiveMap';
 import { buildPublicShare } from './utils/publicShare';
@@ -529,6 +530,9 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     );
   }
 
+  const showItemForm = screen === 'P2' && itemModalState.open &&
+    (itemModalState.mode === 'add' ? activeTrip.status === 'active' : !!canEditStop);
+
   const handleUpdateTripMeta = async (patch: TripMetaUpdatePayload) => {
     if (isRealMode) {
       if (!data || !canEdit) return;
@@ -584,15 +588,15 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     payload: Omit<ItineraryItem, 'id' | 'createdBy'> & { id?: string }
   ) => {
     if (!currentMember || !role || activeTrip.status !== 'active') return;
+    const target = selectedTrip.items.find(item => item.id === payload.id);
     if (payload.id) {
-      const target = selectedTrip.items.find(item => item.id === payload.id);
       if (!target || !canEditTimelineItem(role, activeTrip.status, target.addedBy, currentMember.id)) return;
       if (target.day !== payload.day) setMapDayFilter(payload.day);
     }
     if (isRealMode) {
       if (!data) return;
       setItemModalState(s => ({ ...s, open: false }));
-      data.saveItem(activeTrip.id, payload, currentMember.id)
+      data.saveItem(activeTrip.id, payload, currentMember.id, target?.day)
         .then(() => showToast(payload.id ? '已更新日程详情' : '已添加景点'))
         .catch(() => showToast('保存景点失败，请稍后重试'));
       return;
@@ -605,7 +609,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           items: sortItineraryItems(
             trip.items.map((it) =>
               it.id === payload.id
-                ? { ...it, ...payload, id: it.id, createdBy: it.createdBy, addedBy: it.addedBy,
+                ? { ...it, ...payload, ...dayMoveFields(payload.day, it.day), id: it.id, createdBy: it.createdBy, addedBy: it.addedBy,
                     pendingNote: payload.confirmed === false ? payload.pendingNote : undefined,
                     wasPending: it.wasPending || it.confirmed === false }
                 : it
@@ -912,7 +916,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
             memos: [...deskMemos, ...pendingTodos(activeTrip.items, activeTrip.members)],
           }}
           searchPreview={itemModalState.open ? itemModalState.initialPlace : undefined}
-          isEditingItem={itemModalState.open && !!canEditStop}
+          isEditingItem={showItemForm}
           role={role}
           currentMember={currentMember}
           onBackToTrips={() => setScreen(isRealMode ? 'TRIPS' : 'P1')}
@@ -961,6 +965,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
               open: true,
               mode: 'add',
               defaultSubmit: 'poll',
+              initialDay: mapDayFilter === 'all' ? 1 : mapDayFilter,
               editingItem: null,
             })
           }
@@ -991,12 +996,11 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
         />
       )}
 
-      {screen === 'P2' && itemModalState.open && (itemModalState.mode === 'add' ? (!isRealMode || activeTrip.status === 'active') : canEditStop) && (
+      {showItemForm && (
         <AddOrEditItemModal
           mode={itemModalState.mode}
-          daysCount={activeTrip.daysCount}
-          destination={activeTrip.destination}
-          existingItems={activeTrip.items.filter(item => !item.cancelled)}
+          trip={activeTrip}
+          currentMember={currentMember}
           initialItem={itemModalState.editingItem}
           initialPlace={itemModalState.initialPlace}
           initialDay={itemModalState.initialDay}

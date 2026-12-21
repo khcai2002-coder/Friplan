@@ -366,6 +366,11 @@ export function TravelDeskWorkspace({
         onSetDayPrimaryItem={onSetDayPrimaryItem}
         memoTarget={memoTarget}
         onOpenMemo={openMemo}
+        onBackToPlanner={day => {
+          handleChangeMapDayFilter(day);
+          setMemoTarget(undefined);
+          setActiveDrawer('planner');
+        }}
         onFocusMapItem={handleFocusItemFromPlannerOrReceipt}
         onOpenNewPoll={onOpenNewPoll}
         onVote={onVote}

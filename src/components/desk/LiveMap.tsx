@@ -423,16 +423,16 @@ export function MapSearch({ onPick, field }: {
     <div role="search" className={field ? 'text-sm' : 'relative flex flex-1 min-w-0 h-11 rounded-full shadow-md bg-[#fffaf0] text-sm'}
       onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) clear(); }}
       onKeyDown={e => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) clear(); }}>
-      <div className={field ? 'flex min-h-11 rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/20 focus-within:border-[#C85A32]' : 'contents'}>
-        <input id={field ? 'item-location' : undefined} aria-label={field ? undefined : '搜索地图地点'}  
-          placeholder={field ? '输入地点或地址' : '搜索地点'} value={query} enterKeyHint="search"  
+      <div className={field ? 'flex min-h-11 border-b border-black/20 focus-within:border-neutral-900' : 'contents'}>
+        <input id={field ? 'item-location' : undefined} aria-label={field ? '搜索地点' : '搜索地图地点'}
+          placeholder="搜索地点" value={query} enterKeyHint="search"
           onKeyDown={e => {  
             if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) {  
               e.preventDefault();  
               submit();  
             }  
           }}  
-          className="pl-4 min-w-0 flex-1 rounded-full text-base lg:text-sm placeholder:text-[#705C4E]"  
+          className={field ? 'min-w-0 flex-1 text-base outline-none' : 'pl-4 min-w-0 flex-1 rounded-full text-base lg:text-sm placeholder:text-[#705C4E]'}
           onChange={e => {  
             if (field) field.onChange(e.target.value);  
             else setMapQuery(e.target.value);  
@@ -440,7 +440,7 @@ export function MapSearch({ onPick, field }: {
             setMessage('');  
             client?.suggest(e.target.value, setResults);  
           }} />  
-        {client && <button type="button" onClick={submit} className="size-11 grid place-items-center" aria-label="搜索地点" onMouseDown={e => e.preventDefault()}><Search size={17} /></button>}
+        {client && <button type="button" onClick={submit} className="size-11 grid place-items-center" aria-label="搜索地点" onMouseDown={e => e.preventDefault()}><Search size={field ? 21 : 17} /></button>}
       </div>
       {(results.length > 0 || message) && (
         <div className={`${field ? '' : 'absolute top-12'} w-full bg-[#fffaf0] rounded-xl shadow-lg max-h-[40dvh] overflow-auto overscroll-contain`}>

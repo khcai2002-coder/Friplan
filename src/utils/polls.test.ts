@@ -1,10 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildAdoptedItem, canChangeAdoptedStop, evaluatePoll, mergeAdoptedItems, presentPoll, restorePoll } from './polls.ts';
+import { buildAdoptedItem, canChangeAdoptedStop, evaluatePoll, mergeAdoptedItems, presentPoll, remainingTimeLabel, restorePoll } from './polls.ts';
 import type { PollVote } from '../types/trip';
 
 const createdAt = Date.UTC(2026, 11, 19);
 const hour = 3600000;
+
+test('countdown switches units below one hour and never shows zero while voting', () => {
+  const poll = { createdAt, status: 'active' } as const;
+  const end = createdAt + 24 * hour;
+  assert.equal(remainingTimeLabel(poll, createdAt + 6 * hour), '剩 18 小时');
+  assert.equal(remainingTimeLabel(poll, end - hour), '剩 1 小时');
+  assert.equal(remainingTimeLabel(poll, end - hour + 1), '剩 59 分钟');
+  assert.equal(remainingTimeLabel(poll, end - 1), '剩 1 分钟');
+  assert.equal(remainingTimeLabel(poll, end), '已结束');
+  for (const status of ['adopted', 'rejected', 'expired'] as const) {
+    assert.equal(remainingTimeLabel({ ...poll, status }, createdAt), '已结束');
+  }
+  assert.equal(remainingTimeLabel({ ...poll, status: 'loading' }, createdAt), '同步中');
+});
 
 for (const [memberCount, yes, no, hours, status] of [
   [4, 2, 0, 1, 'active'],

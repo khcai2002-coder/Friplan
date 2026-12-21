@@ -36,6 +36,7 @@ interface DeskModuleDrawersProps {
   onSetDayPrimaryItem: (day: number, itemId: string) => void;
   memoTarget?: MemoTarget;
   onOpenMemo: (target: MemoTarget) => void;
+  onBackToPlanner: (day: number) => void;
   onFocusMapItem: (itemId: string, day: number) => void;
   onOpenNewPoll: () => void;
   onVote: (pollId: string, choice: 'yes' | 'no') => void;
@@ -137,14 +138,15 @@ export function DeskModuleDrawers(props: DeskModuleDrawersProps) {
     }
   };
 
+  const voting = activeDrawer === 'memo' && props.memoTarget?.kind === 'poll';
   const renderShell = (content: React.ReactNode) => (
     <dialog
       ref={dialog}
-      aria-label={activeDrawer ? drawerConfig[activeDrawer].label : undefined}
+      aria-label={voting ? '投票' : activeDrawer ? drawerConfig[activeDrawer].label : undefined}
       onCancel={event => { event.preventDefault(); shrink(); }}
       data-testid={`desk-drawer-${activeDrawer}`}
       onFocusCapture={handleDrawerFocusCapture}
-      className="fixed inset-0 m-0 size-full max-w-none max-h-none open:flex items-center justify-center p-2 sm:p-5 overflow-clip text-espresso bg-[#49382C]/34 backdrop:bg-transparent"
+      className={`fixed inset-0 m-0 size-full max-w-none max-h-none open:flex items-center justify-center ${voting ? 'p-0' : 'p-2'} sm:p-5 overflow-clip text-espresso bg-[#49382C]/34 backdrop:bg-transparent`}
       onClick={event => { if (event.target === event.currentTarget) shrink(); }}
     >
       {content}

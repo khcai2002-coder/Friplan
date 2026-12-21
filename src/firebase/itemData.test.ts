@@ -1,6 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { itemDocToItem, itemFields, itemToDocData } from './itemData.ts';
+import { dayMoveFields, itemDocToItem, itemFields, itemToDocData } from './itemData.ts';
+
+test('a move drops the old day pin without changing the destination pin or same-day edits', () => {
+  const pinned = itemDocToItem({ id: 's', data: () => ({ day: 1, isDayPrimary: true }) });
+  assert.deepEqual(dayMoveFields(1, 1), { day: 1 });
+  assert.deepEqual(dayMoveFields(2, 1), { day: 2, isDayPrimary: false });
+  const patch = itemFields({ ...pinned, day: 2 }, pinned.day);
+  const moved = itemDocToItem({ id: pinned.id, data: () => ({ isDayPrimary: true, ...patch }) });
+  assert.deepEqual(moved, { ...pinned, day: 2, isDayPrimary: false });
+  assert.equal('isDayPrimary' in itemFields(pinned, pinned.day), false);
+});
 
 test('missing stop fields default to a confirmed, unvisited stop', () => {
   assert.deepEqual(itemDocToItem({ id: 's', data: () => ({}) }), {
