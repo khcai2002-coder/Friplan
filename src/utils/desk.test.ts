@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bottomCards, cornerTransform, deskSelection, pickInitialTripId, shouldShowEmptyDesk } from './desk.ts';
+import { bottomCards, clampPlannerDay, cornerTransform, deskSelection, pickInitialTripId, shouldShowEmptyDesk } from './desk.ts';
+
+test('planner starts at day one from the overview and never flips past either end', () => {
+  assert.equal(clampPlannerDay('all', 4), 1);
+  assert.equal(clampPlannerDay(0, 4), 1);
+  assert.equal(clampPlannerDay(3, 4), 3);
+  assert.equal(clampPlannerDay(5, 4), 4);
+  assert.equal(clampPlannerDay(2, 1), 1);
+});
 
 test('desk entry honors a remembered membership and ignores a stale trip ID', () => {
   const trips = [{ id: 'first', status: 'active' }, { id: 'second', status: 'active' }] as const;

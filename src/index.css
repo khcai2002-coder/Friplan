@@ -237,13 +237,17 @@
   box-shadow: 0 8px 18px rgba(73, 56, 44, 0.12);
 }
 
-/* Brown leather hardcover + cream lined spiral planner notebook */
-.leather-planner-cover {
-  background: linear-gradient(145deg, #987353 0%, #7B5A3F 55%, #684B34 100%);
-  border: 1.5px solid #593E2A;
-  box-shadow:
-    0 14px 30px rgba(61, 43, 30, 0.28),
-    inset 0 1px 0 rgba(255, 240, 218, 0.28);
+/* Metal loops and punched holes across the top of the corner notebook. */
+.planner-notebook::before {
+  content: "";
+  position: absolute;
+  inset: -7px 0 auto 4px;
+  height: 17px;
+  background:
+    radial-gradient(ellipse 4px 8px at 50% 48%, transparent 42%, #756e64 48%, #bfb9af 65%, #494039 84%, transparent 92%),
+    radial-gradient(circle 3px at 50% 75%, #483c31 80%, transparent);
+  background-size: 14px 100%;
+  filter: drop-shadow(1px 1px 1px #49382c55);
 }
 
 .planner-notebook {
@@ -263,6 +267,11 @@
     rgba(73, 56, 44, 0.085) 26px,
     rgba(73, 56, 44, 0.085) 27px
   );
+}
+
+.planner-notes {
+  line-height: 2rem;
+  background: repeating-linear-gradient(transparent 0 calc(2rem - 1px), #26221c26 calc(2rem - 1px) 2rem);
 }
 
 /* Keep credits centered between the two lower cards. */

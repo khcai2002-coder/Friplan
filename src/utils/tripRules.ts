@@ -65,7 +65,7 @@ export function extractTextSegments(description: string): TextSegment[] {
 /**
  * Sorts itinerary items chronologically by day then HH:mm time.
  */
-export function sortItineraryItems(items: ItineraryItem[]): ItineraryItem[] {
+export function sortItineraryItems<T extends Pick<ItineraryItem, 'day' | 'time'>>(items: T[]): T[] {
   return [...items].sort((a, b) => {
     if (a.day !== b.day) return a.day - b.day;
     return a.time.localeCompare(b.time, 'en', { numeric: true });
@@ -398,11 +398,17 @@ export function taskBadgeText(count: number): string {
   return count === 0 ? '' : count > 9 ? '9+' : String(count);
 }
 
-export function getDeskDays(items: ItineraryItem[], daysCount: number, day: number | 'all') {
-  const days = getPlannerDays(items, daysCount);
-  return day === 'all'
-    ? days.map((stops, index) => ({ day: index + 1, stops }))
-    : [{ day, stops: days[day - 1] ?? [] }];
+export function plannerRows(trip: Pick<Trip, 'items' | 'polls'>, day: number) {
+  return sortItineraryItems([
+    ...trip.items.filter(item => item.day === day),
+    ...trip.polls.filter(poll => poll.day === day && poll.status === 'active'),
+  ]);
+}
+
+/** The planner, map detail and overview all receive one day's chronological rows. */
+export function dayPrimary(rows: (ItineraryItem | PollProposal)[]): ItineraryItem | undefined {
+  const stops = rows.filter((row): row is ItineraryItem => !('proposerId' in row) && !row.cancelled);
+  return stops.find(stop => stop.isDayPrimary) ?? stops[0];
 }
 
 /** Include every stop, even when another stop represents its day on the map. */
@@ -442,7 +448,7 @@ export function getMapDisplayItems(
   const sortedDays = Array.from(daysMap.keys()).sort((a, b) => a - b);
   for (const day of sortedDays) {
     const dayItems = daysMap.get(day)!;
-    const primary = dayItems.find((it) => it.isDayPrimary) ?? dayItems[0];
+    const primary = dayPrimary(dayItems);
     if (primary) anchors.push(primary);
   }
   return anchors;

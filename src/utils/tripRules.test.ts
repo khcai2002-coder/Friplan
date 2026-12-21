@@ -16,7 +16,6 @@ import {
   formatPublicMemoProgress,
   getMajorityThreshold,
   getMapDisplayItems,
-  getDeskDays,
   getDeskPolls,
   countMyOpenTasks,
   taskBadgeText,
@@ -24,6 +23,8 @@ import {
   getPublicMemoDoneMembers,
   getTimelineProgress,
   dayPrimaryChanges,
+  dayPrimary,
+  plannerRows,
   nextCompletion,
   getReceiptPage,
   receiptPages,
@@ -365,6 +366,35 @@ test('getMapDisplayItems returns primary/first stop per day in all-days mode and
   );
 });
 
+test('planner interleaves active polls, even after voting, without using them as default pins', () => {
+  const poll = { ...sampleTrip.polls[0], day: 1, time: '08:00' };
+  const cancelled = { ...sampleTrip.items[0], id: 'cancelled', time: '07:00', cancelled: true, isDayPrimary: true };
+  const adopted = { ...sampleTrip.items[1], fromPollId: 'adopted' };
+  const pending = { ...sampleTrip.items[0], confirmed: false };
+  const trip = {
+    items: [adopted, pending, cancelled],
+    polls: [poll, { ...poll, id: 'adopted', status: 'adopted' as const }, { ...poll, id: 'later', day: 2 }],
+  };
+  const rows = plannerRows(trip, 1);
+  assert.deepEqual(rows, [cancelled, poll, pending, adopted]);
+  assert.equal(dayPrimary(rows), pending);
+  assert.equal(dayPrimary(plannerRows(trip, 2)), undefined);
+  assert.deepEqual(plannerRows(trip, 3), []);
+});
+
+test('changing a pin clears all old flags for the day and the notebook agrees with the overview', () => {
+  const old = sampleTrip.items.map(item => ({ ...item, isDayPrimary: true }));
+  const target = { ...old[0], id: 'new', time: '15:00', isDayPrimary: false };
+  const other = { ...old[0], id: 'other', day: 2 };
+  const trip = { ...sampleTrip, items: [other, target, ...old] };
+  assert.equal(dayPrimary(plannerRows(trip, 1)), old[0]);
+  const changes = dayPrimaryChanges(trip, target, 'organizer', 'u1')!;
+  assert.equal(changes.length, 3);
+  const items = trip.items.map(item => ({ ...item, ...changes.find(c => c.id === item.id) }));
+  assert.deepEqual(items.filter(item => item.isDayPrimary).map(item => item.id), ['other', 'new']);
+  assert.equal(dayPrimary(plannerRows({ ...trip, items }, 1)), getMapDisplayItems(items, 'all')[0]);
+});
+
 test('computeMapCameraFocus bounds a single point or a cluster in longitude, latitude order', () => {
   assert.equal(computeMapCameraFocus([]), null);
   assert.deepEqual(computeMapCameraFocus([sampleTrip.items[0]]), [
@@ -568,14 +598,12 @@ test('receipt totals round half up after summing each currency in cents', () => 
     { currency: 'JPY', total: 2000, perPerson: 500 });
 });
 
-test('desk preserves day numbers, free stops and empty days, and restores every stop on all days', () => {
+test('the notebook lists just the shown day, including free stops and empty days', () => {
   const free = { ...sampleTrip.items[0], id: 'free', day: 2, costAmount: 0 };
-  const items = [free, ...sampleTrip.items];
-  assert.deepEqual(getDeskDays(items, 3, 2), [{ day: 2, stops: [free] }]);
-  assert.deepEqual(getDeskDays(items, 3, 3), [{ day: 3, stops: [] }]);
-  assert.deepEqual(getDeskDays(items, 3, 'all'), [
-    { day: 1, stops: sampleTrip.items }, { day: 2, stops: [free] }, { day: 3, stops: [] },
-  ]);
+  const trip = { items: [free, ...sampleTrip.items], polls: [] };
+  assert.deepEqual(plannerRows(trip, 1), sampleTrip.items);
+  assert.deepEqual(plannerRows(trip, 2), [free]);
+  assert.deepEqual(plannerRows(trip, 3), []);
 });
 
 test('desk receipt recalculates each currency and split for the selected day', () => {

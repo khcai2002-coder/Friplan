@@ -9,6 +9,7 @@ import { MemoDrawer } from './drawers/MemoDrawer';
 import { PlannerDrawer } from './drawers/PlannerDrawer';
 
 export type DeskDrawerType = 'boarding' | 'receipt' | 'memo' | 'planner' | null;
+export type MemoTarget = { kind: 'pending' | 'poll'; id: string };
 
 interface DeskModuleDrawersProps {
   activeDrawer: DeskDrawerType;
@@ -33,7 +34,8 @@ interface DeskModuleDrawersProps {
   onCancelProposal: (item: ItineraryItem) => void;
   onDeleteItem: (itemId: string) => void;
   onSetDayPrimaryItem: (day: number, itemId: string) => void;
-  onUpdateDailyNote: (day: number, note: string) => void;
+  memoTarget?: MemoTarget;
+  onOpenMemo: (target: MemoTarget) => void;
   onFocusMapItem: (itemId: string, day: number) => void;
   onOpenNewPoll: () => void;
   onVote: (pollId: string, choice: 'yes' | 'no') => void;
@@ -71,7 +73,7 @@ const drawerConfig = {
   },
   planner: {
     label: '螺旋笔记本',
-    closeClassName: 'min-h-[36px] min-w-[36px] rounded-xl bg-[#FBF7EE] border border-[#D8C4A4] text-[#49382C] hover:border-[#B85E47] flex items-center justify-center cursor-pointer shrink-0',
+    closeClassName: 'ml-auto size-11 rounded-full bg-black/5 hover:bg-black/10 grid place-items-center cursor-pointer shrink-0 [&>svg]:size-5',
   },
 };
 

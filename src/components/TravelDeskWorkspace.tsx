@@ -9,7 +9,7 @@ import type {
   UserRole,
 } from '../types/trip';
 import { isMobileKeyboardViewport } from '../utils/placeSearch';
-import { deskSelection } from '../utils/desk';
+import { clampPlannerDay, deskSelection } from '../utils/desk';
 import { DeskHeader } from './desk/DeskHeader';
 import { DeskObjects } from './desk/DeskObjects';
 import {
@@ -20,6 +20,7 @@ import {
 import {
   DeskModuleDrawers,
   type DeskDrawerType,
+  type MemoTarget,
 } from './desk/DeskModuleDrawers';
 
 export interface TripMetaUpdatePayload {
@@ -69,7 +70,6 @@ interface TravelDeskWorkspaceProps {
   onCancelProposal: (item: ItineraryItem) => void;
   onDeleteItem: (itemId: string) => void;
   onSetDayPrimaryItem: (day: number, itemId: string) => void;
-  onUpdateDailyNote: (day: number, note: string) => void;
   onOpenNewPoll: () => void;
   onVote: (pollId: string, choice: 'yes' | 'no') => void;
   onAddComment: (pollId: string, content: string) => void;
@@ -138,7 +138,6 @@ export function TravelDeskWorkspace({
   onCancelProposal,
   onDeleteItem,
   onSetDayPrimaryItem,
-  onUpdateDailyNote,
   onOpenNewPoll,
   onVote,
   onAddComment,
@@ -147,10 +146,13 @@ export function TravelDeskWorkspace({
   onDeleteMemo,
 }: TravelDeskWorkspaceProps) {
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
-  const { availableDays, day: mapDayFilter } = useMemo(
-    () => deskSelection(trip.daysCount, trip.items, requestedDay),
-    [trip.daysCount, trip.items, requestedDay]
+  const [activeDrawer, setActiveDrawer] = useState<DeskDrawerType>(null);
+  const [memoTarget, setMemoTarget] = useState<MemoTarget>();
+  const { availableDays, day } = useMemo(
+    () => deskSelection(trip.daysCount, [...trip.items, ...trip.polls.filter(p => p.status === 'active')], requestedDay),
+    [trip.daysCount, trip.items, trip.polls, requestedDay]
   );
+  const mapDayFilter = activeDrawer === 'planner' ? clampPlannerDay(requestedDay, availableDays.length) : day;
   useEffect(() => {
     if (requestedDay !== mapDayFilter) {
       setMapDayFilter(mapDayFilter);
@@ -160,7 +162,6 @@ export function TravelDeskWorkspace({
 
   const desktop = useDesktop();
 
-  const [activeDrawer, setActiveDrawer] = useState<DeskDrawerType>(null);
   const [isMobileInputFocused, setIsMobileInputFocused] = useState(false);
   const [isKeyboardViewportOpen, setIsKeyboardViewportOpen] = useState(false);
 
@@ -272,6 +273,11 @@ export function TravelDeskWorkspace({
     setActiveDrawer(null);
   };
 
+  const openMemo = (target: MemoTarget) => {
+    setMemoTarget(target);
+    setActiveDrawer('memo');
+  };
+
   const handleFocusItemFromPlannerOrReceipt = (itemId: string, day: number) => {
     setMapDayFilter(day);
     setSelectedItemId(itemId);
@@ -304,10 +310,10 @@ export function TravelDeskWorkspace({
             selectedItemId={selectedItemId}
             onSelectItem={setSelectedItemId}
             onDeleteItem={onDeleteItem}
-            onConfirmItem={onConfirmItem}
+            onSetDayPrimaryItem={onSetDayPrimaryItem}
             onEditItem={onEditItem}
             onCancelProposal={onCancelProposal}
-            onOpenMemoFromMap={() => setActiveDrawer('memo')}
+            onOpenMemo={openMemo}
             searchPreview={searchPreview}
             onSelectSearchPlace={trip.status === 'locked' ? undefined : place => {
               setSelectedItemId(null);
@@ -324,7 +330,13 @@ export function TravelDeskWorkspace({
           activeDrawer={activeDrawer}
           desktop={desktop}
           hidden={!desktop && hideMobileCards}
-          onOpen={setActiveDrawer}
+          lastDay={availableDays.length}
+          onChangeDay={handleChangeMapDayFilter}
+          onOpen={drawer => {
+            setMemoTarget(undefined);
+            if (drawer === 'planner') setSelectedItemId(null);
+            setActiveDrawer(drawer);
+          }}
         />
       </main>
 
@@ -352,7 +364,8 @@ export function TravelDeskWorkspace({
         onCancelProposal={onCancelProposal}
         onDeleteItem={onDeleteItem}
         onSetDayPrimaryItem={onSetDayPrimaryItem}
-        onUpdateDailyNote={onUpdateDailyNote}
+        memoTarget={memoTarget}
+        onOpenMemo={openMemo}
         onFocusMapItem={handleFocusItemFromPlannerOrReceipt}
         onOpenNewPoll={onOpenNewPoll}
         onVote={onVote}

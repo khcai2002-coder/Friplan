@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { formatCurrencyAmount, getMajorityThreshold } from '../../../utils/tripRules';
+import React, { useEffect, useRef, useState } from 'react';
+import { canEditTimelineItem, formatCurrencyAmount, getMajorityThreshold } from '../../../utils/tripRules';
 import { CheckCircle2, Clock, MessageCircle, Send, ThumbsDown, ThumbsUp, Vote } from 'lucide-react';
 import { formatReminder, isReminderOverdue, reminderTimestamp } from '../../../utils/reminder';
 import { Check, EyeOff, Plus, Trash2, UserCheck, Users } from 'lucide-react';
@@ -38,6 +38,10 @@ function MemoReminder({ value }: { value: string }) {
 export function MemoDrawer({
   shell,
   trip,
+  role,
+  memoTarget,
+  onConfirmItem,
+  onEditItem,
   currentMember,
   onFocusMapItem,
   onClose,
@@ -49,6 +53,16 @@ export function MemoDrawer({
   onDeleteMemo,
 }: DrawerProps) {
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
+  const target = useRef<HTMLElement | null>(null);
+  const visible = !!shell;
+  useEffect(() => {
+    if (!visible || !target.current) return;
+    const row = target.current;
+    if (row instanceof HTMLDetailsElement) row.open = true;
+    row.focus({ preventScroll: true });
+    // Long discussions can put the vote buttons far above the middle of a card.
+    row.scrollIntoView({ block: memoTarget?.kind === 'poll' ? 'start' : 'center' });
+  }, [visible, memoTarget]);
 
   // Memo add bar states
   const [newMemoScope, setNewMemoScope] = useState<'public' | 'private'>('public');
@@ -100,9 +114,12 @@ export function MemoDrawer({
     const { sourceItemId, stopDetails } = memo;
     if (memo.derived && sourceItemId && stopDetails) {
       const { day, time, location, pendingNote } = stopDetails;
+      const highlighted = memoTarget?.kind === 'pending' && memoTarget.id === sourceItemId;
+      const stop = !complete && trip.items.find(item => item.id === sourceItemId);
       return (
         <details key={memo.id} data-testid={`memo-drawer-row-${memo.id}`}
-          className="rounded-lg p-1.5 text-xs text-[#49382C] break-words open:bg-[#FBF7EE]/60">
+          ref={highlighted ? node => { target.current = node; } : undefined} tabIndex={-1}
+          className={`rounded-lg p-1.5 text-xs text-[#49382C] break-words open:bg-[#FBF7EE]/60 ${highlighted ? 'ring-2 ring-amber-600' : ''}`}>
           <summary className="min-h-11 cursor-pointer font-semibold">
             <span className={complete ? 'line-through text-[#5A6D55]' : ''}>{memo.text}</span>
             <span data-testid={`memo-drawer-progress-${memo.id}`}
@@ -111,6 +128,10 @@ export function MemoDrawer({
           <div className="space-y-1 leading-relaxed">
             {!complete && <p>要确认：{pendingNote || '未填写'}</p>}
             <p>第 {day} 天 · {time || '时间待定'} · {location || '地点待定'}</p>
+            {stop && canEditTimelineItem(role, trip.status, stop.addedBy, currentMember.id) && <>
+              <button type="button" className="min-h-11 px-2 font-bold cursor-pointer" onClick={() => onConfirmItem(stop)}>确认景点</button>
+              <button type="button" className="min-h-11 px-2 cursor-pointer" onClick={() => onEditItem(stop)}>编辑</button>
+            </>}
             <button type="button" className="min-h-11 px-3 rounded-lg bg-[#49382C] text-[#FBF7EE] cursor-pointer"
               onClick={() => {
                 onFocusMapItem(sourceItemId, day);
@@ -268,12 +289,14 @@ export function MemoDrawer({
               Math.round((yesCount / majorityThreshold) * 100)
             );
             const draft = commentDrafts[poll.id] ?? '';
+            const highlighted = memoTarget?.kind === 'poll' && memoTarget.id === poll.id;
 
             return (
               <article
                 key={poll.id}
                 data-testid={`poll-card-${poll.id}`}
-                className="rounded-xl bg-[#FBF7EE] border border-[#D8C4A4] p-4 space-y-3 shadow-xs"
+                ref={highlighted ? node => { target.current = node; } : undefined} tabIndex={-1}
+                className={`rounded-xl bg-[#FBF7EE] border border-[#D8C4A4] p-4 space-y-3 shadow-xs ${highlighted ? 'ring-2 ring-blue-500' : ''}`}
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>

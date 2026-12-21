@@ -59,7 +59,10 @@ function normalizeTripData(trip: SavedTrip): Trip {
     ...trip,
     items: (trip.items ?? []).map(item => {
       const fromPollId = seededPolls.get(item.id);
-      return fromPollId ? { ...item, id: `poll-${fromPollId}`, fromPollId } : item;
+      if (fromPollId) return { ...item, id: `poll-${fromPollId}`, fromPollId };
+      if (item.fromPollId || item.addedBy) return item;
+      // Legacy demo stops only saved the adder's display name.
+      return { ...item, addedBy: trip.members.find(m => m.name === item.createdBy)?.id };
     }),
     polls: (trip.polls ?? []).map(poll => restorePoll(poll, trip.members.length, now)),
     memos: (trip.memos ?? []).map((memo) => {
@@ -418,6 +421,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           currency: 'CNY',
           ...center,
           category: '餐饮',
+          addedBy: currentMember.id,
           createdBy: currentMember.name,
         },
       ] : [],
@@ -663,8 +667,8 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
 
   const handleDeleteItem = (itemId: string) => {
     const target = selectedTrip.items.find(item => item.id === itemId);
-    if (!target || target.fromPollId || !role || !currentMember ||
-        !canEditTimelineItem(role, activeTrip.status, target.addedBy, currentMember.id)) return;
+    if (!target || target.fromPollId || !currentMember || target.addedBy !== currentMember.id ||
+        activeTrip.status !== 'active') return;
     if (isRealMode) {
       if (!data) return;
       data.deleteItem(activeTrip.id, itemId)
@@ -700,17 +704,6 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       ),
     }));
     showToast(success);
-  };
-
-  const handleUpdateDailyNote = (day: number, note: string) => {
-    if (activeTrip.status === 'locked') return;
-    updateActiveTrip((trip) => ({
-      ...trip,
-      dailyNotes: {
-        ...(trip.dailyNotes ?? {}),
-        [day]: note,
-      },
-    }));
   };
 
   const handleVote = (pollId: string, choice: 'yes' | 'no') => {
@@ -963,7 +956,6 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           onCancelProposal={item => handlePollChange(item, { kind: 'cancel' })}
           onDeleteItem={handleDeleteItem}
           onSetDayPrimaryItem={handleSetDayPrimaryItem}
-          onUpdateDailyNote={handleUpdateDailyNote}
           onOpenNewPoll={() =>
             setItemModalState({
               open: true,
@@ -1010,7 +1002,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           initialDay={itemModalState.initialDay}
           defaultSubmissionMode={itemModalState.defaultSubmit}
           onClose={() => setItemModalState((s) => ({ ...s, open: false }))}
-          onDeleteItem={editingItem && !editingItem.fromPollId && canEditStop ? () => {
+          onDeleteItem={editingItem && !editingItem.fromPollId && canEditStop && editingItem.addedBy === currentMember?.id ? () => {
             setItemModalState(s => ({ ...s, open: false }));
             handleDeleteItem(editingItem.id);
           } : undefined}

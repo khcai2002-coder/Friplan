@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { GeoJSONSource, Map as LibreMap, Marker } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { StopRow } from './StopRow';
+import type { MemoTarget } from './DeskModuleDrawers';
 import { RouteDiagram } from './RouteDiagram';
 import { pinZIndex, shouldShowDiagram } from '../../utils/routeDiagram';
 import { CalendarDays, ExternalLink, Minus, Plus, RotateCcw, Search, X } from 'lucide-react';
@@ -14,7 +15,7 @@ import { isRealMode } from '../../firebase/config';
 import { createSearchClient, readSearchConfig } from '../../search/client';
 import type { Place } from '../../search/providers';
 import {
-  buildGoogleMapsDirectionsUrl, computeMapCameraFocus, getMapDisplayItems, routeStops,
+  buildGoogleMapsDirectionsUrl, computeMapCameraFocus, dayPrimary, getMapDisplayItems, routeStops,
 } from '../../utils/tripRules';
 import { CategorySticker } from '../ItineraryIcons';
 
@@ -29,10 +30,10 @@ interface LiveMapProps {
   selectedItemId: string | null;
   onSelectItem: (itemId: string | null) => void;
   onDeleteItem: (itemId: string) => void;
-  onConfirmItem: (item: ItineraryItem) => void;
+  onSetDayPrimaryItem: (day: number, itemId: string) => void;
   onEditItem: (item: ItineraryItem) => void;
   onCancelProposal: (item: ItineraryItem) => void;
-  onOpenMemoFromMap?: () => void;
+  onOpenMemo: (target: MemoTarget) => void;
   searchPreview?: Place;
   onSelectSearchPlace?: (place: Place) => void;
   availableDays: number[];
@@ -210,7 +211,7 @@ export function LocationPicker({ point, zoom, onPick }: {
 
 export function LiveMap({
   trip, role, memberId, mapDayFilter, onChangeMapDayFilter, selectedItemId, onSelectItem,
-  onDeleteItem, onConfirmItem, onEditItem, onCancelProposal, onOpenMemoFromMap, searchPreview, onSelectSearchPlace, availableDays, variant,
+  onDeleteItem, onSetDayPrimaryItem, onEditItem, onCancelProposal, onOpenMemo, searchPreview, onSelectSearchPlace, availableDays, variant,
 }: LiveMapProps) {
   const { container, engine, diagram } = usePaperMap(true);
   const note = useRef<HTMLDivElement>(null);
@@ -312,7 +313,7 @@ export function LiveMap({
     <section aria-label="行程地图" className="relative w-full h-full overflow-hidden bg-[#f3e9d2] text-[#49382c]">
       <div ref={container} inert={diagram} className="live-map desk-map isolate w-full h-full"
         style={{ visibility: diagram ? 'hidden' : undefined }} />
-      {diagram && <RouteDiagram stops={stops} selected={selected} desktop={desktop} onPick={stop => {
+      {diagram && <RouteDiagram stops={displayed} selected={selected} desktop={desktop} onPick={stop => {
         if (overview) onChangeMapDayFilter(stop.day);
         onSelectItem(stop.id);
       }} />}
@@ -326,7 +327,7 @@ export function LiveMap({
             aria-label={`${label} Day ${item.day} · ${item.title}${tentative ? ' 待定' : ''}`}
             data-testid={`map-marker-${idx + 1}`} data-day={item.day}
             onClick={() => {
-              if (poll) onOpenMemoFromMap?.();
+              if (poll) onOpenMemo({ kind: 'poll', id: item.id });
               else if (overview) onChangeMapDayFilter(item.day);
               else onSelectItem(active ? null : item.id);
             }}
@@ -367,12 +368,12 @@ export function LiveMap({
           className="absolute -translate-x-1/2 -translate-y-full flex flex-col w-[calc(100%-24px)] max-w-[344px] rounded-xl shadow-xl bg-[#fffaf0] px-3 text-xs border-b-2 border-terracotta-dark">
           <span aria-hidden className="absolute top-full left-1/2 -translate-x-1/2 border-x-[11px] border-x-transparent border-t-[16px] border-t-terracotta-dark" />
           <div className="overflow-y-auto overscroll-contain">
-            <StopRow item={selected} trip={trip} role={role} memberId={memberId}
-              onConfirmItem={onConfirmItem} onDeleteItem={onDeleteItem} onEditItem={onEditItem} onCancelProposal={onCancelProposal}>
-              <button className="grid size-11 shrink-0 place-items-center cursor-pointer" aria-label="关闭地点详情便签" onClick={() => onSelectItem(null)}><X size={18} /></button>
-            </StopRow>
+            <StopRow item={selected} trip={trip} role={role} memberId={memberId} primary={selected === dayPrimary(stops)}
+              onSetDayPrimaryItem={onSetDayPrimaryItem} onOpenMemo={onOpenMemo}
+              onDeleteItem={onDeleteItem} onEditItem={onEditItem} onCancelProposal={onCancelProposal} />
           </div>
           <div className="flex shrink-0 gap-2 items-center font-bold border-t border-dashed border-espresso/30">
+            <button className="grid size-11 shrink-0 place-items-center cursor-pointer" aria-label="关闭地点详情便签" onClick={() => onSelectItem(null)}><X size={18} /></button>
             <a className="inline-flex min-h-11 min-w-11 items-center gap-1 ml-auto text-[#983f2a]" target="_blank" rel="noopener noreferrer"
               href={`https://www.google.com/maps/search/?api=1&query=${selected.lat},${selected.lng}`}>打开 Google 地图 <ExternalLink size={13} /></a>
           </div>

@@ -1,8 +1,9 @@
 import { NotebookPen, Plane, Plus, ReceiptText, StickyNote } from 'lucide-react';
 import type { Member, Trip } from '../../types/trip';
-import { bottomCards } from '../../utils/desk';
+import { bottomCards, clampPlannerDay } from '../../utils/desk';
+import { usePlannerNavigation } from './PlannerNavigation';
 import {
-  countMyOpenTasks, formatCurrencyAmount, getDeskDays, getReceiptPage, taskBadgeText,
+  countMyOpenTasks, formatCurrencyAmount, plannerRows, getReceiptPage, taskBadgeText,
 } from '../../utils/tripRules';
 import { ownerIds, isMemoTickedByMember } from '../../utils/todos';
 import { formatBoardingPassDate, generateBarcodeBars, getTicketCountryMeta } from '../../utils/tripTicketMeta';
@@ -11,6 +12,8 @@ import type { DeskDrawerType } from './DeskModuleDrawers';
 interface DeskObjectsProps {
   trip: Trip;
   mapDayFilter: number | 'all';
+  lastDay: number;
+  onChangeDay: (day: number) => void;
   currentMember: Member;
   desktop: boolean;
   hidden: boolean;
@@ -56,16 +59,6 @@ function tripDetails({ trip, mapDayFilter, currentMember, desktop }: DeskObjects
         {desktop && <span className="truncate w-full">{memos[0]?.text || '暂无公开待办'}</span>}
       </>
     ),
-    planner: (
-      <>
-        <span>{scope}</span>
-        {desktop && getDeskDays(trip.items, trip.daysCount, mapDayFilter).flatMap(d => d.stops).slice(0, 2).map(stop => (
-          <span key={stop.id} className={`w-full truncate ${stop.cancelled ? 'line-through' : ''}`}>
-            {stop.time} {stop.title}
-          </span>
-        ))}
-      </>
-    ),
     receipt: (
       <>
         <span aria-hidden className="receipt-jagged-top absolute inset-x-0 -top-1.5" />
@@ -78,6 +71,32 @@ function tripDetails({ trip, mapDayFilter, currentMember, desktop }: DeskObjects
   };
 }
 
+function PlannerCard({ trip, desktop, lastDay, mapDayFilter, activeDrawer, onChangeDay, onOpen }: DeskObjectsProps) {
+  const day = clampPlannerDay(mapDayFilter, lastDay);
+  const { gestures, arrow } = usePlannerNavigation(day, lastDay, onChangeDay);
+  return (
+    <div {...gestures} id="desk-card-planner"
+      className={`absolute isolate pointer-events-auto touch-pan-y select-none w-16 h-21 lg:w-44 lg:h-30 text-espresso ${bottomCards.planner.position} ${activeDrawer === 'planner' ? 'opacity-0' : ''}`}>
+      <span aria-hidden className={`absolute inset-y-0 w-[110%] -z-10 ${bottomCards.planner.paper}`} />
+      <button type="button" aria-haspopup="dialog" onClick={() => onOpen('planner')}
+        data-testid={desktop ? 'desk-object-planner' : 'mobile-edge-planner'}
+        className="flex size-full cursor-pointer flex-col items-center justify-center px-1 pb-7 pt-2 lg:px-3 lg:pb-0">
+        <span className="font-serif text-xs font-bold lg:text-lg">日程</span>
+        <span className="font-bold text-xs lg:text-base">DAY {day}</span>
+        {desktop && plannerRows(trip, day).slice(0, 2).map(stop => (
+          <span key={('proposerId' in stop ? 'poll:' : 'stop:') + stop.id}
+            className={`w-full truncate text-sm ${'cancelled' in stop && stop.cancelled ? 'line-through' : ''}`}>
+            {stop.time} {stop.title}
+          </span>
+        ))}
+      </button>
+      <div className="pointer-events-none absolute inset-x-1 bottom-0 flex justify-between lg:bottom-auto lg:top-7 [&>button]:pointer-events-auto">
+        {arrow(-1, true)}{arrow(1, true)}
+      </div>
+    </div>
+  );
+}
+
 export function DeskObjects(props: DeskObjectsProps | { desktop: boolean; onCreate: () => void }) {
   const { desktop } = props;
   const empty = 'onCreate' in props;
@@ -85,7 +104,6 @@ export function DeskObjects(props: DeskObjectsProps | { desktop: boolean; onCrea
   const details = empty ? {
     boarding: <span lang="en" className="whitespace-nowrap">Add trip</span>,
     memo: '暂无待办',
-    planner: '暂无日程',
     receipt: '暂无预算',
   } : tripDetails(props);
   const objects = [
@@ -105,7 +123,9 @@ export function DeskObjects(props: DeskObjectsProps | { desktop: boolean; onCrea
     <nav aria-label="旅行工具" aria-hidden={hidden} data-deck-hidden={hidden}
       data-testid={desktop ? 'desktop-objects' : 'mobile-objects'}
       className={`absolute inset-0 overflow-clip pointer-events-none ${hidden ? 'invisible' : ''}`}>
-      {objects.map(({ id, label, icon: Icon, position, paper }) => (
+      {objects.map(({ id, label, icon: Icon, position, paper }) => id === 'planner' && !empty ? (
+        <PlannerCard key={id} {...props} />
+      ) : (
         <button key={id} type="button" id={`desk-card-${id}`} aria-haspopup={!empty || id === 'boarding' ? 'dialog' : undefined}
           aria-label={empty && id === 'boarding' ? '新增行程 / Add trip' : undefined}
           disabled={empty && id !== 'boarding'}
@@ -118,7 +138,7 @@ export function DeskObjects(props: DeskObjectsProps | { desktop: boolean; onCrea
           <span className={`flex flex-col lg:flex-row items-center gap-1 font-serif font-bold ${empty ? 'text-[11px]' : 'text-[13px]'} lg:text-lg`}>
             <Icon aria-hidden className="size-5 text-terracotta-dark" />{label}
           </span>
-          {details[id]}
+          {id === 'planner' ? '暂无日程' : details[id]}
         </button>
       ))}
     </nav>

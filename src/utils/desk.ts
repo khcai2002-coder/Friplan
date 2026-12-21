@@ -23,6 +23,10 @@ export const bottomCards = {
   planner: { position: 'right-0 bottom-3 -rotate-3', paper: 'left-0 planner-notebook planner-ruled-lines rounded-l-xl' },
 } as const;
 
+export function clampPlannerDay(day: number | 'all', lastDay: number) {
+  return Math.max(1, Math.min(day === 'all' ? 1 : day, lastDay));
+}
+
 export function deskSelection(daysCount: number, stops: { day: number }[], selected: number | 'all') {
   // A shortened trip can still have stops beyond its new end date.
   const count = Math.max(1, daysCount, ...stops.map(stop => stop.day));
