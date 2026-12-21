@@ -296,10 +296,17 @@
 }
 
 .map-sticker-pin {
+  width: 72px;
+  height: 72px;
   background: transparent;
   border: 0;
   filter: drop-shadow(0 2px 3px rgb(73 56 44 / 32%));
   transition: filter 160ms ease, opacity 160ms ease;
+}
+
+.map-sticker-pin img {
+  width: 54px;
+  height: 54px;
 }
 
 .map-sticker-pin--pending {

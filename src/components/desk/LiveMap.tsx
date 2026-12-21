@@ -5,7 +5,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { ConfirmChip, StampButton } from './StampButton';
 import { AdoptedActions, AdoptedTag } from './AdoptedStop';
 import { RouteDiagram } from './RouteDiagram';
-import { shouldShowDiagram } from '../../utils/routeDiagram';
+import { pinZIndex, shouldShowDiagram } from '../../utils/routeDiagram';
 import { Clock, ExternalLink, MapPin, Minus, Plus, RotateCcw, Search, Wallet, X } from 'lucide-react';
 import { getDestinationPreset } from '../../data/destinations';
 import { splitDestination } from '../../utils/tripTicketMeta';
@@ -43,7 +43,7 @@ interface LiveMapProps {
 type Engine = { map: LibreMap; Marker: typeof Marker };
 type Stop = Pick<ItineraryItem, 'lat' | 'lng'>;
 const position = ({ lng, lat }: Stop): [number, number] => [lng, lat];
-const NOTE_OFFSET = 35; // Sticker radius plus the triangular pointer
+const NOTE_OFFSET = 52; // Sticker radius plus the triangular pointer
 
 function fitStops(map: LibreMap, stops: Stop[], desktop: boolean, preset?: ReturnType<typeof getDestinationPreset>, selected?: ItineraryItem) {
   const { clientHeight: height, clientWidth: width } = map.getContainer();
@@ -63,7 +63,7 @@ function fitStops(map: LibreMap, stops: Stop[], desktop: boolean, preset?: Retur
     map.jumpTo({ center: bounds[0], zoom: 15.5, padding: { top: 0, bottom: 0, left: 0, right: 0 } });
     return;
   }
-  const side = Math.min(desktop ? 320 : 38, width * 0.4);
+  const side = Math.min(desktop ? 320 : 42, width * 0.4);
   map.fitBounds(bounds, {
     padding: {
       top: Math.min(104, height * 0.26), bottom: Math.min(120, height * 0.35),
@@ -71,27 +71,6 @@ function fitStops(map: LibreMap, stops: Stop[], desktop: boolean, preset?: Retur
     },
     absolutePadding: true, maxZoom: 15.5, duration: 0,
   });
-}
-
-// Keep crowded stickers tappable while their stems stay anchored at the real stops.
-function spaceStickers(map: LibreMap, markers: Marker[], desktop: boolean) {
-  const used: { x: number; y: number }[] = [];
-  const { clientHeight: height, clientWidth: width } = map.getContainer();
-  const offsets = [[0, 0], [0, -56], [0, 56], [-60, 0], [60, 0], [-60, -56], [60, -56], [0, -112]];
-  for (const marker of markers) {
-    const { x, y } = map.project(marker.getLngLat());
-    const [dx, dy] = offsets.find(([a, b]) =>
-      (!a || (x + a >= (desktop ? 310 : 32) && x + a <= width - (desktop ? 310 : 32))) &&
-      (!b || (y + b >= 90 && y + b < height - 115)) &&
-      used.every(p => Math.abs(p.x - x - a) >= 54 || Math.abs(p.y - y - b) >= 50)
-    ) ?? offsets[0];
-    used.push({ x: x + dx, y: y + dy });
-    const el = marker.getElement();
-    el.style.zIndex = dx || dy ? '0' : '1';
-    el.style.setProperty('--shift', `translate(${dx}px, ${dy}px)`);
-    el.style.setProperty('--stem', Math.hypot(dx, dy) + 'px');
-    el.style.setProperty('--angle', Math.atan2(dy, dx) + 'rad');
-  }
 }
 
 const paperStyle = import.meta.env.BASE_URL + 'map-style/paper.json';
@@ -182,7 +161,7 @@ function usePreviewPin(engine: Engine | undefined, point?: Stop) {
   useEffect(() => {
     if (!engine || !point) return;
     const marker = new engine.Marker({ color: '#b44829' }).setLngLat(position(point)).addTo(engine.map);
-    marker.getElement().style.zIndex = '2';
+    marker.getElement().style.zIndex = '2147483647';
     return () => { marker.remove(); };
   }, [engine, point]);
 }
@@ -293,23 +272,20 @@ export function LiveMap({
     const { map, Marker } = engine;
     const markers = pins.map(({ item, element }) =>
       new Marker({ element, className: 'pointer-events-none' }).setLngLat(position(item)).addTo(map));
-    // Reserve the exact coordinate for the selected sticker before spacing its neighbours.
-    const active = pins.findIndex(pin => pin.item === selected);
-    if (active > 0) markers.unshift(...markers.splice(active, 1));
-    const arrange = () => spaceStickers(map, markers, desktop);
-    arrange();
-    map.on('moveend', arrange);
-    return () => {
-      map.off('moveend', arrange);
-      markers.forEach(marker => marker.remove());
-    };
-  }, [engine, pins, desktop, selected]);
+    return () => markers.forEach(marker => marker.remove());
+  }, [engine, pins]);
+
+  useLayoutEffect(() => {
+    pins.forEach(({ item, element }, index) => {
+      element.style.zIndex = String(pinZIndex(index, pins.length, item === selected));
+    });
+  }, [pins, selected]);
 
   return (
     <section aria-label="行程地图" className="relative w-full h-full overflow-hidden bg-[#f3e9d2] text-[#49382c]">
       <div ref={container} inert={diagram} className="live-map isolate w-full h-full"
         style={{ visibility: diagram ? 'hidden' : undefined }} />
-      {diagram && <RouteDiagram stops={stops} desktop={desktop} onPick={stop => {
+      {diagram && <RouteDiagram stops={stops} selected={selected} desktop={desktop} onPick={stop => {
         if (overview) onChangeMapDayFilter(stop.day);
         onSelectItem(stop.id);
       }} />}
@@ -318,9 +294,7 @@ export function LiveMap({
         const tentative = poll || item.confirmed === false;
         const active = selected?.id === item.id;
         const label = poll ? '投票中' : overview ? '进入' : item.time;
-        return createPortal(<>
-          <span className="absolute left-1/2 top-1/2 h-0.5 origin-left bg-[#775941]"
-            style={{ width: 'var(--stem)', transform: 'rotate(var(--angle))' }} />
+        return createPortal(
           <button type="button" title={item.title} aria-pressed={active}
             aria-label={`${label} Day ${item.day} · ${item.title}${tentative ? ' 待定' : ''}`}
             data-testid={`map-marker-${idx + 1}`} data-day={item.day}
@@ -329,14 +303,12 @@ export function LiveMap({
               else if (overview) onChangeMapDayFilter(item.day);
               else onSelectItem(active ? null : item.id);
             }}
-            style={{ transform: 'var(--shift)' }}
-            className={`map-sticker-pin relative pointer-events-auto grid place-items-center size-[44px] cursor-pointer ${!poll && tentative ? 'map-sticker-pin--pending' : ''}`}>
+            className={`map-sticker-pin relative pointer-events-auto grid place-items-center cursor-pointer ${!poll && tentative ? 'map-sticker-pin--pending' : ''}`}>
             <CategorySticker category={item.category} />
-            <span className="absolute -bottom-1 -left-1 rounded-full px-1 bg-[#624435] text-white text-[11px] font-bold">
+            <span className="absolute -bottom-1 -left-1 rounded-full px-1.5 bg-[#624435] text-white text-[16px] leading-5 font-bold">
               {poll ? '投票' : overview ? 'D' + item.day : `D${item.day}·${idx + 1}`}
             </span>
-          </button>
-        </>, element, item.id);
+          </button>, element, item.id);
       })}
 
       <div hidden={!!searchPreview} className="absolute top-3 left-1/2 -translate-x-1/2 flex gap-2 w-[calc(100%-24px)] max-w-[424px] z-10">
