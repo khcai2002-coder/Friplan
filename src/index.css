@@ -256,7 +256,8 @@
   .desktop-desk-object {
     max-width: max(44px, 50cqh - 8px);
   }
-  .desktop-desk-object:not(.planner-notebook) .desk-heading {
+  #desk-card-boarding .desk-heading,
+  #desk-card-memo .desk-heading {
     order: 2;
     border-top: 1px dashed #49382c50;
     border-bottom: none;
@@ -273,17 +274,20 @@
     transform-origin: top right;
     transform: rotate(90deg) translate(100%, -100%);
   }
+  #desk-card-receipt,
+  #desk-card-planner {
+    height: 12.5rem;
+    --offset-y: calc(100% - min(120px, 38cqh));
+  }
+  #desk-card-receipt .desk-heading { justify-content: end; }
   #desk-card-receipt {
-    height: 12rem;
-    left: var(--strip);
-    transform-origin: bottom left;
-    transform: rotate(-90deg);
+    transform-origin: top right;
+    transform: translate(calc(72px - 100%), var(--offset-y)) rotate(27deg);
   }
   #desk-card-planner .desk-heading { justify-content: start; }
   #desk-card-planner {
-    height: 12.5rem;
     transform-origin: top left;
-    transform: translate(calc(100% - 72px), calc(100% - min(120px, 38cqh))) rotate(-27deg);
+    transform: translate(calc(100% - 72px), var(--offset-y)) rotate(-27deg);
   }
 }
 

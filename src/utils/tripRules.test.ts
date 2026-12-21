@@ -323,8 +323,8 @@ test('cancelled stops remain in the planner but leave routes, pins, primary, mon
     assert.deepEqual(getMapDisplayItems(items, page), [stop]);
     assert.deepEqual(getReceiptPage(items, page, 2), getReceiptPage([stop], page, 2));
   }
-  assert.equal(dayPrimaryChanges(trip, cancelled, 'organizer', 'u1'), null);
-  assert.deepEqual(dayPrimaryChanges(trip, stop, 'organizer', 'u1'), [{ id: stop.id, isDayPrimary: true }]);
+  assert.equal(dayPrimaryChanges(trip, cancelled, 'u1'), null);
+  assert.deepEqual(dayPrimaryChanges(trip, stop, 'u1'), [{ id: stop.id, isDayPrimary: true }]);
   assert.equal(buildGoogleMapsDirectionsUrl(items, 'City'), buildGoogleMapsDirectionsUrl([stop], 'City'));
   assert.deepEqual(buildPublicShare(trip), buildPublicShare({ ...trip, items: [stop] }));
   assert.deepEqual(getTimelineProgress(items), getTimelineProgress([stop]));
@@ -388,7 +388,7 @@ test('changing a pin clears all old flags for the day and the notebook agrees wi
   const other = { ...old[0], id: 'other', day: 2 };
   const trip = { ...sampleTrip, items: [other, target, ...old] };
   assert.equal(dayPrimary(plannerRows(trip, 1)), old[0]);
-  const changes = dayPrimaryChanges(trip, target, 'organizer', 'u1')!;
+  const changes = dayPrimaryChanges(trip, target, 'u1')!;
   assert.equal(changes.length, 3);
   const items = trip.items.map(item => ({ ...item, ...changes.find(c => c.id === item.id) }));
   assert.deepEqual(items.filter(item => item.isDayPrimary).map(item => item.id), ['other', 'new']);
@@ -646,19 +646,20 @@ test('pending poll filter includes all open polls in scope including own proposa
   assert.equal(getDeskPolls(polls, 'all', 'u4').length, 5);
 });
 
-test('switching map anchors requires edit rights on both stops and leaves other days alone', () => {
-  const old = { ...sampleTrip.items[0], id: 'old', day: 1, addedBy: 'a', isDayPrimary: true };
-  const target = { ...old, id: 'new', addedBy: 'b', isDayPrimary: false };
+test('any active member can switch the day pin across adders, leaving other days alone', () => {
+  const old = { ...sampleTrip.items[0], id: 'old', addedBy: 'u1', isDayPrimary: true };
+  const target = { ...old, id: 'new', addedBy: 'u2', isDayPrimary: false };
   const other = { ...old, id: 'other', day: 2 };
-  const trip = { status: 'active' as const, items: [old, target, other] };
+  const trip = { ...sampleTrip, items: [old, target, other] };
   const changes = [{ id: 'old', isDayPrimary: false }, { id: 'new', isDayPrimary: true }];
-  assert.equal(dayPrimaryChanges(trip, target, 'friend', 'a'), null);
-  assert.equal(dayPrimaryChanges(trip, target, 'friend', 'b'), null);
-  assert.deepEqual(dayPrimaryChanges(trip, target, 'organizer', 'c'), changes);
-  assert.equal(dayPrimaryChanges({ ...trip, status: 'locked' }, target, 'organizer', 'c'), null);
-  const own = { ...trip, items: [{ ...old, addedBy: 'b' }, target, other] };
-  assert.deepEqual(dayPrimaryChanges(own, target, 'friend', 'b'), changes);
-  assert.deepEqual(dayPrimaryChanges({ ...trip, items: [target, other] }, target, 'friend', 'b'), [changes[1]]);
+  for (const uid of ['u1', 'u2', 'u3']) {
+    assert.deepEqual(dayPrimaryChanges(trip, target, uid), changes);
+    assert.equal(dayPrimaryChanges({ ...trip, status: 'locked' }, target, uid), null);
+  }
+  assert.equal(dayPrimaryChanges(trip, target, 'outsider'), null);
+  assert.equal(dayPrimaryChanges(trip, { ...target, confirmed: false }, 'u3'), null);
+  assert.equal(dayPrimaryChanges(trip, { ...target, fromPollId: 'poll' }, 'u3'), null);
+  assert.deepEqual(dayPrimaryChanges({ ...trip, items: [target, other] }, target, 'u3'), [changes[1]]);
 });
 
 test('memo badge counts unvoted active polls across days and excludes either vote', () => {

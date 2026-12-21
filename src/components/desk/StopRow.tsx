@@ -54,6 +54,7 @@ export function StopRow({ trip, item, role, memberId, primary, onFocus, onOpenMe
   const poll = 'proposerId' in item;
   const pending = !poll && !item.fromPollId && item.confirmed === false;
   const cancelled = !poll && item.cancelled;
+  const canPin = !poll && !item.fromPollId && trip.status === 'active';
   const { id: adderId, member: adder, name } = stopAdder(trip, item);
   const editable = !poll && (item.fromPollId ? canChangeAdoptedStop(trip, item, memberId)
     : canEditTimelineItem(role, trip.status, item.addedBy, memberId));
@@ -80,8 +81,8 @@ export function StopRow({ trip, item, role, memberId, primary, onFocus, onOpenMe
             {!pending && (!item.fromPollId || primary) && (
               <button type="button" aria-pressed={primary} aria-label="设为当天地图主位置"
                 data-testid={`set-day-primary-${item.id}`} className={action}
-                disabled={!editable || !!item.fromPollId} onClick={() => onSetDayPrimaryItem(item.day, item.id)}>
-                <Star size={20} className={primary ? 'fill-amber-400 text-amber-600' : editable ? '' : 'text-neutral-400'} />
+                disabled={!canPin} onClick={() => onSetDayPrimaryItem(item.day, item.id)}>
+                <Star size={20} className={primary ? 'fill-amber-400 text-amber-600' : canPin ? '' : 'text-neutral-400'} />
               </button>
             )}
             {editable && <>

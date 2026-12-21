@@ -7,12 +7,13 @@ import { DestinationFields } from './DestinationFields';
 import { formatDestination, splitDestination } from '../utils/tripTicketMeta';
 import { validateTripDates } from '../utils/tripDates';
 import { parseCents } from '../utils/money';
-import { listCurrencies, searchCurrencies } from '../utils/currencies';
+import { listCurrencies, prioritizeCurrencies, searchCurrencies } from '../utils/currencies';
 import React, { useEffect, useState } from 'react';
 import {
   AlarmClock,
   MapPin,
   ChevronDown,
+  Search,
   ExternalLink,
   FolderOpen,
   Link2,
@@ -20,9 +21,6 @@ import {
   X,
 } from 'lucide-react';
 import type { ItineraryIconKey, ItineraryItem, Member, Trip } from '../types/trip';
-import {
-  buildGoogleMapsSearchUrl,
-} from '../data/mockPlaces';
 import { categoryPage, categoryPages, normalizeCategory, stepCategoryPage, swipeDirection, type StickerKey } from '../utils/categories';
 import { CategorySticker } from './ItineraryIcons';
 import { getDestinationPreset } from '../data/destinations';
@@ -314,6 +312,77 @@ function CategoryPicker({ selected, onSelect }: {
   );
 }
 
+function CurrencyPicker({ trip, currency, onSelect }: {
+  trip: Trip;
+  currency: string;
+  onSelect: (code: string) => void;
+}) {
+  const popup = React.useRef<HTMLDialogElement>(null);
+  const [query, setQuery] = useState<string | null>(null);
+  const recentKey = 'friplan_recent_currencies:' + trip.id;
+  const [currencies, setCurrencies] = useState(() => {
+    const list = listCurrencies();
+    const { country } = splitDestination(trip.destination);
+    const local = list.find(c => c.aliases.includes(country));
+    let recent: string[] = [];
+    try {
+      recent = localStorage.getItem(recentKey)?.split(',') ?? [];
+    } catch { /* Storage may be disabled. */ }
+    const used = trip.items.filter(item => !item.cancelled).map(item => item.currency).reverse();
+    return prioritizeCurrencies(list, [...recent, local?.code ?? '', ...used, currency]);
+  });
+  const matches = query === null ? [] : searchCurrencies(currencies, query);
+
+  function select(code: string) {
+    onSelect(code);
+    setCurrencies(list => prioritizeCurrencies(list, [code]));
+    try {
+      const recent = localStorage.getItem(recentKey)?.split(',') ?? [];
+      localStorage.setItem(recentKey, [...new Set([code, ...recent])].slice(0, 3).join(','));
+    } catch { /* The choice still applies to this stop. */ }
+    popup.current?.close();
+  }
+
+  return <>
+    <button type="button" id="item-currency" aria-haspopup="dialog" aria-label={'选择货币 ' + currency}
+      onClick={() => { setQuery(''); popup.current?.showModal(); }}
+      className="flex min-h-11 cursor-pointer items-center">
+      <span className="flex items-center gap-1 rounded-full border border-black/25 px-3 py-1 font-semibold">
+        {currency}<ChevronDown size={15} />
+      </span>
+    </button>
+    <dialog ref={popup} aria-label="选择货币" onClose={() => setQuery(null)}
+      onKeyDown={e => {
+        if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
+          e.preventDefault();
+          e.stopPropagation();
+          popup.current?.close();
+        }
+      }}
+      onClick={e => { if (e.target === e.currentTarget) popup.current?.close(); }}
+      className="m-auto w-[calc(100%-2rem)] max-w-xs rounded-2xl border border-black/15 bg-[var(--paper)] text-espresso shadow-xl backdrop:bg-black/10">
+      <div className="p-3">
+        <label className="flex items-center gap-1 rounded-lg border border-black/25 bg-white px-2 focus-within:border-espresso">
+          <Search size={17} className="shrink-0 text-neutral-500" />
+          <input type="search" aria-label="搜索货币" placeholder="搜索货币：日本 / Japan / JPY"
+            className="min-h-11 min-w-0 flex-1 outline-none placeholder:text-sm" value={query ?? ''}
+            onChange={e => setQuery(e.target.value)}
+            onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }} />
+        </label>
+        <div key={query} className="mt-1 max-h-[min(35dvh,13.75rem)] divide-y divide-black/10 overflow-y-auto overscroll-contain">
+          {matches.length === 0 && <p className="p-3">未找到货币</p>}
+          {matches.map(({ code, zh }) => (
+            <button key={code} type="button" aria-pressed={code === currency} onClick={() => select(code)}
+              className="flex min-h-11 w-full cursor-pointer items-center px-1 text-left hover:bg-black/5 aria-pressed:bg-black/5">
+              <span className="w-14 shrink-0 font-semibold">{code}</span>{zh}
+            </button>
+          ))}
+        </div>
+      </div>
+    </dialog>
+  </>;
+}
+
 export function AddOrEditItemModal({
   mode,
   trip,
@@ -377,12 +446,11 @@ export function AddOrEditItemModal({
     return () => page.close();
   }, [picking]);
   const [picked, setPicked] = useState<{ lat: number; lng: number }>();
-  const manualTitle = React.useRef(Boolean(initialItem));
   const manualCategory = React.useRef(Boolean(initialItem));
   const fillPlace = React.useCallback((place: PendingSearchPlace) => {
-    const fields = stopFields(place, manualTitle.current, manualCategory.current);
+    const fields = stopFields(place, false, manualCategory.current);
     setLocation(fields.location);
-    if (fields.title !== undefined) setTitle(fields.title);
+    setTitle(place.name);
     if (fields.category) setCategory(fields.category);
   }, []);
   useEffect(() => {
@@ -406,9 +474,6 @@ export function AddOrEditItemModal({
     initialItem ? String(initialItem.costAmount) : ''
   );
   const [currency, setCurrency] = useState(initialItem?.currency ?? 'EUR');
-  const [currencies] = useState(() => listCurrencies());
-  const [currencyQuery, setCurrencyQuery] = useState<string | null>(null);
-  const matches = currencyQuery === null ? [] : searchCurrencies(currencies, currencyQuery);
   const [confirmed, setConfirmed] = useState<boolean>(
     initialItem?.confirmed !== false
   );
@@ -424,7 +489,7 @@ export function AddOrEditItemModal({
           setLng(point.lng);
           const coordinates = point.lat.toFixed(5) + ', ' + point.lng.toFixed(5);
           setLocation(coordinates);
-          if (!manualTitle.current) setTitle(coordinates);
+          setTitle(coordinates);
           if (!manualCategory.current) setCategory('景点');
           setPicked(point);
           setPinPlaced(true);
@@ -437,7 +502,7 @@ export function AddOrEditItemModal({
     event.preventDefault();
     const submitMode = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') ?? defaultSubmissionMode;
     if (!title.trim() || !location.trim()) {
-      setError('请填写景点/事项名称以及地点位置');
+      setError('请搜索地点或在地图上选择');
       return;
     }
     const cents = parseCents(costAmount);
@@ -479,7 +544,7 @@ export function AddOrEditItemModal({
   const heading = `${mode === 'edit' ? '编辑行程' : '新增行程'} · DAY ${day}`;
   const field = 'block min-h-11 w-full min-w-0';
   return (
-    <dialog ref={dialog} aria-label={heading} onCancel={onClose}
+    <dialog ref={dialog} aria-label={heading} onCancel={e => { if (e.target === e.currentTarget) onClose(); }}
       onClick={event => { if (event.target === event.currentTarget) onClose(); }}
       className="planner-notebook fixed inset-0 m-auto h-[94dvh] max-h-none w-[calc(100%-1rem)] max-w-lg overflow-visible backdrop:bg-black/35 sm:h-[90dvh]">
       <form onSubmit={handleSubmit} className="flex h-full flex-col">
@@ -508,7 +573,7 @@ export function AddOrEditItemModal({
               <MapSearch field={{ value: location, onChange: value => {
                 setPicked(undefined);
                 setLocation(value);
-                if (!manualTitle.current) setTitle(value);
+                setTitle(value);
               } }} onPick={place => {
                 setPicked(undefined);
                 setLat(place.lat);
@@ -530,6 +595,15 @@ export function AddOrEditItemModal({
           </p>
           <textarea aria-label="备注与攻略链接" id="item-desc" rows={3} className="planner-ruled-lines block w-full resize-none border-0 leading-8 shadow-none outline-none"
             value={description} onChange={e => setDescription(e.target.value)} placeholder="写备注…" />
+          <div className="grid grid-cols-[minmax(0,3fr)_auto_minmax(0,5fr)] items-center gap-3">
+            <input type="number" inputMode="decimal" min="0" step="0.01" aria-label="金额" placeholder="金额"
+              value={costAmount} onChange={e => setCostAmount(e.target.value)}
+              className={field + ' border-b border-black/20 focus:border-espresso outline-none'} />
+            <CurrencyPicker trip={trip} currency={currency} onSelect={setCurrency} />
+            <input aria-label="项目" placeholder="项目" maxLength={40} value={costName}
+              onChange={e => setCostName(e.target.value)}
+              className={field + ' border-b border-black/20 focus:border-espresso outline-none'} />
+          </div>
           {!initialItem?.fromPollId && (
             <div className="flex items-center gap-3">
               <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-2">
@@ -542,59 +616,7 @@ export function AddOrEditItemModal({
                 className={field + ' border-b border-black/20 focus:border-espresso outline-none'} value={pendingNote} onChange={e => setPendingNote(e.target.value)} />}
             </div>
           )}
-          <div className="grid grid-cols-2 items-center gap-x-3 text-sm text-espresso-muted">
-            {(location || title || initialItem) && (
-              <label className="col-span-2 flex items-center gap-3">
-                <span className="shrink-0">名称</span>
-                <input id="item-title" value={title} placeholder="景点 / 事项名称" className={field}
-                  onChange={e => { manualTitle.current = true; setTitle(e.target.value); }} />
-              </label>
-            )}
-            {location.trim() && (
-              <a href={buildGoogleMapsSearchUrl(location, destination)} target="_blank" rel="noopener noreferrer"
-                className="flex min-h-11 items-center gap-1 text-blue-700">
-                Google 地图核对 <ExternalLink size={14} />
-              </a>
-            )}
-            {pinPlaced && <p className="text-xs">{lat.toFixed(5)}, {lng.toFixed(5)}</p>}
-            <div className="col-span-2 grid grid-cols-2 gap-x-3">
-              <label className="col-span-2 flex items-center gap-3"><span className="shrink-0">费用名称</span>
-                <input maxLength={40} placeholder="选填，例如缆车票" value={costName}
-                  onChange={e => setCostName(e.target.value)} className={field} />
-              </label>
-              <div>
-                <label htmlFor="item-currency">币种代码</label>
-                <button type="button" id="item-currency" aria-expanded={currencyQuery !== null}
-                  onClick={() => setCurrencyQuery(currencyQuery === null ? '' : null)}
-                  className="flex min-h-11 w-full min-w-0 items-center gap-2 cursor-pointer">
-                  {currency}<span className="truncate">{currencies.find(c => c.code === currency)?.zh}</span>
-                  <ChevronDown size={16} className="ml-auto shrink-0" />
-                </button>
-              </div>
-              <label>估算预算
-                <input inputMode="decimal" placeholder="0" value={costAmount}
-                  onChange={e => setCostAmount(e.target.value)} className={field} />
-              </label>
-              {currencyQuery !== null && (
-                <div className="col-span-2">
-                  <input autoFocus type="search" aria-label="搜索币种" placeholder="搜索代码、中文或英文名称"
-                    value={currencyQuery} className={field} onChange={e => setCurrencyQuery(e.target.value)}
-                    onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }} />
-                  <div key={currencyQuery} className="max-h-55 overflow-y-auto overscroll-contain bg-[var(--paper)]">
-                    {matches.length === 0 && <p className="p-3">未找到币种</p>}
-                    {matches.map(({ code, zh, en }) => (
-                      <button key={code} type="button" aria-pressed={code === currency}
-                        onClick={() => { setCurrency(code); setCurrencyQuery(null); }}
-                        className="block min-h-11 w-full cursor-pointer text-left hover:bg-black/5 aria-pressed:bg-black/10">
-                        {code} · {zh} <span className="text-xs text-neutral-600">{en}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-            {initialItem && onDeleteItem && <DeleteStopButton title={initialItem.title} onDelete={onDeleteItem} />}
-          </div>
+          {initialItem && onDeleteItem && <DeleteStopButton title={initialItem.title} onDelete={onDeleteItem} />}
         </div>
         <footer className="shrink-0 px-6 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-8">
           {error && <p role="alert" className="mb-2 text-sm text-red-800">{error}</p>}

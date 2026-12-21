@@ -688,14 +688,14 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   };
 
   const handleSetDayPrimaryItem = (day: number, itemId: string) => {
-    if (activeTrip.status === 'locked') return;
+    if (!currentMember) return;
     const target = selectedTrip.items.find((it) => it.id === itemId);
-    if (!target || target.fromPollId || target.cancelled || target.day !== day) return;
+    if (!target || target.day !== day) return;
+    const changes = dayPrimaryChanges(selectedTrip, target, currentMember.id);
+    if (!changes) return;
     const success = `已将「${target.title}」设为 Day ${day} 全览地图主位置`;
     if (isRealMode) {
-      if (!data || !role || !currentMember) return;
-      const changes = dayPrimaryChanges(selectedTrip, target, role, currentMember.id);
-      if (!changes) return showToast('需要有权编辑新旧两个景点，请联系组织者');
+      if (!data) return;
       data.setDayPrimary(activeTrip.id, changes)
         .then(() => showToast(success))
         .catch(() => showToast('更新地图主位置失败，请稍后重试'));

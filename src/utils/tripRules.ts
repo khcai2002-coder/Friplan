@@ -230,12 +230,12 @@ export interface TimelineProgress {
   nextStopDay: number | null;
 }
 
-export function dayPrimaryChanges(trip: Pick<Trip, 'items' | 'status'>, target: ItineraryItem, role: UserRole, uid: string) {
-  if (target.cancelled) return null;
+export function dayPrimaryChanges(trip: Pick<Trip, 'items' | 'status' | 'members'>, target: ItineraryItem, uid: string) {
+  if (trip.status !== 'active' || !trip.members.some(member => member.id === uid)) return null;
+  if (target.cancelled || target.fromPollId || target.confirmed === false) return null;
   const affected = trip.items.filter(item =>
     !item.cancelled && item.day === target.day && (item.id === target.id || item.isDayPrimary)
   );
-  if (!affected.every(item => canEditTimelineItem(role, trip.status, item.addedBy, uid))) return null;
   return affected.map(item => ({ id: item.id, isDayPrimary: item.id === target.id }));
 }
 
