@@ -345,6 +345,7 @@ export function AddOrEditItemModal({
   const [confirmed, setConfirmed] = useState<boolean>(
     initialItem?.confirmed !== false
   );
+  const [pendingNote, setPendingNote] = useState(initialItem?.pendingNote ?? '');
   const [description, setDescription] = useState(initialItem?.description ?? '');
   const [error, setError] = useState('');
 
@@ -401,6 +402,7 @@ export function AddOrEditItemModal({
         id: initialItem?.id,
         completed: initialItem?.completed ?? false,
         confirmed,
+        pendingNote: confirmed ? undefined : pendingNote.trim() || undefined,
         isDayPrimary: initialItem?.isDayPrimary,
       });
     }
@@ -415,28 +417,21 @@ export function AddOrEditItemModal({
       <form onSubmit={handleSubmit} className="space-y-3.5">
         {mode === 'add' && (
           <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#F5EDE0] border border-[#3B2E2A]/12">
-            <button
-              type="button"
-              onClick={() => setSubmitMode('direct')}
-              className={`min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-                submitMode === 'direct'
-                  ? 'bg-[#FFFDF8] text-[#C85A32] shadow-xs'
-                  : 'text-[#6E5D57]'
-              }`}
-            >
-              直接加入行程
-            </button>
-            <button
-              type="button"
-              onClick={() => setSubmitMode('poll')}
-              className={`min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
-                submitMode === 'poll'
-                  ? 'bg-[#FFFDF8] text-[#C85A32] shadow-xs'
-                  : 'text-[#6E5D57]'
-              }`}
-            >
-              提交24小时投票
-            </button>
+            {(['direct', 'poll'] as const).map(option => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={submitMode === option}
+                onClick={() => setSubmitMode(option)}
+                className={`min-h-[38px] rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+                  submitMode === option
+                    ? 'bg-[#FFFDF8] text-[#C85A32] shadow-xs'
+                    : 'text-[#6E5D57]'
+                }`}
+              >
+                {option === 'direct' ? '直接加入行程' : '提交24小时投票'}
+              </button>
+            ))}
           </div>
         )}
 
@@ -658,16 +653,31 @@ export function AddOrEditItemModal({
           )}
         </div>
 
-        {(mode === 'edit' || submitMode === 'direct') && (
+        {submitMode === 'direct' && !initialItem?.fromPollId && (
           <label className="flex min-h-11 items-center gap-2 rounded-xl bg-[#F5EDDC]/80 border border-[#D8C4A4] px-3 py-2 cursor-pointer">
             <input
               type="checkbox"
               checked={!confirmed}
-              onChange={(event) => setConfirmed(!event.target.checked)}
+              onChange={(event) => {
+                setConfirmed(!event.target.checked);
+                if (!event.target.checked) setPendingNote('');
+              }}
               className="size-4 accent-[#B85E47]"
             />
             <span className="text-xs font-semibold text-[#49382C]">待确认</span>
             <span className="text-[11px] text-[#7C6552]">在地图和日程中半透明显示</span>
+          </label>
+        )}
+
+        {!confirmed && submitMode === 'direct' && !initialItem?.fromPollId && (
+          <label className="block text-xs font-semibold text-[#49382C]">
+            要确认什么（例：营业时间、是否订位）
+            <input
+              maxLength={120}
+              value={pendingNote}
+              onChange={event => setPendingNote(event.target.value)}
+              className="mt-1 w-full min-h-11 rounded-xl bg-[#F5EDDC]/80 border border-[#D8C4A4] px-3 text-sm"
+            />
           </label>
         )}
 

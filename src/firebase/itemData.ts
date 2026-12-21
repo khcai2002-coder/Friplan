@@ -7,10 +7,11 @@ export function itemDocToItem(snapshot: Pick<QueryDocumentSnapshot, 'id' | 'data
   const {
     day = 1, time = '', title = '', location = '', description = '', costName = '', costAmount = 0,
     currency = 'EUR', lat = 0, lng = 0, category = '其他', completed = false,
-    pending = false, addedBy = '', isDayPrimary = false,
+    pending = false, pendingNote, addedBy = '', isDayPrimary = false,
   } = snapshot.data();
   return {
     id: snapshot.id, day, time, title, location, description, costName, costAmount, currency,
+    ...(pending && pendingNote ? { pendingNote } : {}),
     lat, lng, category, completed, isDayPrimary, confirmed: !pending, addedBy, createdBy: '',
   };
 }
@@ -20,6 +21,7 @@ export function itemFields(item: StopInput) {
   return {
     day, time, title, location, description, costName, costAmount, currency, lat, lng, category,
     pending: item.confirmed === false,
+    ...(item.confirmed === false && item.pendingNote ? { pendingNote: item.pendingNote.slice(0, 120) } : {}),
   };
 }
 

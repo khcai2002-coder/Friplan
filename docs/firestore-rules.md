@@ -14,11 +14,12 @@ The [Firestore rules](../firestore.rules) enforce access even for requests made 
 
 ## Polls
 
-Only trip members can read polls, votes and comments. Members keep read access after the trip locks. Locking blocks all writes, including those by the organizer.
+Only trip members can read polls, votes, comments and changes. Members keep read access after the trip locks. Locking blocks all writes, including those by the organizer.
 
 - Members can create immutable `trips/{tripId}/polls/{pollId}` documents with only the [proposal and attribution fields](m-06a.md#design-decisions). The proposer UID must match the caller and creation time must equal server time. The app freezes the current roster length at creation. Rules require that `memberCount` is an integer of at least 1. They cannot verify the roster length because they cannot count the members subcollection.
 - Each member can create or replace only their own `votes/{uid}` with exactly `choice` (yes or no) and `votedAt` (server time). Voting ends strictly before the poll reaches 24 hours. The client checks for earlier resolution by majority or impossibility. Rules enforce the deadline alone. Nobody can delete votes.
 - Members can add immutable `comments/{cid}` to an existing poll even after voting closes. Only the caller's `authorUid`, a string `authorName`, string `content` of at most 500 characters and server `createdAt` are allowed.
+- Only the original proposer can append `trips/{tripId}/polls/{pollId}/changes/{changeId}`. Rules read the parent poll and require its `proposerUid` and the change's `byUid` to match the caller. A `cancel` allows only `kind`, `byUid`, string `byName` and server `createdAt`. An `edit` also requires exactly the proposal fields listed in [the design](m-06c.md#design). Nobody can update or delete a change. The client checks adoption from votes and applies the latest change only to adopted stops. Rules cannot tally votes.
 
 ## Memos
 
@@ -55,6 +56,7 @@ with the indicated UID and real test document IDs. Playground writes are simulat
 ## Stop checks
 
 1. On active trip Y, A adds a pending stop. Before joining Y, B cannot read or list its stops.
+   The stop allowlist permits optional `pendingNote` only when `pending == true`. Allow strings up to 120 characters on create and edit. Deny 121 characters, non-strings and notes on confirmed stops. Check that confirming removes the field.
 2. B joins Y and adds a confirmed stop. Both sessions show both names and pending states live and after refresh.
 3. B edits their stop and toggles completion on A's. Deny B editing A's title, combining a title edit with completion, or deleting A's stop.
 4. Allow creates and edits with `costName` omitted, empty or exactly 40 characters. Deny a 41-character name, a number or null. Check that B can toggle completion on A's older stop without adding `costName`, but cannot change its cost name. Deny creates with a forged author or extra field. Deny changing the author or creation timestamp even as A.
@@ -72,8 +74,9 @@ In real mode neither account should see a demo role switch on the trip list, des
 ## Poll checks
 
 1. On an active test trip, A creates a poll. Deny a forged proposer, extra status field, fractional, zero or negative member count, forged timestamp, edit or deletion. Before joining, B cannot read or write polls, votes or comments.
-2. After joining, B can read all three collections and change their own vote while open. Deny writes to A's vote, invalid choices, extra fields, forged timestamps and deletion. Test a poll exactly 24 hours old or older and deny both new and changed votes.
+2. After joining, B can read all four collections and change their own vote while open. Deny writes to A's vote, invalid choices, extra fields, forged timestamps and deletion. Test a poll exactly 24 hours old or older and deny both new and changed votes.
 3. Allow a 500-character comment even on an expired poll. Deny 501 characters, a forged author, edits and deletes. Lock the trip and verify both accounts can still read polls, votes and comments but cannot write to any of them.
+4. On a fresh active trip, let A edit then cancel an adopted proposal. Verify B sees both changes live. Deny B creating changes, nonmember reads, missing parents, forged UIDs or times, unknown kinds, incomplete edits, extra fields on either kind, updates and deletes. After lock, both members can read changes and neither can append one.
 
 ## Two-account map check
 

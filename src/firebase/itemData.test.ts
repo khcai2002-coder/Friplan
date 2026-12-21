@@ -10,6 +10,17 @@ test('missing stop fields default to a confirmed, unvisited stop', () => {
   });
 });
 
+test('only pending stops retain a note of up to 120 characters', () => {
+  const note = '问'.repeat(120);
+  const stop = itemDocToItem({ id: 's', data: () => ({ pending: true, pendingNote: note }) });
+  assert.equal(stop.pendingNote, note);
+  assert.equal(itemToDocData({ ...stop, pendingNote: note + '字' }, 'u').pendingNote, note);
+  assert.equal(itemFields({ ...stop, pendingNote: '订位' }).pendingNote, '订位');
+  assert.equal('pendingNote' in itemFields({ ...stop, pendingNote: '' }), false);
+  assert.equal('pendingNote' in itemFields({ ...stop, confirmed: true }), false);
+  assert.equal(itemDocToItem({ id: 's', data: () => ({ pending: false, pendingNote: note }) }).pendingNote, undefined);
+});
+
 test('stop serialization uses the signed-in author and only editable fields on update', () => {
   const fields = {
     day: 2, time: '12:00', title: 'Lunch', location: 'Cafe', description: 'Patio',

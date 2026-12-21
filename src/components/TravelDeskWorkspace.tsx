@@ -63,6 +63,7 @@ interface TravelDeskWorkspaceProps {
   onUpdateTripMeta: (patch: TripMetaUpdatePayload) => void;
   onOpenAddItem: (day: number, place?: PendingSearchPlace) => void;
   onEditItem: (item: ItineraryItem) => void;
+  onCancelProposal: (item: ItineraryItem) => void;
   onToggleItemCompleted: (itemId: string) => void;
   onSetDayPrimaryItem: (day: number, itemId: string) => void;
   onUpdateDailyNote: (day: number, note: string) => void;
@@ -98,6 +99,7 @@ export function TravelDeskWorkspace({
   onUpdateTripMeta,
   onOpenAddItem,
   onEditItem,
+  onCancelProposal,
   onToggleItemCompleted,
   onSetDayPrimaryItem,
   onUpdateDailyNote,
@@ -118,9 +120,6 @@ export function TravelDeskWorkspace({
   }, []);
 
   const [activeDrawer, setActiveDrawer] = useState<DeskDrawerType>(null);
-  const [plannerInitialMode, setPlannerInitialMode] = useState<
-    'schedule' | 'polls'
-  >('schedule');
   const [isMobileInputFocused, setIsMobileInputFocused] = useState(false);
   const [isKeyboardViewportOpen, setIsKeyboardViewportOpen] = useState(false);
 
@@ -228,11 +227,6 @@ export function TravelDeskWorkspace({
     setSelectedItemId(null);
   };
 
-  const openPlanner = (mode: 'schedule' | 'polls' = 'schedule') => {
-    setPlannerInitialMode(mode);
-    setActiveDrawer('planner');
-  };
-
   const handleCloseDrawer = () => {
     setActiveDrawer(null);
   };
@@ -268,7 +262,8 @@ export function TravelDeskWorkspace({
             onToggleItemCompleted={onToggleItemCompleted}
             onConfirmItem={onConfirmItem}
             onEditItem={onEditItem}
-            onOpenPollFromMap={() => openPlanner('polls')}
+            onCancelProposal={onCancelProposal}
+            onOpenMemoFromMap={() => setActiveDrawer('memo')}
             searchPreview={searchPreview}
             onSelectSearchPlace={trip.status === 'locked' ? undefined : place => {
               setSelectedItemId(null);
@@ -283,17 +278,15 @@ export function TravelDeskWorkspace({
           mapDayFilter={mapDayFilter}
           currentMember={currentMember}
           onToggleMemo={onToggleMemo}
-          onVote={onVote}
           desktop={desktop}
           hidden={!desktop && hideMobileDeck}
-          onOpen={drawer => drawer === 'planner' ? openPlanner() : setActiveDrawer(drawer)}
+          onOpen={setActiveDrawer}
         />
       </main>
 
       {/* Hide the drawer during edits, retaining its day and leaving map edits on the map. */}
       <DeskModuleDrawers
         activeDrawer={isEditingItem ? null : activeDrawer}
-        plannerInitialMode={plannerInitialMode}
         trip={trip}
         role={role}
         currentMember={currentMember}
@@ -310,10 +303,8 @@ export function TravelDeskWorkspace({
         onUpdateTripMeta={onUpdateTripMeta}
         onOpenAddItem={(day) => onOpenAddItem(day ?? (mapDayFilter === 'all' ? 1 : mapDayFilter))}
         onConfirmItem={onConfirmItem}
-        onEditItem={item => {
-          setPlannerInitialMode('schedule');
-          onEditItem(item);
-        }}
+        onEditItem={onEditItem}
+        onCancelProposal={onCancelProposal}
         onToggleItemCompleted={onToggleItemCompleted}
         onSetDayPrimaryItem={onSetDayPrimaryItem}
         onUpdateDailyNote={onUpdateDailyNote}

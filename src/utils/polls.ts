@@ -1,4 +1,4 @@
-import type { ItineraryItem, LegacyPoll, LocalPoll, Poll, PollProposal, PollStatus, PollVote } from '../types/trip';
+import type { ItineraryItem, LegacyPoll, LocalPoll, Poll, PollChange, PollProposal, PollStatus, PollVote, Trip } from '../types/trip';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -34,12 +34,25 @@ export function evaluatePoll(
   return { status, yes, no, remainingMs };
 }
 
-export function buildAdoptedItem(poll: Poll): ItineraryItem {
-  const { day, time, title, location, description, costName, costAmount, currency, lat, lng, category, icon } = poll;
+export function canChangeAdoptedStop(trip: Pick<Trip, 'status' | 'polls'>, item: ItineraryItem, uid: string) {
+  return trip.status === 'active' && !item.cancelled && !!item.fromPollId &&
+    trip.polls.some(p => p.id === item.fromPollId && p.status === 'adopted' && p.proposerId === uid);
+}
+
+export function buildAdoptedItem(poll: Poll & Pick<LocalPoll, 'changes'>): ItineraryItem {
+  // A cancellation keeps the last edited day and details visible for reference.
+  let latest: PollChange | undefined;
+  let edit: Extract<PollChange, { kind: 'edit' }> | undefined;
+  for (const change of poll.changes ?? []) {
+    if (!latest || change.createdAt >= latest.createdAt) latest = change;
+    if (change.kind === 'edit' && (!edit || change.createdAt >= edit.createdAt)) edit = change;
+  }
+  const { day, time, title, location, description, costName, costAmount, currency, lat, lng, category } = edit ?? poll;
   return {
     id: `poll-${poll.id}`, day, time, title, location, description,
-    costName: costName ?? '', costAmount, currency, lat, lng, category, icon,
+    costName: costName ?? '', costAmount, currency, lat, lng, category, icon: edit ? undefined : poll.icon,
     confirmed: true, createdBy: poll.proposerName, fromPollId: poll.id,
+    ...(latest?.kind === 'cancel' ? { cancelled: true } : edit ? { changed: true } : {}),
   };
 }
 
@@ -48,7 +61,8 @@ export function mergeAdoptedItems(items: ItineraryItem[], polls: PollProposal[])
   for (const poll of polls) {
     if (poll.status !== 'adopted') continue;
     const item = buildAdoptedItem(poll);
-    if (!byId.has(item.id)) byId.set(item.id, item);
+    const saved = byId.get(item.id);
+    if (!saved || (saved.fromPollId === poll.id && poll.changes?.length)) byId.set(item.id, item);
   }
   return [...byId.values()];
 }
@@ -58,7 +72,7 @@ export function presentPoll(poll: LocalPoll, now: number): PollProposal {
   const minutes = Math.ceil(remainingMs / 60000);
   const ids = Object.keys(poll.votes).filter(id => inVotingWindow(poll.votes[id], poll.createdAt));
   return {
-    ...poll, status: poll.votesPending ? 'loading' : status,
+    ...poll, status: poll.votesPending || (status === 'adopted' && poll.changesPending) ? 'loading' : status,
     remainingHours: Math.floor(minutes / 60), remainingMinutes: minutes % 60,
     yesVoterIds: ids.filter(id => poll.votes[id].choice === 'yes'),
     noVoterIds: ids.filter(id => poll.votes[id].choice === 'no'),

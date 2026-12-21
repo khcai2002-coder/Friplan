@@ -50,16 +50,19 @@ test('joining increases only the all-mode denominator', () => {
 });
 
 test('pending stops follow confirmation and deletion and never accept manual ticks', () => {
-  const stop = { id: '1', title: '码头', addedBy: '木', createdBy: '林', confirmed: false };
+  const details = { day: 2, time: '09:00', location: '北港', pendingNote: '确认船期' };
+  const stop = { id: '1', title: '码头', addedBy: '木', createdBy: '林', confirmed: false, ...details };
   const [todo] = pendingTodos([stop]);
   assert.deepEqual(todo, {
     id: 'pending-1', text: '确认「码头」', scope: 'public', derived: true, sourceItemId: '1',
+    stopDetails: details,
     ownerMode: 'some', ownerIds: ['木'], createdBy: '木', doneBy: [],
   });
   assert.equal(toggleMemoForMember(todo, '木'), todo);
   const confirmed = { ...stop, confirmed: true };
   assert.deepEqual(pendingTodos([confirmed]), []);
   const [done] = pendingTodos([{ ...confirmed, wasPending: true }]);
+  assert.deepEqual(done.stopDetails, { ...details, pendingNote: undefined });
   assert.equal(memoProgress(done, members).label, '1/1 人完成');
   assert.equal(canTick(done, '木', 'active'), false);
   assert.deepEqual(pendingTodos([]), []);

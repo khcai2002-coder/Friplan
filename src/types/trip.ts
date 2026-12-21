@@ -55,6 +55,7 @@ export interface ItineraryItem {
   completed?: boolean;
   /** False for tentative/unconfirmed stops (renders semi-transparent sticker) */
   confirmed?: boolean;
+  pendingNote?: string;
   /** Demo history for confirmed stops that previously needed confirmation. */
   wasPending?: boolean;
   /** When true, represents this Day in the "All Days" map overview */
@@ -62,6 +63,8 @@ export interface ItineraryItem {
   createdBy: string;
   addedBy?: string;
   fromPollId?: string;
+  changed?: boolean;
+  cancelled?: boolean;
 }
 
 export interface PollComment {
@@ -99,7 +102,18 @@ export interface Poll {
   proposerName: string;
 }
 
+export type ProposalFields = Omit<Poll, 'id' | 'createdAt' | 'memberCount' | 'proposerId' | 'proposerName' | 'icon'>;
+export type PollChangeInput = { kind: 'cancel' } | ({ kind: 'edit' } & ProposalFields);
+export type PollChange = PollChangeInput & {
+  id: string;
+  byUid: string;
+  byName: string;
+  createdAt: number;
+};
+
 export interface LocalPoll extends Poll {
+  changes?: PollChange[];
+  changesPending?: boolean;
   votesPending?: boolean;
   votes: Record<string, PollVote>;
   comments: PollComment[];
@@ -125,6 +139,7 @@ export interface MemoItem extends Partial<MemoOwners> {
   createdBy?: string;
   createdAt?: number;
   sourceItemId?: string;
+  stopDetails?: Pick<ItineraryItem, 'day' | 'time' | 'location' | 'pendingNote'>;
   derived?: boolean;
   id: string;
   text: string;

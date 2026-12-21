@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import type { GeoJSONSource, Map as LibreMap, Marker } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import { ConfirmChip, StampButton } from './StampButton';
+import { AdoptedActions, AdoptedTag } from './AdoptedStop';
 import { RouteDiagram } from './RouteDiagram';
 import { shouldShowDiagram } from '../../utils/routeDiagram';
 import { Check, Clock, ExternalLink, MapPin, Minus, Plus, RotateCcw, Search, Tag, Wallet, X } from 'lucide-react';
@@ -14,7 +15,7 @@ import { createSearchClient, readSearchConfig } from '../../search/client';
 import type { Place } from '../../search/providers';
 import {
   buildGoogleMapsDirectionsUrl, canEditTimelineItem, computeMapCameraFocus,
-  extractTextSegments, formatCurrencyAmount, getMapDisplayItems, sortItineraryItems,
+  extractTextSegments, formatCurrencyAmount, getMapDisplayItems, routeStops,
 } from '../../utils/tripRules';
 import { resolveItineraryIcon } from '../ItineraryIcons';
 
@@ -31,7 +32,8 @@ interface LiveMapProps {
   onToggleItemCompleted: (itemId: string) => void;
   onConfirmItem: (item: ItineraryItem) => void;
   onEditItem: (item: ItineraryItem) => void;
-  onOpenPollFromMap?: () => void;
+  onCancelProposal: (item: ItineraryItem) => void;
+  onOpenMemoFromMap?: () => void;
   searchPreview?: Place;
   onSelectSearchPlace?: (place: Place) => void;
   dimmed?: boolean;
@@ -202,7 +204,7 @@ export function LocationPicker({ point, zoom, onPick }: {
 
 export function LiveMap({
   trip, role, memberId, mapDayFilter, onChangeMapDayFilter, selectedItemId, onSelectItem,
-  onToggleItemCompleted, onConfirmItem, onEditItem, onOpenPollFromMap, searchPreview, onSelectSearchPlace, dimmed, variant,
+  onToggleItemCompleted, onConfirmItem, onEditItem, onCancelProposal, onOpenMemoFromMap, searchPreview, onSelectSearchPlace, dimmed, variant,
 }: LiveMapProps) {
   const { container, engine, diagram } = usePaperMap(true);
   const note = useRef<HTMLDivElement>(null);
@@ -212,7 +214,7 @@ export function LiveMap({
 
   usePreviewPin(engine, searchPreview);
   const displayed = useMemo(() => getMapDisplayItems(trip.items, mapDayFilter), [trip.items, mapDayFilter]);
-  const stops = useMemo(() => overview && !isRealMode ? sortItineraryItems(trip.items) : displayed,
+  const stops = useMemo(() => overview && !isRealMode ? routeStops(trip.items) : displayed,
     [overview, trip.items, displayed]);
   const candidates = useMemo(() => trip.polls.filter(p => p.status === 'active' && p.day === mapDayFilter),
     [trip.polls, mapDayFilter]);
@@ -325,7 +327,7 @@ export function LiveMap({
             aria-label={`${label} Day ${item.day} · ${item.title}${done ? ' 已打卡' : tentative ? ' 待定' : ''}`}
             data-testid={`map-marker-${idx + 1}`} data-day={item.day}
             onClick={() => {
-              if (poll) onOpenPollFromMap?.();
+              if (poll) onOpenMemoFromMap?.();
               else if (overview) onChangeMapDayFilter(item.day);
               else onSelectItem(active ? null : item.id);
             }}
@@ -368,7 +370,7 @@ export function LiveMap({
           <div className="overflow-y-auto overscroll-contain [overflow-wrap:anywhere] pb-2">
             <div className="flex items-center justify-between gap-2 border-b border-dashed border-espresso/30">
               <h2 className="min-w-0 flex-1 font-serif font-bold text-lg">{selected.title}</h2>
-              {isRealMode && selected.fromPollId ? <span className="text-xs">已采纳 · 只读</span> : selected.confirmed === false ? (
+              {selected.fromPollId ? <AdoptedTag item={selected} /> : selected.confirmed === false ? (
                 <ConfirmChip disabled={!canEditTimelineItem(role, trip.status, selected.addedBy, memberId)}
                   onConfirm={() => onConfirmItem(selected)} />
               ) : (
@@ -404,7 +406,10 @@ export function LiveMap({
             </p>
           </div>
           <div className="flex shrink-0 gap-2 items-center font-bold border-t border-dashed border-espresso/30">
-            {!(isRealMode && selected.fromPollId) && canEditTimelineItem(role, trip.status, selected.addedBy, memberId) && <button className="size-11 shrink-0 cursor-pointer" onClick={() => onEditItem(selected)}>编辑</button>}
+            {selected.fromPollId ? (
+              <AdoptedActions trip={trip} item={selected} memberId={memberId}
+                onEditItem={onEditItem} onCancelProposal={onCancelProposal} />
+            ) : canEditTimelineItem(role, trip.status, selected.addedBy, memberId) && <button className="size-11 shrink-0 cursor-pointer" onClick={() => onEditItem(selected)}>编辑</button>}
             <a className="inline-flex min-h-11 min-w-11 items-center gap-1 ml-auto text-[#983f2a]" target="_blank" rel="noopener noreferrer"
               href={`https://www.google.com/maps/search/?api=1&query=${selected.lat},${selected.lng}`}>打开 Google 地图 <ExternalLink size={13} /></a>
           </div>

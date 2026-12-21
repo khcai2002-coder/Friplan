@@ -1,9 +1,9 @@
 import type { LocalPoll } from '../types/trip';
-import { commentDocToComment, pollDocToPoll, voteDocToVote } from './pollData.ts';
+import { changeDocToChange, commentDocToComment, pollDocToPoll, voteDocToVote } from './pollData.ts';
 
 type Snapshot = Parameters<typeof pollDocToPoll>[0];
 export type Watch = (
-  path: [] | [string, 'votes' | 'comments'],
+  path: [] | [string, 'votes' | 'comments' | 'changes'],
   next: (docs: Snapshot[], synced: boolean) => void,
   error: (code: string) => void,
 ) => () => void;
@@ -12,6 +12,7 @@ type Entry = {
   poll: LocalPoll;
   votesSynced: boolean;
   commentsSynced: boolean;
+  changesSynced: boolean;
   stop: () => void;
 };
 
@@ -28,7 +29,7 @@ export function listenForPolls(watch: Watch, receive: (polls: LocalPoll[], synce
       if (stopped) return;
       const rows = [...entries.values()];
       receive(rows.map(row => row.poll).sort((a, b) => b.createdAt - a.createdAt),
-        parentsSynced && rows.every(row => row.votesSynced && row.commentsSynced));
+        parentsSynced && rows.every(row => row.votesSynced && row.commentsSynced && row.changesSynced));
     }
     function onError(code: string) {
       if (stopped) return;
@@ -59,10 +60,11 @@ export function listenForPolls(watch: Watch, receive: (polls: LocalPoll[], synce
         }
         // Publish the proposal immediately, without presenting unknown votes as zero.
         const entry: Entry = {
-          poll: { ...poll, votes: {}, votesPending: true, comments: [] },
+          poll: { ...poll, votes: {}, votesPending: true, comments: [], changesPending: true },
           votesSynced: false,
           commentsSynced: false,
-          stop: () => { stopVotes(); stopComments(); },
+          changesSynced: false,
+          stop: () => { stopVotes(); stopComments(); stopChanges(); },
         };
         entries.set(doc.id, entry);
         const stopVotes = watch([doc.id, 'votes'], (docs, synced) => {
@@ -74,6 +76,11 @@ export function listenForPolls(watch: Watch, receive: (polls: LocalPoll[], synce
         const stopComments = watch([doc.id, 'comments'], (docs, synced) => {
           entry.commentsSynced = synced;
           entry.poll = { ...entry.poll, comments: docs.map(commentDocToComment) };
+          publish();
+        }, onError);
+        const stopChanges = watch([doc.id, 'changes'], (docs, synced) => {
+          entry.changesSynced = synced;
+          entry.poll = { ...entry.poll, changes: docs.map(changeDocToChange), changesPending: entry.poll.changesPending && !synced };
           publish();
         }, onError);
       }

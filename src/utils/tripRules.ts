@@ -1,3 +1,4 @@
+import { canTick, isMemoTickedByMember } from './todos.ts';
 import { buildAdoptedItem, evaluatePoll, presentPoll } from './polls.ts';
 export { getMajorityThreshold } from './polls.ts';
 import { groupCosts, splitPerPerson } from './money.ts';
@@ -66,6 +67,10 @@ export function sortItineraryItems(items: ItineraryItem[]): ItineraryItem[] {
     if (a.day !== b.day) return a.day - b.day;
     return a.time.localeCompare(b.time, 'en', { numeric: true });
   });
+}
+
+export function routeStops(items: ItineraryItem[]) {
+  return sortItineraryItems(items.filter(item => !item.cancelled));
 }
 
 export function receiptLabel(item: Pick<ItineraryItem, 'costName' | 'title'>) {
@@ -161,7 +166,7 @@ export function buildGoogleMapsDirectionsUrl(
   destination: string,
   useCoordinates = true
 ): string {
-  const ordered = sortItineraryItems(items);
+  const ordered = routeStops(items);
   if (ordered.length === 0) {
     return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(destination)}`;
   }
@@ -223,8 +228,9 @@ export interface TimelineProgress {
 }
 
 export function dayPrimaryChanges(trip: Pick<Trip, 'items' | 'status'>, target: ItineraryItem, role: UserRole, uid: string) {
+  if (target.cancelled) return null;
   const affected = trip.items.filter(item =>
-    item.day === target.day && (item.id === target.id || item.isDayPrimary)
+    !item.cancelled && item.day === target.day && (item.id === target.id || item.isDayPrimary)
   );
   if (!affected.every(item => canEditTimelineItem(role, trip.status, item.addedBy, uid))) return null;
   return affected.map(item => ({ id: item.id, isDayPrimary: item.id === target.id }));
@@ -233,14 +239,15 @@ export function dayPrimaryChanges(trip: Pick<Trip, 'items' | 'status'>, target: 
 export function nextCompletion(trip: Pick<Trip, 'status' | 'items'>, itemId: string) {
   if (trip.status !== 'active') return null;
   const item = trip.items.find(it => it.id === itemId);
-  return item ? { target: item, nextDone: !item.completed } : null;
+  return item && !item.cancelled ? { target: item, nextDone: !item.completed } : null;
 }
 
 export function selectNextStop(items: ItineraryItem[]) {
-  return sortItineraryItems(items).find(item => !item.completed) ?? null;
+  return routeStops(items).find(item => !item.completed) ?? null;
 }
 
 export function getTimelineProgress(items: ItineraryItem[]): TimelineProgress {
+  items = items.filter(item => !item.cancelled);
   const totalCount = items.length;
   const completedCount = items.filter(item => item.completed).length;
   const nextStop = selectNextStop(items);
@@ -370,6 +377,20 @@ export function getDeskPolls(polls: PollProposal[], day: number | 'all', memberI
   );
 }
 
+export function countMyOpenTasks(
+  trip: Pick<Trip, 'status'>, memberId: string, polls: Trip['polls'], memos: Trip['memos']
+): number {
+  if (trip.status === 'locked') return 0;
+  const openMemos = memos.filter(memo =>
+    memo.scope === 'public' && canTick(memo, memberId, trip.status) && !isMemoTickedByMember(memo, memberId)
+  );
+  return getDeskPolls(polls, 'all', memberId).length + openMemos.length;
+}
+
+export function taskBadgeText(count: number): string {
+  return count === 0 ? '' : count > 9 ? '9+' : String(count);
+}
+
 export function getDeskDays(items: ItineraryItem[], daysCount: number, day: number | 'all') {
   const days = getPlannerDays(items, daysCount);
   return day === 'all'
@@ -395,7 +416,7 @@ export function getMapDisplayItems(
   items: ItineraryItem[],
   dayFilter: number | 'all'
 ): ItineraryItem[] {
-  const ordered = sortItineraryItems(items);
+  const ordered = routeStops(items);
   if (dayFilter !== 'all') {
     return ordered.filter((it) => it.day === dayFilter);
   }

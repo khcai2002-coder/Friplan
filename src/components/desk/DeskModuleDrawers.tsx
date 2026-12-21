@@ -11,7 +11,6 @@ export type DeskDrawerType = 'boarding' | 'receipt' | 'memo' | 'planner' | null;
 
 interface DeskModuleDrawersProps {
   activeDrawer: DeskDrawerType;
-  plannerInitialMode?: 'schedule' | 'polls';
   trip: Trip;
   role: UserRole;
   currentMember: Member;
@@ -29,6 +28,7 @@ interface DeskModuleDrawersProps {
   onOpenAddItem: (day?: number) => void;
   onConfirmItem: (item: ItineraryItem) => void;
   onEditItem: (item: ItineraryItem) => void;
+  onCancelProposal: (item: ItineraryItem) => void;
   onToggleItemCompleted: (itemId: string) => void;
   onSetDayPrimaryItem: (day: number, itemId: string) => void;
   onUpdateDailyNote: (day: number, note: string) => void;

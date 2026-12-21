@@ -1,4 +1,5 @@
-import { evaluatePoll, mergeAdoptedItems, presentPoll, restorePoll } from './utils/polls';
+import { canChangeAdoptedStop, evaluatePoll, mergeAdoptedItems, presentPoll, restorePoll } from './utils/polls';
+import { changeToDocData } from './firebase/pollData';
 import type { PendingSearchPlace } from './components/desk/LiveMap';
 import { buildPublicShare } from './utils/publicShare';
 import React, { useEffect, useState } from 'react';
@@ -6,6 +7,7 @@ import type {
   ItineraryItem,
   LegacyPoll,
   LocalPoll,
+  PollChangeInput,
   ScreenId,
   MemoItem,
   MemoOwners,
@@ -50,9 +52,14 @@ type SavedTrip = Omit<Trip, 'polls'> & { polls: (LegacyPoll | LocalPoll)[] };
 
 function normalizeTripData(trip: SavedTrip): Trip {
   const now = Date.now();
+  // These demo stops predate the poll-<id> convention, including in old saves.
+  const seededPolls = new Map([['lsb-3', 'poll-ramiro-adopted'], ['png-3', 'poll-png-done']]);
   return {
     ...trip,
-    items: trip.items ?? [],
+    items: (trip.items ?? []).map(item => {
+      const fromPollId = seededPolls.get(item.id);
+      return fromPollId ? { ...item, id: `poll-${fromPollId}`, fromPollId } : item;
+    }),
     polls: (trip.polls ?? []).map(poll => restorePoll(poll, trip.members.length, now)),
     memos: (trip.memos ?? []).map((memo) => {
       const legacy = memo as typeof memo & {
@@ -207,9 +214,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       : snapshot?.tripId === selectedTrip.id && snapshot.synced ? 'synced' : 'syncing';
     const now = Math.max(pollClock, Date.now());
     const polls = source.map(poll => presentPoll(poll, now));
-    const items = isRealMode
-      ? sortItineraryItems(mergeAdoptedItems(selectedTrip.items, polls))
-      : selectedTrip.items;
+    const items = sortItineraryItems(mergeAdoptedItems(selectedTrip.items, polls));
     return isRealMode ? { ...selectedTrip, polls, items, pollSync } : { ...selectedTrip, polls, items };
   }, [selectedTrip, snapshot, pollClock, pollError]);
   const currentMember = isRealMode
@@ -271,10 +276,10 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   const deskMemos = !isRealMode ? activeTrip?.memos
     : memoSnapshot?.tripId === openTripId && memoSnapshot.uid === uid ? memoSnapshot.rows : [];
 
-  // Only persisted stops can be edited, deleted, checked in or made primary.
-  const editingItem = selectedTrip?.items.find(item => item.id === itemModalState.editingItem?.id);
-  const canEditStop = role && editingItem &&
-    canEditTimelineItem(role, activeTrip.status, editingItem.addedBy, currentMember?.id);
+  const editingItem = activeTrip?.items.find(item => item.id === itemModalState.editingItem?.id);
+  const canEditStop = role && currentMember && editingItem && (editingItem.fromPollId
+    ? canChangeAdoptedStop(activeTrip, editingItem, currentMember.id)
+    : canEditTimelineItem(role, activeTrip.status, editingItem.addedBy, currentMember.id));
 
   const updateActiveTrip = (updater: (trip: Trip) => Trip) => {
     setTrips((prev) =>
@@ -436,6 +441,30 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     showToast(`已更新旅行资料并同步「${patch.destination}」手绘地图`);
   };
 
+  const handlePollChange = (item: ItineraryItem, input: PollChangeInput) => {
+    const pollId = item.fromPollId;
+    if (!pollId || !currentMember || !canChangeAdoptedStop(activeTrip, item, currentMember.id)) return;
+    const success = input.kind === 'cancel' ? '已取消此提议' : '已修改此提议';
+    if (input.kind === 'edit') {
+      setItemModalState(s => ({ ...s, open: false }));
+      if (input.day !== item.day) setMapDayFilter(input.day);
+    }
+    if (isRealMode) {
+      data?.addPollChange(activeTrip.id, pollId, currentMember, input)
+        .then(() => showToast(success))
+        .catch(error => showToast(`提议操作失败（${error.code ?? 'unknown'}）`));
+      return;
+    }
+    const now = Date.now();
+    const change = { ...changeToDocData(currentMember, input), id: String(now), createdAt: now };
+    updateActiveTrip(trip => ({
+      ...trip,
+      polls: trip.polls.map(poll => poll.id === pollId
+        ? { ...poll, changes: [...(poll.changes ?? []), change] } : poll),
+    }));
+    showToast(success);
+  };
+
   const handleSaveDirectItem = (
     payload: Omit<ItineraryItem, 'id' | 'createdBy'> & { id?: string }
   ) => {
@@ -462,6 +491,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
             trip.items.map((it) =>
               it.id === payload.id
                 ? { ...it, ...payload, id: it.id, createdBy: it.createdBy, addedBy: it.addedBy,
+                    pendingNote: payload.confirmed === false ? payload.pendingNote : undefined,
                     wasPending: it.wasPending || it.confirmed === false }
                 : it
             )
@@ -492,9 +522,9 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
         .then(async pollId => {
           try {
             await data.castVote(activeTrip.id, pollId, currentMember.id, 'yes');
-            showToast('已发起 24 小时投票，可在计划本「讨论」中查看');
+            showToast('已发起 24 小时投票，可在「备忘录」中查看');
           } catch {
-            showToast('提议已创建，自动赞成失败，请在「讨论」中投票');
+            showToast('提议已创建，自动赞成失败，请在「备忘录」中投票');
           }
         })
         .catch(() => showToast('发起投票失败，请稍后重试'));
@@ -517,7 +547,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       return applyPollVote(next, poll.id, currentMember.id, 'yes', now).trip;
     });
     setItemModalState((s) => ({ ...s, open: false }));
-    showToast(`已发起 24 小时投票「${proposal.title}」，可在计划本「投票」标签查看`);
+    showToast(`已发起 24 小时投票「${proposal.title}」，可在「备忘录」查看`);
   };
 
   const handleToggleItemCompleted = (itemId: string) => {
@@ -546,7 +576,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   const handleSetDayPrimaryItem = (day: number, itemId: string) => {
     if (activeTrip.status === 'locked') return;
     const target = selectedTrip.items.find((it) => it.id === itemId);
-    if (!target || target.day !== day) return;
+    if (!target || target.fromPollId || target.cancelled || target.day !== day) return;
     const success = `已将「${target.title}」设为 Day ${day} 全览地图主位置`;
     if (isRealMode) {
       if (!data || !role || !currentMember) return;
@@ -814,7 +844,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
             memos: [...deskMemos, ...pendingTodos(activeTrip.items, activeTrip.members)],
           }}
           searchPreview={itemModalState.open ? itemModalState.initialPlace : undefined}
-          isEditingItem={itemModalState.open && itemModalState.mode === 'edit'}
+          isEditingItem={itemModalState.open && !!canEditStop}
           role={role}
           currentMember={currentMember}
           onBackToTrips={() => setScreen('P1')}
@@ -851,6 +881,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           mapDayFilter={mapDayFilter}
           setMapDayFilter={setMapDayFilter}
           onConfirmItem={item => handleSaveDirectItem({ ...item, confirmed: true })}
+          onCancelProposal={item => handlePollChange(item, { kind: 'cancel' })}
           onToggleItemCompleted={handleToggleItemCompleted}
           onSetDayPrimaryItem={handleSetDayPrimaryItem}
           onUpdateDailyNote={handleUpdateDailyNote}
@@ -916,19 +947,21 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           mode={itemModalState.mode}
           daysCount={activeTrip.daysCount}
           destination={activeTrip.destination}
-          existingItems={activeTrip.items}
+          existingItems={activeTrip.items.filter(item => !item.cancelled)}
           initialItem={itemModalState.editingItem}
           initialPlace={itemModalState.initialPlace}
           initialDay={itemModalState.initialDay}
           defaultSubmissionMode={itemModalState.defaultSubmit}
           onClose={() => setItemModalState((s) => ({ ...s, open: false }))}
-          onDeleteItem={data && editingItem && canEditStop ? () => {
+          onDeleteItem={data && editingItem && !editingItem.fromPollId && canEditStop ? () => {
             setItemModalState(s => ({ ...s, open: false }));
             data.deleteItem(activeTrip.id, editingItem.id)
               .then(() => showToast('已删除景点'))
               .catch(() => showToast('删除景点失败，请稍后重试'));
           } : undefined}
-          onSaveDirect={handleSaveDirectItem}
+          onSaveDirect={editingItem?.fromPollId
+            ? payload => handlePollChange(editingItem, { ...payload, kind: 'edit' })
+            : handleSaveDirectItem}
           onSubmitPoll={handleSubmitPollProposal}
         />
       )}

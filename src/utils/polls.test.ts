@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildAdoptedItem, evaluatePoll, mergeAdoptedItems, presentPoll, restorePoll } from './polls.ts';
+import { buildAdoptedItem, canChangeAdoptedStop, evaluatePoll, mergeAdoptedItems, presentPoll, restorePoll } from './polls.ts';
 import type { PollVote } from '../types/trip';
 
 const createdAt = Date.UTC(2026, 11, 19);
@@ -42,6 +42,62 @@ const stop = {
   category: '餐饮', icon: 'coffee',
 } as const;
 const proposal = { ...stop, id: 'abc', proposerId: 'a', proposerName: 'Alex' };
+
+const adopted = presentPoll({
+  ...proposal, createdAt, memberCount: 1, comments: [], votes: { a: { choice: 'yes', votedAt: createdAt } },
+}, createdAt);
+const author = { byUid: 'a', byName: 'Alex' };
+const fields = {
+  day: 3, time: '15:00', title: 'Museum', location: 'Porto', description: 'Tour', costName: 'Entry',
+  costAmount: 15, currency: 'MYR', lat: 41, lng: -8, category: '景点',
+} as const;
+const edit = { ...author, ...fields, kind: 'edit', id: 'e', createdAt: createdAt + 1 } as const;
+const cancel = { ...author, kind: 'cancel', id: 'c', createdAt: createdAt + 2 } as const;
+
+test('edit replaces all proposal fields on a saved demo stop and keeps its identity', () => {
+  const original = buildAdoptedItem(adopted);
+  const edited = { ...adopted, changes: [edit] };
+  assert.deepEqual(mergeAdoptedItems([original], [edited]), [
+    { ...original, ...fields, icon: undefined, changed: true },
+  ]);
+  assert.equal(original.title, 'Cafe');
+});
+
+test('cancel alone survives reload and prevents further proposer actions', () => {
+  const poll = restorePoll(JSON.parse(JSON.stringify({ ...adopted, changes: [cancel] })), 1, createdAt + hour);
+  const [item] = mergeAdoptedItems([], [poll]);
+  assert.deepEqual(item, { ...buildAdoptedItem(adopted), cancelled: true });
+  assert.equal(canChangeAdoptedStop({ status: 'active', polls: [poll] }, item, 'a'), false);
+});
+
+test('edit then cancel keeps the revised stop on its new day with only the cancellation tag', () => {
+  const [item] = mergeAdoptedItems([], [{ ...adopted, changes: [edit, cancel] }]);
+  assert.equal(item.day, fields.day);
+  assert.equal(item.title, fields.title);
+  assert.equal(item.cancelled, true);
+  assert.ok(!item.changed);
+});
+
+test('latest timestamp wins even when edits and cancellations arrive out of order', () => {
+  const latest = { ...edit, id: 'new', title: 'Gallery', createdAt: createdAt + 3 };
+  const [item] = mergeAdoptedItems([], [{ ...adopted, changes: [latest, cancel, edit] }]);
+  assert.equal(item.title, 'Gallery');
+  assert.equal(item.changed, true);
+  assert.ok(!item.cancelled);
+});
+
+test('only an adopted poll on an active trip permits proposer actions and applies changes', () => {
+  const item = buildAdoptedItem(adopted);
+  const trip = { status: 'active' as const, polls: [adopted] };
+  assert.ok(canChangeAdoptedStop(trip, item, 'a'));
+  assert.ok(!canChangeAdoptedStop(trip, item, 'b'));
+  assert.ok(!canChangeAdoptedStop({ ...trip, status: 'locked' }, item, 'a'));
+  for (const status of ['active', 'expired', 'rejected', 'loading'] as const) {
+    const polls = [{ ...adopted, status, changes: [edit, cancel] }];
+    assert.deepEqual(mergeAdoptedItems([], polls), []);
+    assert.ok(!canChangeAdoptedStop({ ...trip, polls }, item, 'a'));
+  }
+});
 
 test('only adopted proposals add stops, once per poll, without mutating saved stops', () => {
   const active = presentPoll({ ...proposal, createdAt, memberCount: 1, comments: [], votes: {} }, createdAt);
