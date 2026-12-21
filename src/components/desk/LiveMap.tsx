@@ -6,7 +6,7 @@ import { ConfirmChip, StampButton } from './StampButton';
 import { AdoptedActions, AdoptedTag } from './AdoptedStop';
 import { RouteDiagram } from './RouteDiagram';
 import { shouldShowDiagram } from '../../utils/routeDiagram';
-import { Check, Clock, ExternalLink, MapPin, Minus, Plus, RotateCcw, Search, Wallet, X } from 'lucide-react';
+import { Clock, ExternalLink, MapPin, Minus, Plus, RotateCcw, Search, Wallet, X } from 'lucide-react';
 import { getDestinationPreset } from '../../data/destinations';
 import { splitDestination } from '../../utils/tripTicketMeta';
 import type { ItineraryItem, Trip, UserRole } from '../../types/trip';
@@ -316,14 +316,13 @@ export function LiveMap({
       {map && !diagram && pins.map(({ item, element }, idx) => {
         const poll = 'proposerId' in item;
         const tentative = poll || item.confirmed === false;
-        const done = !poll && item.completed;
         const active = selected?.id === item.id;
         const label = poll ? '投票中' : overview ? '进入' : item.time;
         return createPortal(<>
           <span className="absolute left-1/2 top-1/2 h-0.5 origin-left bg-[#775941]"
             style={{ width: 'var(--stem)', transform: 'rotate(var(--angle))' }} />
           <button type="button" title={item.title} aria-pressed={active}
-            aria-label={`${label} Day ${item.day} · ${item.title}${done ? ' 已打卡' : tentative ? ' 待定' : ''}`}
+            aria-label={`${label} Day ${item.day} · ${item.title}${tentative ? ' 待定' : ''}`}
             data-testid={`map-marker-${idx + 1}`} data-day={item.day}
             onClick={() => {
               if (poll) onOpenMemoFromMap?.();
@@ -331,13 +330,11 @@ export function LiveMap({
               else onSelectItem(active ? null : item.id);
             }}
             style={{ transform: 'var(--shift)' }}
-            className={`map-sticker-pin relative pointer-events-auto grid place-items-center size-11 rounded-full cursor-pointer
-              ${active ? 'bg-[#9e452f] text-white' : 'bg-[#fffaf0]'} ${!poll && tentative ? 'map-sticker-pin--pending' : ''}`}>
+            className={`map-sticker-pin relative pointer-events-auto grid place-items-center size-[44px] cursor-pointer ${!poll && tentative ? 'map-sticker-pin--pending' : ''}`}>
             <CategorySticker category={item.category} />
             <span className="absolute -bottom-1 -left-1 rounded-full px-1 bg-[#624435] text-white text-[11px] font-bold">
               {poll ? '投票' : overview ? 'D' + item.day : `D${item.day}·${idx + 1}`}
             </span>
-            {done && <Check className="absolute -top-1.5 -right-1.5 size-5 rounded-full bg-[#edf3e7] border-2 border-dashed border-[#47704c] text-[#386340] stroke-[3]" />}
           </button>
         </>, element, item.id);
       })}
