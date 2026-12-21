@@ -16,5 +16,6 @@ export type StickerKey = typeof stickerCategories[number]['key'];
 
 export function normalizeCategory(category: string): StickerKey {
   if (category === '咖啡馆') return 'food';
+  if (category === '活动') return 'show';
   return stickerCategories.find(option => option.category === category)?.key ?? 'other';
 }
