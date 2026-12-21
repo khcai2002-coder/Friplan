@@ -22,7 +22,7 @@ import type { ItineraryIconKey, ItineraryItem, Trip } from '../types/trip';
 import {
   buildGoogleMapsSearchUrl,
 } from '../data/mockPlaces';
-import { normalizeCategory, stickerCategories } from '../utils/categories';
+import { normalizeCategory, stepCategory, stickerCategories, swipeDirection } from '../utils/categories';
 import { CategorySticker } from './ItineraryIcons';
 import { getDestinationPreset } from '../data/destinations';
 import { DeleteStopButton } from './desk/StopRow';
@@ -310,6 +310,12 @@ export function AddOrEditItemModal({
   const [picked, setPicked] = useState<{ lat: number; lng: number }>();
   const manualTitle = React.useRef(Boolean(initialItem));
   const manualCategory = React.useRef(Boolean(initialItem));
+  const dragStart = React.useRef<{ id: number; x: number; y: number } | null>(null);
+  const selected = stickerCategories.find(option => option.key === selectedKey)!;
+  function selectCategory(option: typeof stickerCategories[number]) {
+    manualCategory.current = true;
+    setCategory(option.category);
+  }
   const fillPlace = React.useCallback((place: PendingSearchPlace) => {
     const fields = stopFields(place, manualTitle.current, manualCategory.current);
     setLocation(fields.location);
@@ -490,6 +496,37 @@ export function AddOrEditItemModal({
 
         <div>
           <p className="text-xs font-semibold text-[#3B2E2A] mb-1.5">行程类型</p>
+          <div
+            role="group"
+            tabIndex={0}
+            aria-label="左右滑动或按左右方向键切换行程类型"
+            aria-keyshortcuts="ArrowLeft ArrowRight"
+            className="mb-2 flex touch-pan-y select-none flex-col items-center rounded-xl py-1 cursor-grab active:cursor-grabbing"
+            onKeyDown={event => {
+              if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+              event.preventDefault();
+              selectCategory(stepCategory(selectedKey, event.key === 'ArrowRight' ? 1 : -1));
+            }}
+            onPointerDown={event => {
+              if (!event.isPrimary || event.button !== 0) return;
+              event.currentTarget.setPointerCapture(event.pointerId);
+              dragStart.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+            }}
+            onLostPointerCapture={event => {
+              if (dragStart.current?.id === event.pointerId) dragStart.current = null;
+            }}
+            onPointerUp={event => {
+              const start = dragStart.current;
+              if (!start || start.id !== event.pointerId) return;
+              dragStart.current = null;
+              const direction = swipeDirection(event.clientX - start.x, event.clientY - start.y);
+              if (direction) selectCategory(stepCategory(selectedKey, direction));
+            }}
+          >
+            <CategorySticker category={selected.category} className="size-20" />
+            <span aria-live="polite" className="text-sm font-medium">{selected.category}</span>
+            <span className="text-xs">← 左右滑动切换 →</span>
+          </div>
           <div role="group" aria-label="选择行程类型" className="grid grid-cols-3 gap-1.5">
             {stickerCategories.map((opt) => {
               const active = selectedKey === opt.key;
@@ -497,10 +534,10 @@ export function AddOrEditItemModal({
                 <button
                   key={opt.key}
                   type="button"
-                  onClick={() => { manualCategory.current = true; setCategory(opt.category); }}
+                  onClick={() => selectCategory(opt)}
                   aria-label={opt.category}
                   aria-pressed={active}
-                  className={`min-h-[44px] min-w-[44px] py-1 flex-col rounded-xl border flex items-center justify-center gap-1.5 text-xs font-medium cursor-pointer transition-colors ${
+                  className={`min-h-[44px] min-w-[44px] py-1 flex-col rounded-xl border flex items-center justify-center gap-1.5 text-xs font-medium cursor-pointer motion-safe:transition-colors ${
                     active
                       ? 'bg-[#FCEEE8] border-[#C85A32] text-[#963F24] ring-1 ring-[#C85A32]'
                       : 'bg-[#FAF5EB] border-[#3B2E2A]/15 text-[#6E5D57] hover:border-[#C85A32]/45'

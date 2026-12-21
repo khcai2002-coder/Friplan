@@ -14,6 +14,17 @@ export const stickerCategories = [
 
 export type StickerKey = typeof stickerCategories[number]['key'];
 
+export function stepCategory(key: StickerKey, direction: -1 | 1) {
+  const index = stickerCategories.findIndex(option => option.key === key);
+  const count = stickerCategories.length;
+  return stickerCategories[(index + direction + count) % count];
+}
+
+export function swipeDirection(dx: number, dy: number): -1 | 0 | 1 {
+  if (Math.abs(dx) < 40 || Math.abs(dx) <= Math.abs(dy)) return 0;
+  return dx < 0 ? 1 : -1;
+}
+
 export function normalizeCategory(category: string): StickerKey {
   if (category === '咖啡馆') return 'food';
   if (category === '活动') return 'show';
