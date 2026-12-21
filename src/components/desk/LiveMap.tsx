@@ -2,11 +2,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { GeoJSONSource, Map as LibreMap, Marker } from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
-import { ConfirmChip, StampButton } from './StampButton';
-import { AdoptedActions, AdoptedTag } from './AdoptedStop';
+import { StopRow } from './StopRow';
 import { RouteDiagram } from './RouteDiagram';
 import { pinZIndex, shouldShowDiagram } from '../../utils/routeDiagram';
-import { CalendarDays, Clock, ExternalLink, MapPin, Minus, Plus, RotateCcw, Search, Wallet, X } from 'lucide-react';
+import { CalendarDays, ExternalLink, Minus, Plus, RotateCcw, Search, X } from 'lucide-react';
 import { initialMapView } from '../../utils/mapCenter';
 import { getDestinationPreset } from '../../data/destinations';
 import { splitDestination } from '../../utils/tripTicketMeta';
@@ -15,8 +14,7 @@ import { isRealMode } from '../../firebase/config';
 import { createSearchClient, readSearchConfig } from '../../search/client';
 import type { Place } from '../../search/providers';
 import {
-  buildGoogleMapsDirectionsUrl, canEditTimelineItem, computeMapCameraFocus,
-  extractTextSegments, formatCurrencyAmount, getMapDisplayItems, routeStops,
+  buildGoogleMapsDirectionsUrl, computeMapCameraFocus, getMapDisplayItems, routeStops,
 } from '../../utils/tripRules';
 import { CategorySticker } from '../ItineraryIcons';
 
@@ -30,7 +28,7 @@ interface LiveMapProps {
   onChangeMapDayFilter: (day: number | 'all') => void;
   selectedItemId: string | null;
   onSelectItem: (itemId: string | null) => void;
-  onToggleItemCompleted: (itemId: string) => void;
+  onDeleteItem: (itemId: string) => void;
   onConfirmItem: (item: ItineraryItem) => void;
   onEditItem: (item: ItineraryItem) => void;
   onCancelProposal: (item: ItineraryItem) => void;
@@ -212,7 +210,7 @@ export function LocationPicker({ point, zoom, onPick }: {
 
 export function LiveMap({
   trip, role, memberId, mapDayFilter, onChangeMapDayFilter, selectedItemId, onSelectItem,
-  onToggleItemCompleted, onConfirmItem, onEditItem, onCancelProposal, onOpenMemoFromMap, searchPreview, onSelectSearchPlace, availableDays, variant,
+  onDeleteItem, onConfirmItem, onEditItem, onCancelProposal, onOpenMemoFromMap, searchPreview, onSelectSearchPlace, availableDays, variant,
 }: LiveMapProps) {
   const { container, engine, diagram } = usePaperMap(true);
   const note = useRef<HTMLDivElement>(null);
@@ -368,52 +366,13 @@ export function LiveMap({
           style={diagram ? { left: '50%', top: 'calc(100% - 110px)', maxHeight: 'calc(100% - 220px)' } : undefined}
           className="absolute -translate-x-1/2 -translate-y-full flex flex-col w-[calc(100%-24px)] max-w-[344px] rounded-xl shadow-xl bg-[#fffaf0] px-3 text-xs border-b-2 border-terracotta-dark">
           <span aria-hidden className="absolute top-full left-1/2 -translate-x-1/2 border-x-[11px] border-x-transparent border-t-[16px] border-t-terracotta-dark" />
-          <div className="overflow-y-auto overscroll-contain [overflow-wrap:anywhere] pb-2">
-            <div className="flex items-center justify-between gap-2 border-b border-dashed border-espresso/30">
-              <h2 className="min-w-0 flex-1 font-serif font-bold text-lg">{selected.title}</h2>
-              {selected.fromPollId ? <AdoptedTag item={selected} /> : selected.confirmed === false ? (
-                <ConfirmChip disabled={!canEditTimelineItem(role, trip.status, selected.addedBy, memberId)}
-                  onConfirm={() => onConfirmItem(selected)} />
-              ) : (
-                <StampButton
-                  completed={!!selected.completed}
-                  disabled={trip.status === 'locked'}
-                  onToggle={() => onToggleItemCompleted(selected.id)}
-                />
-              )}
+          <div className="overflow-y-auto overscroll-contain">
+            <StopRow item={selected} trip={trip} role={role} memberId={memberId}
+              onConfirmItem={onConfirmItem} onDeleteItem={onDeleteItem} onEditItem={onEditItem} onCancelProposal={onCancelProposal}>
               <button className="grid size-11 shrink-0 place-items-center cursor-pointer" aria-label="关闭地点详情便签" onClick={() => onSelectItem(null)}><X size={18} /></button>
-            </div>
-            <dl className="grid grid-cols-[auto_1fr] items-baseline gap-x-3 gap-y-1.5 py-2 text-[13px] leading-5">
-              {([
-                [Clock, 'Time', `Day ${selected.day} · ${selected.time}`],
-                [MapPin, 'Place', selected.location],
-                [null, 'Type', selected.confirmed === false ? selected.category : `${selected.category} · 已确认`],
-                [Wallet, 'Cost', formatCurrencyAmount(selected.currency, selected.costAmount)],
-              ] as const).map(([Icon, label, value]) => (
-                <div key={label} className="contents">
-                  <dt className="flex items-center gap-1.5 text-terracotta-dark font-bold text-[10px] uppercase tracking-wider">
-                    {Icon ? <Icon size={15} /> : <CategorySticker category={selected.category} className="size-7" />}
-                    {label}
-                  </dt>
-                  <dd>{value}</dd>
-                </div>
-              ))}
-            </dl>
-            <p className="leading-5">
-              {extractTextSegments(selected.description).map((segment, index) => segment.type === 'link' ? (
-                <a key={index} href={segment.url} target="_blank" rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center gap-1 rounded-full border border-[#A5C6CC] bg-[#E8F1F2] px-2.5 align-middle text-[#34595F] hover:underline">
-                  <ExternalLink className="size-3.5" />
-                  {segment.platform}
-                </a>
-              ) : segment.text)}
-            </p>
+            </StopRow>
           </div>
           <div className="flex shrink-0 gap-2 items-center font-bold border-t border-dashed border-espresso/30">
-            {selected.fromPollId ? (
-              <AdoptedActions trip={trip} item={selected} memberId={memberId}
-                onEditItem={onEditItem} onCancelProposal={onCancelProposal} />
-            ) : canEditTimelineItem(role, trip.status, selected.addedBy, memberId) && <button className="size-11 shrink-0 cursor-pointer" onClick={() => onEditItem(selected)}>编辑</button>}
             <a className="inline-flex min-h-11 min-w-11 items-center gap-1 ml-auto text-[#983f2a]" target="_blank" rel="noopener noreferrer"
               href={`https://www.google.com/maps/search/?api=1&query=${selected.lat},${selected.lng}`}>打开 Google 地图 <ExternalLink size={13} /></a>
           </div>

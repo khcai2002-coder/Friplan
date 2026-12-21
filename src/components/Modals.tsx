@@ -25,6 +25,7 @@ import {
 import { normalizeCategory, stickerCategories } from '../utils/categories';
 import { CategorySticker } from './ItineraryIcons';
 import { getDestinationPreset } from '../data/destinations';
+import { DeleteStopButton } from './desk/StopRow';
 import { StickerButton } from './NotebookDecor';
 
 function ModalBackdrop({
@@ -681,12 +682,7 @@ export function AddOrEditItemModal({
         {error && <p className="text-xs text-[#8F3524] font-medium">{error}</p>}
 
         <div className="pt-2 flex gap-2.5">
-          {onDeleteItem && (
-            <button type="button" className="text-sm text-terracotta-dark"
-              onClick={() => { if (window.confirm('确定删除这个景点？')) onDeleteItem(); }}>
-              删除景点
-            </button>
-          )}
+          {initialItem && onDeleteItem && <DeleteStopButton title={initialItem.title} onDelete={onDeleteItem} />}
           <StickerButton type="submit" variant="primary" size="md" className="flex-1">
             {mode === 'edit'
               ? '保存修改'

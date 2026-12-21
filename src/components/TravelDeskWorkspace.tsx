@@ -67,7 +67,7 @@ interface TravelDeskWorkspaceProps {
   onOpenAddItem: (day: number, place?: PendingSearchPlace) => void;
   onEditItem: (item: ItineraryItem) => void;
   onCancelProposal: (item: ItineraryItem) => void;
-  onToggleItemCompleted: (itemId: string) => void;
+  onDeleteItem: (itemId: string) => void;
   onSetDayPrimaryItem: (day: number, itemId: string) => void;
   onUpdateDailyNote: (day: number, note: string) => void;
   onOpenNewPoll: () => void;
@@ -136,7 +136,7 @@ export function TravelDeskWorkspace({
   onOpenAddItem,
   onEditItem,
   onCancelProposal,
-  onToggleItemCompleted,
+  onDeleteItem,
   onSetDayPrimaryItem,
   onUpdateDailyNote,
   onOpenNewPoll,
@@ -303,7 +303,7 @@ export function TravelDeskWorkspace({
             onChangeMapDayFilter={handleChangeMapDayFilter}
             selectedItemId={selectedItemId}
             onSelectItem={setSelectedItemId}
-            onToggleItemCompleted={onToggleItemCompleted}
+            onDeleteItem={onDeleteItem}
             onConfirmItem={onConfirmItem}
             onEditItem={onEditItem}
             onCancelProposal={onCancelProposal}
@@ -324,11 +324,7 @@ export function TravelDeskWorkspace({
           activeDrawer={activeDrawer}
           desktop={desktop}
           hidden={!desktop && hideMobileCards}
-          onOpen={drawer => {
-            // The notebook opens on its first page when coming from the overview.
-            if (drawer === 'planner' && mapDayFilter === 'all') handleChangeMapDayFilter(1);
-            setActiveDrawer(drawer);
-          }}
+          onOpen={setActiveDrawer}
         />
       </main>
 
@@ -354,7 +350,7 @@ export function TravelDeskWorkspace({
         onConfirmItem={onConfirmItem}
         onEditItem={onEditItem}
         onCancelProposal={onCancelProposal}
-        onToggleItemCompleted={onToggleItemCompleted}
+        onDeleteItem={onDeleteItem}
         onSetDayPrimaryItem={onSetDayPrimaryItem}
         onUpdateDailyNote={onUpdateDailyNote}
         onFocusMapItem={handleFocusItemFromPlannerOrReceipt}

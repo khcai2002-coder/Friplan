@@ -31,7 +31,7 @@ interface DeskModuleDrawersProps {
   onConfirmItem: (item: ItineraryItem) => void;
   onEditItem: (item: ItineraryItem) => void;
   onCancelProposal: (item: ItineraryItem) => void;
-  onToggleItemCompleted: (itemId: string) => void;
+  onDeleteItem: (itemId: string) => void;
   onSetDayPrimaryItem: (day: number, itemId: string) => void;
   onUpdateDailyNote: (day: number, note: string) => void;
   onFocusMapItem: (itemId: string, day: number) => void;

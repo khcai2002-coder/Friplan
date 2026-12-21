@@ -32,7 +32,6 @@ import { pickInitialTripId, shouldShowEmptyDesk } from './utils/desk';
 import { isRealMode } from './firebase/config';
 import { useAuth } from './firebase/AuthProvider';
 import { canTick, isMemoTickedByMember, pendingTodos, toggleMemoForMember } from './utils/todos';
-import { nextCompletion } from './utils/tripRules';
 import {
   EmptyTravelDesk,
   TravelDeskWorkspace,
@@ -662,27 +661,22 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     showToast(`已发起 24 小时投票「${proposal.title}」，可在「备忘录」查看`);
   };
 
-  const handleToggleItemCompleted = (itemId: string) => {
-    const change = nextCompletion(selectedTrip, itemId);
-    if (!change) return;
-    const { target, nextDone } = change;
+  const handleDeleteItem = (itemId: string) => {
+    const target = selectedTrip.items.find(item => item.id === itemId);
+    if (!target || target.fromPollId || !role || !currentMember ||
+        !canEditTimelineItem(role, activeTrip.status, target.addedBy, currentMember.id)) return;
     if (isRealMode) {
       if (!data) return;
-      data.setCompleted(activeTrip.id, itemId, nextDone)
-        .catch(() => showToast('更新打卡失败，请稍后重试'));
+      data.deleteItem(activeTrip.id, itemId)
+        .then(() => showToast('已删除景点'))
+        .catch(() => showToast('删除景点失败，请稍后重试'));
       return;
     }
     updateActiveTrip((trip) => ({
       ...trip,
-      items: trip.items.map((it) =>
-        it.id === itemId ? { ...it, completed: nextDone } : it
-      ),
+      items: trip.items.filter(item => item.id !== itemId),
     }));
-    showToast(
-      nextDone
-        ? `已打卡「${target.title}」，地图已盖上绿色印章`
-        : `已取消「${target.title}」打卡标记`
-    );
+    showToast('已删除景点');
   };
 
   const handleSetDayPrimaryItem = (day: number, itemId: string) => {
@@ -967,7 +961,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           setMapDayFilter={setMapDayFilter}
           onConfirmItem={item => handleSaveDirectItem({ ...item, confirmed: true })}
           onCancelProposal={item => handlePollChange(item, { kind: 'cancel' })}
-          onToggleItemCompleted={handleToggleItemCompleted}
+          onDeleteItem={handleDeleteItem}
           onSetDayPrimaryItem={handleSetDayPrimaryItem}
           onUpdateDailyNote={handleUpdateDailyNote}
           onOpenNewPoll={() =>
@@ -1016,11 +1010,9 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           initialDay={itemModalState.initialDay}
           defaultSubmissionMode={itemModalState.defaultSubmit}
           onClose={() => setItemModalState((s) => ({ ...s, open: false }))}
-          onDeleteItem={data && editingItem && !editingItem.fromPollId && canEditStop ? () => {
+          onDeleteItem={editingItem && !editingItem.fromPollId && canEditStop ? () => {
             setItemModalState(s => ({ ...s, open: false }));
-            data.deleteItem(activeTrip.id, editingItem.id)
-              .then(() => showToast('已删除景点'))
-              .catch(() => showToast('删除景点失败，请稍后重试'));
+            handleDeleteItem(editingItem.id);
           } : undefined}
           onSaveDirect={editingItem?.fromPollId
             ? payload => handlePollChange(editingItem, { ...payload, kind: 'edit' })

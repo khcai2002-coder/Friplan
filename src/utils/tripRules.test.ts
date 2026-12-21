@@ -133,6 +133,20 @@ test('extractTextSegments detects Xiaohongshu and Instagram URLs', () => {
   assert.equal(links[1].platform, 'Instagram 灵感');
 });
 
+test('notes keep punctuation, line breaks and balanced URL paths in order', () => {
+  const note = '订位（HTTPS://example.org/a?q=1&b=2#top），\n(see http://example.com/wiki/Foo_(bar)). 再看 https://example.net! ';
+  const parts = extractTextSegments(note);
+  assert.equal(parts.map(p => p.text).join(''), note);
+  assert.deepEqual(parts.filter(p => p.type === 'link').map(p => p.url),
+    ['HTTPS://example.org/a?q=1&b=2#top', 'http://example.com/wiki/Foo_(bar)', 'https://example.net']);
+});
+
+test('non-web schemes and malformed URLs stay plain text', () => {
+  const text = 'javascript:alert(1) data:text/html,<b> ftp://example.com https://?';
+  assert.deepEqual(extractTextSegments(text), [{ type: 'text', text }]);
+  assert.deepEqual(extractTextSegments(''), []);
+});
+
 test('getMajorityThreshold requires strict majority (> 50%)', () => {
   assert.equal(getMajorityThreshold(4), 3);
   assert.equal(getMajorityThreshold(5), 3);

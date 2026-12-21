@@ -14,7 +14,7 @@ import type {
   UserRole,
 } from '../types/trip';
 
-const URL_REGEX = /(https?:\/\/[^\s，。！？、）)]+)/g;
+const URL_REGEX = /https?:\/\/[^\s<>"“”‘’，。！？、；：（）【】《》「」]+/gi;
 
 /**
  * Splits a description string into plain text and clickable external guide link segments,
@@ -24,17 +24,20 @@ export function extractTextSegments(description: string): TextSegment[] {
   if (!description) return [];
   const segments: TextSegment[] = [];
   let lastIndex = 0;
-  let match: RegExpExecArray | null;
-
-  URL_REGEX.lastIndex = 0;
-  while ((match = URL_REGEX.exec(description)) !== null) {
+  for (const match of description.matchAll(URL_REGEX)) {
+    // Leave sentence punctuation in the note, but keep balanced parentheses in paths.
+    let url = match[0];
+    const bracketed = url.includes('[');
+    let extra = (url.match(/\)/g)?.length ?? 0) - (url.match(/\(/g)?.length ?? 0);
+    while (/[.,!?;:'…}]$/.test(url) || (url.endsWith(')') && extra-- > 0) ||
+           (url.endsWith(']') && !bracketed)) url = url.slice(0, -1);
+    try { new URL(url); } catch { continue; }
     if (match.index > lastIndex) {
       segments.push({
         type: 'text',
         text: description.slice(lastIndex, match.index),
       });
     }
-    const url = match[0];
     let platform: TextSegment['platform'] = '参考链接';
     if (/xiaohongshu\.com|xhslink\.com/i.test(url)) {
       platform = '小红书攻略';
