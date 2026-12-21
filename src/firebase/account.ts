@@ -5,5 +5,5 @@ export function accountCapabilities(providerIds: readonly string[]) {
 
 export type AccountChange =
   | { kind: 'name'; displayName: string }
-  | { kind: 'email'; email: string; currentPassword: string }
+  | { kind: 'email'; newEmail: string; currentPassword: string }
   | { kind: 'password'; password: string; currentPassword: string };

@@ -39,7 +39,7 @@ export function AccountDialog({ name, onClose }: { name: string; onClose: () => 
     } else {
       const currentPassword = value('currentPassword');
       if (kind === 'email') {
-        change = { kind, currentPassword, email: value('email') };
+        change = { kind, currentPassword, newEmail: value('email') };
       } else {
         const password = value('password');
         if (Array.from(password).length < 8) return report('新密码至少需要 8 个字符。');
@@ -94,7 +94,7 @@ export function AccountDialog({ name, onClose }: { name: string; onClose: () => 
               <input className={input} type="email" name="email" autoComplete="email" required />
             </label>
             <PasswordField name="currentPassword" label="当前密码" />
-            {actions('email', '修改邮箱')}
+            {actions('email', '发送验证邮件')}
           </form>
           <form className={section} onSubmit={event => save(event, 'password')}>
             <PasswordField name="currentPassword" label="当前密码" />

@@ -10,6 +10,9 @@ test('account changes give specific hints without registration instructions', ()
   assert.match(message('weak-password'), /密码强度/);
   assert.match(message('email-already-in-use'), /已被使用/);
   assert.match(message('invalid-email'), /有效的邮箱/);
+  assert.match(message('operation-not-allowed'), /暂时无法修改/);
+  assert.match(message('unauthorized-continue-uri'), /验证链接/);
+  assert.match(message('too-many-requests'), /尝试次数过多/);
   assert.match(message('network-request-failed'), /网络/);
 });
 

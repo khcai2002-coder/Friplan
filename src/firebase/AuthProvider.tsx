@@ -89,9 +89,9 @@ function useAuthState(sdk?: AuthClient) {
       const credential = sdk.EmailAuthProvider.credential(current.email, change.currentPassword);
       await sdk.reauthenticateWithCredential(current, credential);
       if (change.kind === 'email') {
-        await sdk.updateEmail(current, change.email.trim());
-        if (sdk.auth().currentUser === current) setUser(account(current));
-        return '邮箱已更新。';
+        const newEmail = change.newEmail.trim();
+        await sdk.verifyBeforeUpdateEmail(current, newEmail);
+        return `验证邮件已发送到 ${newEmail}，点击邮件里的链接后邮箱才会更换；在此之前仍用旧邮箱登录。`;
       }
       await sdk.updatePassword(current, change.password);
       return '密码已更新。';

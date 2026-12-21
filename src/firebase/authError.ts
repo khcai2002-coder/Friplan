@@ -7,6 +7,7 @@ export function authErrorMessage(code: string, context?: 'account'): string {
       case 'auth/password-does-not-meet-requirements':
       case 'auth/weak-password': return '密码强度不足，请使用更复杂的密码。';
       case 'auth/operation-not-allowed': return '暂时无法修改，请联系管理员。';
+      case 'auth/unauthorized-continue-uri': return '验证链接配置有误，请联系管理员。';
     }
   }
   switch (code) {
