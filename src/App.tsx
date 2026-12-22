@@ -33,7 +33,7 @@ import { parseJoinHash } from './utils/invite';
 import { pickInitialTripId, shouldShowEmptyDesk } from './utils/desk';
 import { isRealMode } from './firebase/config';
 import { useAuth } from './firebase/AuthProvider';
-import { canDeleteMemo, canTick, isMemoTickedByMember, pendingConfirmation, pendingTodos, rememberPendingStops, toggleMemoForMember } from './utils/todos';
+import { canDeleteMemo, canReadMemo, canTick, isMemoTickedByMember, pendingConfirmation, pendingTodos, rememberPendingStops, toggleMemoForMember } from './utils/todos';
 import {
   EmptyTravelDesk,
   TravelDeskWorkspace,
@@ -301,7 +301,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       setMemoSnapshot(undefined);
     };
   }, [data, openTripId, uid]);
-  const deskMemos = !isRealMode ? activeTrip?.memos ?? []
+  const deskMemos = !isRealMode ? activeTrip?.memos.filter(m => currentMember && canReadMemo(m, currentMember.id)) ?? []
     : memoSnapshot?.tripId === openTripId && memoSnapshot.uid === uid ? memoSnapshot.rows : [];
 
   const updateActiveTrip = (updater: (trip: Trip) => Trip) => {

@@ -1,4 +1,4 @@
-import { canTick, isMemoTickedByMember } from './todos.ts';
+import { canTick, orderedMemoRows } from './todos.ts';
 import { buildAdoptedItem, evaluatePoll, presentPoll } from './polls.ts';
 export { getMajorityThreshold } from './polls.ts';
 import { groupCosts, splitPerPerson } from './money.ts';
@@ -388,15 +388,17 @@ export function getDeskPolls(polls: PollProposal[], day: number | 'all', memberI
   );
 }
 
-export function countMyOpenTasks(
-  trip: Pick<Trip, 'status'>, memberId: string, polls: Trip['polls'], memos: Trip['memos']
-): number {
-  if (trip.status === 'locked') return 0;
-  const openMemos = memos.filter(memo =>
-    memo.scope === 'public' && !isMemoTickedByMember(memo, memberId) &&
-    canTick(memo, memberId, trip.status)
+export function myOpenTaskRows(trip: Pick<Trip, 'status' | 'members' | 'polls' | 'memos'>, memberId: string) {
+  if (trip.status === 'locked') return [];
+  return orderedMemoRows(trip, memberId, 'both').filter(({ memo, poll, checked }) =>
+    !checked && (!!poll || canTick(memo, memberId, trip.status))
   );
-  return getDeskPolls(polls, 'all', memberId).length + openMemos.length;
+}
+
+export function countMyOpenTasks(
+  trip: Pick<Trip, 'status'> & { members?: Trip['members'] }, memberId: string, polls: Trip['polls'], memos: Trip['memos']
+): number {
+  return myOpenTaskRows({ status: trip.status, members: trip.members ?? [], polls, memos }, memberId).length;
 }
 
 export function taskBadgeText(count: number): string {

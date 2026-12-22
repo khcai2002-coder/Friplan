@@ -253,28 +253,26 @@
   .desk-deck {
     container-type: size;
     overflow: clip;
-    --strip: 64px;
+    --strip: 88px;
   }
   .desktop-desk-object {
     max-width: max(44px, 50cqh - 8px);
   }
-  #desk-card-boarding .desk-heading,
-  #desk-card-memo .desk-heading {
-    order: 2;
-    border-top: 1px dashed #49382c50;
-    border-bottom: none;
-  }
-  #desk-card-boarding {
-    height: 10rem;
-    left: var(--strip);
-    transform-origin: top left;
-    transform: rotate(-90deg) translate(-100%, -100%);
-  }
+  #desk-card-boarding,
   #desk-card-memo {
-    height: 11rem;
-    right: var(--strip);
+    height: 6rem;
+    /* The outer ends of the tilted headings rise above the pivot. */
+    --top-offset: 36px;
+  }
+  #desk-card-boarding .desk-heading { justify-content: end; }
+  #desk-card-boarding {
     transform-origin: top right;
-    transform: rotate(90deg) translate(100%, -100%);
+    transform: translate(calc(var(--strip) - 100%), var(--top-offset)) rotate(27deg);
+  }
+  #desk-card-memo .desk-heading { justify-content: start; }
+  #desk-card-memo {
+    transform-origin: top left;
+    transform: translate(calc(100% - var(--strip)), var(--top-offset)) rotate(-27deg);
   }
   #desk-card-receipt,
   #desk-card-planner {

@@ -5,6 +5,11 @@ export function ownerIds(memo: MemoItem, members: Member[]): string[] {
   return memo.ownerMode === 'some' ? [...new Set(memo.ownerIds)] : members.map(m => m.id);
 }
 
+export function canReadMemo(memo: MemoItem, uid: string): boolean {
+  return memo.scope === 'public' ||
+    (memo.ownerId === uid && (memo.createdBy === undefined || memo.createdBy === uid));
+}
+
 // The caller supplies the current trip member. All-mode membership is dynamic.
 export function canTick(memo: MemoItem, memberId: string, status: TripStatus): boolean {
   if (status !== 'active') return false;
@@ -82,9 +87,9 @@ function memoGroup(memo: MemoItem, uid: string, checked: boolean, total: number)
   return total === 1 ? 2 : 3;
 }
 
-export function orderedMemoRows(trip: Pick<Trip, 'memos' | 'members' | 'polls'>, uid: string, scope: MemoItem['scope']) {
+export function orderedMemoRows(trip: Pick<Trip, 'memos' | 'members' | 'polls'>, uid: string, scope: MemoItem['scope'] | 'both') {
   const { members } = trip;
-  const rows = trip.memos.filter(m => m.scope === scope && (scope === 'public' || m.ownerId === uid))
+  const rows = trip.memos.filter(m => (scope === 'both' || m.scope === scope) && canReadMemo(m, uid))
     .map(memo => {
       const progress = memoProgress(memo, members);
       const checked = isMemoTickedByMember(memo, uid) || progress.complete;
@@ -94,7 +99,7 @@ export function orderedMemoRows(trip: Pick<Trip, 'memos' | 'members' | 'polls'>,
   const polls = scope === 'private' ? [] : trip.polls.filter(p => p.status !== 'loading').map(poll => {
     const voters = [...poll.yesVoterIds, ...poll.noVoterIds];
     const checked = poll.status !== 'active' || voters.includes(uid);
-    const memo: MemoItem = { id: 'poll-' + poll.id, scope, text: poll.title, createdAt: poll.createdAt, derived: true };
+    const memo: MemoItem = { id: 'poll-' + poll.id, scope: 'public', text: poll.title, createdAt: poll.createdAt, derived: true };
     return { memo, poll, checked, group: checked ? 5 : 1, count: voters.length, total: poll.memberCount,
       doneMembers: members.filter(m => voters.includes(m.id)) };
   });

@@ -19,6 +19,7 @@ import {
   getMapDisplayItems,
   getDeskPolls,
   countMyOpenTasks,
+  myOpenTaskRows,
   taskBadgeText,
   getPlannerDays,
   getPublicMemoDoneMembers,
@@ -694,7 +695,25 @@ test('memo badge adds only my unticked public tasks, including all-member tasks'
   assert.equal(count(all), 1);
   assert.equal(count({ ...mine, doneBy: ['u1'] }), 0);
   assert.equal(count({ ...mine, derived: true }), 0);
-  assert.equal(count(sampleTrip.memos[1]), 0);
+});
+
+test('the desk includes only my unticked private notes and counts both sides with unvoted polls', () => {
+  const [shared, mine] = sampleTrip.memos;
+  const other = { ...mine, id: 'other', ownerId: 'u2', createdBy: 'u2' };
+  const done = { ...mine, id: 'done', completed: true };
+  const count = (memo: Trip['memos'][number]) => countMyOpenTasks(sampleTrip, 'u1', [], [memo]);
+  assert.equal(count(other), 0);
+  assert.equal(count({ ...other, ownerId: 'u1' }), 0);
+  assert.equal(count(mine), 1);
+  assert.equal(count(done), 0);
+
+  const trip = { ...sampleTrip, memos: [shared, other, mine, done] };
+  for (const side of ['public', 'private'] as const) {
+    const desk = { ...trip, side };
+    assert.equal(countMyOpenTasks(desk, 'u1', desk.polls, desk.memos), 3);
+    assert.deepEqual(myOpenTaskRows(desk, 'u1').map(row => row.memo.id), ['poll-p1', shared.id, mine.id]);
+  }
+  assert.deepEqual(myOpenTaskRows(trip, 'u2').map(row => row.memo.id), [shared.id, other.id]);
 });
 
 test('resolved and loading polls never count, and locking hides all tasks', () => {
@@ -738,6 +757,9 @@ test('memo order prioritizes pending stops, active polls, and personal assignmen
   assert.equal(rows[0].memo.createdAt, 10);
   assert.deepEqual(orderedMemoRows(trip, me.id, 'private').map(r => r.memo.id), ['m2']);
   assert.deepEqual(orderedMemoRows(trip, friend.id, 'private'), []);
+  assert.deepEqual(myOpenTaskRows(trip, me.id).map(r => r.memo.id), [
+    'poll-p1', 'older', 'mine', 'm2', 'shared', all.id,
+  ]);
 });
 
 test('only the stop adder gets a badge for pending confirmation and confirming removes it', () => {
