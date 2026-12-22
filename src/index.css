@@ -340,11 +340,47 @@
   filter: drop-shadow(1px 1px 1px #49382c55);
 }
 
-/* Only the desk preview and the writable notes have printed rules. */
+/* The preview supplies a smaller step and the edit textarea uses the 2rem default. */
 .planner-ruled-lines {
   background-image: linear-gradient(transparent calc(100% - 1px), #49382c30 0);
   background-size: 100% var(--rule-step, 2rem);
   background-attachment: local;
+}
+
+.planner-page {
+  --rule-step: 2.25rem;
+  background-image: repeating-linear-gradient(
+    transparent 0 calc(var(--rule-step) - 1px),
+    #49382c30 calc(var(--rule-step) - 1px) var(--rule-step)
+  );
+  background-attachment: local;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  padding-inline: clamp(1rem, 5vw, 1.75rem) clamp(0.5rem, 4vw, 1.75rem);
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: var(--rule-step);
+  color: #3F3028;
+}
+
+.planner-time {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+  color: #9C4A36;
+}
+
+.planner-page .stop-action {
+  width: min(10vw, var(--rule-step));
+  height: var(--rule-step);
+}
+
+.planner-notes {
+  color: #8A7B70;
 }
 
 .planner-fields > * {
@@ -355,13 +391,6 @@
   .planner-fields :is(input:not([type=checkbox]), select, textarea):focus-visible {
     border-bottom: 2px solid Highlight;
   }
-}
-
-.planner-notes {
-  --step: 2rem;
-  background-image: repeating-linear-gradient(transparent 0 calc(var(--step) - 1px), #49382c24 calc(var(--step) - 1px) var(--step));
-  background-color: var(--paper, transparent);
-  line-height: var(--step);
 }
 
 /* Keep credits centered between the two lower cards. */

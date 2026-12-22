@@ -1,10 +1,10 @@
-import { AlarmClock, MapPin, Send, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { Send, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { isRealMode } from '../../../firebase/config';
 import type { PollProposal } from '../../../types/trip';
 import { getMajorityThreshold, remainingTimeLabel } from '../../../utils/polls';
 import { NotebookPageHeader } from '../../NotebookDecor';
 import type { DrawerProps } from '../DeskModuleDrawers';
-import { Avatar, Notes, stopAdder } from '../StopRow';
+import { Avatar, NotebookEntry, stopAdder } from '../StopRow';
 
 type DisplayPoll = PollProposal & { changeLabel?: string };
 
@@ -35,24 +35,15 @@ export function VotePage({ trip, currentMember, poll, draft, setDraft, onClose, 
     <article className="desk-panel planner-notebook relative flex h-[94dvh] w-[calc(100%-1rem)] min-w-0 max-w-lg flex-col sm:h-[90dvh]">
       <NotebookPageHeader title={heading} closeLabel="关闭投票"
         onBack={() => onBackToPlanner(poll.day)} onClose={onClose} />
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-3 pl-5 pr-3 wrap-anywhere sm:px-7">
-        <div className="planner-ruled-lines grid grid-cols-[24px_minmax(0,1fr)] items-center gap-x-3 [--rule-step:2.75rem]">
-          <AlarmClock size={23} strokeWidth={1.6} />
-          <div className="flex flex-wrap items-center gap-x-3">
-            <time className="text-[22px] leading-11 font-bold tabular-nums">{poll.time || '--:--'}</time>
-            {status && <span className={`rounded-full px-2.5 py-1 text-sm ${active ? 'bg-blue-100 text-blue-900' : 'bg-espresso/10'}`}>
-              {status}
-            </span>}
-          </div>
-          <MapPin size={23} strokeWidth={1.6} />
-          <h3 title={poll.location} className="text-xl leading-11 font-bold">{poll.title || poll.location}</h3>
-          <p className="col-start-2 flex items-center gap-2 text-sm leading-11 text-espresso-muted">
-            添加人：{adder.name} <Avatar member={adder.member} name={adder.name} />
-          </p>
-        </div>
-        <Notes text={poll.description} bullets={false} />
+      <div className="planner-page pb-(--rule-step)">
+        <NotebookEntry item={poll} member={adder.member} name={adder.name}
+          status={status && (
+            <div>
+              <span className={`rounded-full px-2 ${active ? 'bg-blue-100 text-blue-900' : 'bg-espresso/10'}`}>{status}</span>
+            </div>
+          )} />
         {!poll.votesPending && (
-          <div className="mt-6 grid grid-cols-2 gap-4">
+          <div className="mt-(--rule-step) grid grid-cols-2 gap-x-4">
             {(['yes', 'no'] as const).map(choice => {
               const yes = choice === 'yes';
               const voters = yes ? poll.yesVoterIds : poll.noVoterIds;
@@ -61,25 +52,27 @@ export function VotePage({ trip, currentMember, poll, draft, setDraft, onClose, 
                 <div key={choice}>
                   <button type="button" disabled={locked || !active} aria-pressed={voters.includes(currentMember.id)}
                     data-testid={`poll-vote-${choice}-${poll.id}`} onClick={() => onVote(poll.id, choice)}
-                    className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-espresso font-semibold enabled:cursor-pointer aria-pressed:bg-espresso aria-pressed:text-white">
+                    className="flex h-(--rule-step) w-full items-center justify-center gap-2 rounded-xl ring-1 ring-inset ring-espresso enabled:cursor-pointer aria-pressed:bg-espresso aria-pressed:text-white">
                     <Icon size={20} strokeWidth={1.6} />{yes ? '赞同' : '反对'} {voters.length}
                   </button>
-                  <div className="mt-2 flex flex-wrap gap-1">
-                    {voters.map(id => <Avatar key={id} member={members.get(id)} />)}
+                  <div className="flex flex-wrap gap-x-1">
+                    {voters.map(id => (
+                      <span key={id} className="grid h-(--rule-step) place-items-center"><Avatar member={members.get(id)} /></span>
+                    ))}
                   </div>
                 </div>
               );
             })}
           </div>
         )}
-        {active && <p className="mt-3 text-xs text-espresso-muted">
+        {active && <p className="planner-notes">
           还需 {getMajorityThreshold(poll.memberCount) - poll.yesVoterIds.length} 票赞同自动采纳
         </p>}
-        <h3 className="mt-7 mb-2 w-fit border-b-2 border-espresso/20 pb-1 text-lg font-semibold">评论</h3>
+        <h3 className="mt-(--rule-step)">评论</h3>
         <ul className="planner-notes">
           {poll.comments.map(comment => (
             <li key={comment.id} className="flex items-start gap-2">
-              <span className="mt-0.5"><Avatar member={members.get(comment.authorId)} name={comment.authorName} /></span>
+              <span className="grid h-(--rule-step) shrink-0 place-items-center"><Avatar member={members.get(comment.authorId)} name={comment.authorName} /></span>
               <p className="min-w-0 flex-1 whitespace-pre-wrap">
                 {comment.authorName}「{comment.content}」
               </p>

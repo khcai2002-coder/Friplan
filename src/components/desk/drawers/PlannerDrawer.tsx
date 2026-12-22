@@ -12,45 +12,49 @@ export function PlannerDrawer(props: DrawerProps) {
   if (!shell) return null;
 
   const locked = trip.status === 'locked';
+  const dayLabel = (day: number) => plannerDayLabel(trip.startDate, day).replace('·', '•');
   return shell.render(
     <div {...gestures} className={`${shell.originAnim} planner-notebook relative flex h-[90dvh] w-full min-w-0 max-w-lg touch-pan-y flex-col`}>
-      <div className="flex shrink-0 px-2 pt-1">{shell.closeButton}</div>
-      <header className="flex shrink-0 items-center justify-between border-b border-black/15 px-3 pb-2 sm:px-5">
-        {arrow(-1)}
-        <h2 aria-live="polite" className="text-center text-[clamp(1rem,5vw,1.5rem)] font-bold">
-          {mapDayFilter === 'all' ? '全部 · ALL' : plannerDayLabel(trip.startDate, mapDayFilter)}
-        </h2>
-        {arrow(1)}
+      <header className="flex min-h-16 shrink-0 items-center border-b border-[#49382c30] px-2">
+        <div className="flex min-w-0 flex-1 items-center justify-center sm:pl-11">
+          {arrow(-1)}
+          <h2 aria-live="polite" className="text-center text-[clamp(1rem,5vw,1.5rem)] font-bold">
+            {mapDayFilter === 'all' ? '全部 · ALL' : dayLabel(mapDayFilter)}
+          </h2>
+          {arrow(1)}
+        </div>
+        {shell.closeButton}
       </header>
-      <div key={mapDayFilter} className="space-y-6 pt-3 min-h-0 min-w-0 flex-1 touch-pan-y overflow-x-hidden overflow-y-auto overscroll-contain px-5 pb-24 sm:px-7">
+      <div key={mapDayFilter} className="planner-page space-y-(--rule-step) touch-pan-y pb-[calc(3*var(--rule-step))]">
         {days.map(day => {
           const rows = plannerRows(trip, day);
           const primary = dayPrimary(rows);
           return (
             <section key={day}>
               {mapDayFilter === 'all' && (
-                <h3 className="mb-1 font-serif text-sm font-bold text-terracotta-dark">{plannerDayLabel(trip.startDate, day)}</h3>
+                <h3 className="font-bold text-terracotta-dark">{dayLabel(day)}</h3>
               )}
               {!rows.length && (
                 <button type="button" disabled={locked} onClick={() => onOpenAddItem(day)}
-                  className="block w-full text-left font-bold text-neutral-500 opacity-60 enabled:cursor-pointer">
-                  <span className="flex h-11 items-center gap-2 text-[22px]">
-                    <AlarmClock size={22} />--:--
-                    <Pencil className="ml-auto" size={19} /><Trash2 className="mx-3" size={20} />
+                  className="block w-full text-left opacity-60 enabled:cursor-pointer">
+                  <span className="flex items-center gap-2">
+                    <span className="planner-time"><AlarmClock size={20} />--:--</span>
+                    <Image className="ml-auto" size={20} />
+                    <Pencil className="mx-2" size={19} /><Trash2 className="mr-2" size={20} />
                   </span>
-                  <span className="flex h-9 items-center gap-2 text-xl"><MapPin size={22} />待添加</span>
-                  <span className="flex h-11 items-center gap-2 text-sm font-normal">
-                    <Avatar member={currentMember} />添加人：我<Image className="ml-auto mr-2" size={20} />
+                  <span className="flex items-center gap-2"><MapPin size={20} />待添加</span>
+                  <span className="flex items-center gap-2">
+                    添加人：我<Avatar member={currentMember} />
                   </span>
                 </button>
               )}
-              <ol className="space-y-6">
+              <ol className="space-y-(--rule-step)">
                 {rows.map(item => (
                   <li key={('proposerId' in item ? 'poll:' : 'stop:') + item.id} tabIndex={-1}
                     className="rounded-md outline-none"
                     data-jump-target={props.memoTarget?.id === item.id &&
                       props.memoTarget.kind === ('proposerId' in item ? 'poll' : 'pending') || undefined}>
-                    <StopRow {...props} item={item} memberId={currentMember.id} primary={item === primary}
+                    <StopRow {...props} notebook item={item} memberId={currentMember.id} primary={item === primary}
                       onFocus={() => { onFocusMapItem(item.id, day); onClose(); }} />
                   </li>
                 ))}
@@ -61,7 +65,7 @@ export function PlannerDrawer(props: DrawerProps) {
       </div>
       {!locked && (
         <button type="button" aria-label="新增行程" onClick={() => onOpenAddItem()}
-          className="absolute right-5 bottom-5 grid size-14 cursor-pointer place-items-center rounded-full bg-neutral-900 text-white shadow-lg hover:bg-neutral-700">
+          className="absolute right-5 bottom-5 grid size-14 cursor-pointer place-items-center rounded-full bg-espresso text-white shadow-lg hover:bg-espresso-muted">
           <Plus size={30} strokeWidth={1.7} />
         </button>
       )}
