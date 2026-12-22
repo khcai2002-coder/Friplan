@@ -42,7 +42,8 @@ service cloud.firestore {
       let m = int(parts[1]);
       let d = int(parts[2]);
       return validReturnDate(y, m, d)
-        && request.time >= timestamp.date(y, m, d) + duration.value(36, 'h');
+        // Subtract from now so the year 9999 cannot overflow the timestamp range.
+        && request.time - duration.value(36, 'h') >= timestamp.date(y, m, d);
     }
 
     // A manual lock still applies to legacy trips with missing or malformed dates.
