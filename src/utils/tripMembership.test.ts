@@ -15,12 +15,22 @@ const docs = ['a', 'b', 'c'].map(member);
 const trip = docToTrip({ id: 't', data: () => fields }, docs, '', now, [member('d')]);
 const [organizer, friend, other] = trip.members;
 
-test('history starts after the UTC return day or immediately at lock', () => {
+test('history starts at noon UTC the day after return', () => {
+  assert.equal(isHistoryTrip(fields, new Date('2028-03-01T00:00:00Z')), false);
   assert.equal(isHistoryTrip(fields, now), false);
   assert.equal(isHistoryTrip({ ...fields, endDate: '2028-02-29' }, now), true);
-  // Rules compare numeric components even for legacy non-calendar dates.
-  assert.equal(isHistoryTrip({ ...fields, endDate: '2027-02-29' }, now), true);
-  for (const endDate of ['', 'n/a', '2027-1-01']) {
+  for (const [before, cutoff] of [
+    ['2028-03-02T11:59:59.999Z', '2028-03-02T12:00:00.000Z'],
+    ['2028-03-02T03:59:59.999-08:00', '2028-03-02T04:00:00.000-08:00'],
+    ['2028-03-03T00:59:59.999+13:00', '2028-03-03T01:00:00.000+13:00'],
+  ]) {
+    assert.equal(isHistoryTrip(fields, new Date(before)), false);
+    assert.equal(isHistoryTrip(fields, new Date(cutoff)), true);
+  }
+});
+
+test('malformed dates do not trigger history and locks take effect immediately', () => {
+  for (const endDate of ['', 'n/a', '2027-1-01', '2027-02-29', '2027-13-01']) {
     assert.equal(isHistoryTrip({ ...fields, endDate }, now), false);
     assert.equal(isHistoryTrip({ status: 'locked', endDate }, now), true);
   }
@@ -36,8 +46,8 @@ test('history starts after the UTC return day or immediately at lock', () => {
 test('trip history follows UTC across opposite local return-day boundaries', () => {
   const read = (time: string) => docToTrip({ id: 't', data: () => fields }, docs, '', new Date(time)).isHistory;
   assert.equal(read('2028-03-02T01:00:00+08:00'), false);
-  assert.equal(read('2028-03-01T19:00:00-08:00'), true);
-  assert.equal(read('2028-03-02T00:00:00Z'), true);
+  assert.equal(read('2028-03-01T19:00:00-08:00'), false);
+  assert.equal(read('2028-03-02T12:00:00Z'), true);
 });
 
 test('only the organizer can end, delete, or remove someone else, and cannot leave', () => {

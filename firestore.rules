@@ -28,12 +28,21 @@ service cloud.firestore {
       return value is string && value.matches('^\\d{4}-\\d{2}-\\d{2}$');
     }
 
-    // Compare calendar days in UTC. The return day itself is editable.
+    // Guard timestamp.date against impossible calendar dates in legacy trips.
+    function validReturnDate(y, m, d) {
+      let leap = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
+      let days = m == 2 ? (leap ? 29 : 28) : (m in [4, 6, 9, 11] ? 30 : 31);
+      return y > 0 && m >= 1 && m <= 12 && d >= 1 && d <= days;
+    }
+
+    // History begins at noon UTC the day after return, in every time zone.
     function pastReturn(date) {
       let parts = date.split('-');
-      let endKey = int(parts[0])*10000 + int(parts[1])*100 + int(parts[2]);
-      let nowKey = request.time.year()*10000 + request.time.month()*100 + request.time.day();
-      return nowKey > endKey;
+      let y = int(parts[0]);
+      let m = int(parts[1]);
+      let d = int(parts[2]);
+      return validReturnDate(y, m, d)
+        && request.time >= timestamp.date(y, m, d) + duration.value(36, 'h');
     }
 
     // A manual lock still applies to legacy trips with missing or malformed dates.

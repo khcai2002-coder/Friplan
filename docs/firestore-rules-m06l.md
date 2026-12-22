@@ -3,8 +3,8 @@
 This is a manual review matrix for `firestore.rules`. No emulator was run.
 Each cell lists the **only** actors allowed. A dash denies everyone. All other actors, operations, paths and invalid payloads are denied. "Member" includes the organizer while on the roster. "Owner" means the signed-in user whose UID is in the path.
 
-- **Active** includes the return day. History starts at a lock or when the UTC calendar day exceeds the numeric YYYY-MM-DD return date. Missing or incorrectly formatted dates do not trigger history. The client uses the same UTC comparison for history, including numeric legacy dates, and counts days until departure in local time.
-- **History** includes both manual and date-based endings. Neither permits extending the dates, changing the album, renaming or reopening.
+- **Active** includes the return day and lasts until noon UTC the following day unless locked earlier. Missing, malformed or impossible return dates do not trigger history. The departure countdown still uses local time.
+- **History** starts immediately on lock or at 12:00 UTC the day after return (36 hours after 00:00 UTC on the return date). The client and Firestore use the same instant in every time zone. Neither ending permits extending the dates, changing the album, renaming or reopening.
 - **Deleting** overrides either state. Only the organizer retains membership access. Private cleanup and the departed user's own departure record have separate rules.
 - A **departed** author has a departure record and no current membership. A missing member alone grants no management rights.
 

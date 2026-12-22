@@ -217,8 +217,11 @@ export function isHistoryTrip(trip: Pick<Trip, 'status' | 'endDate'>, now = new 
   if (trip.status === 'locked') return true;
   const { endDate } = trip;
   if (typeof endDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) return false;
-  const nowKey = now.getUTCFullYear() * 10000 + (now.getUTCMonth() + 1) * 100 + now.getUTCDate();
-  return nowKey > Number(endDate.replaceAll('-', ''));
+  const [year, month, day] = endDate.split('-').map(Number);
+  // Date.UTC maps years 0–99 to 1900–1999. Preserve literal four-digit years.
+  const midnight = year < 100 ? Date.parse(endDate + 'T00:00:00Z') : Date.UTC(year, month - 1, day);
+  if (!year || !Number.isFinite(midnight) || new Date(midnight).toISOString().slice(0, 10) !== endDate) return false;
+  return now.getTime() >= midnight + 36 * 3600 * 1000;
 }
 
 type Actor = Pick<Member, 'id'>;
