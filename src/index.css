@@ -262,7 +262,7 @@
   #desk-card-memo {
     height: 6rem;
     /* The outer ends of the tilted headings rise above the pivot. */
-    --top-offset: 36px;
+    --top-offset: 80px;
   }
   #desk-card-boarding .desk-heading { justify-content: end; }
   #desk-card-boarding {

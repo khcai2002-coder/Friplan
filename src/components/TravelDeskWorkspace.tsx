@@ -273,7 +273,7 @@ export function TravelDeskWorkspace({
     setActiveDrawer('memo');
   };
 
-  const handleBackToPlanner = (day: number, target?: MemoTarget) => {
+  const handleBackToPlanner = (day: number | 'all', target?: MemoTarget) => {
     handleChangeMapDayFilter(day);
     setMemoTarget(target);
     setActiveDrawer('planner');
@@ -376,7 +376,9 @@ export function TravelDeskWorkspace({
       />
       {itemForm && (
         <AddOrEditItemModal {...itemForm} trip={trip} currentMember={currentMember}
-          onBackToPlanner={activeDrawer === 'planner' ? handleBackToPlanner : undefined}
+          onBackToPlanner={activeDrawer === 'planner'
+            ? (day) => handleBackToPlanner(mapDayFilter === 'all' ? 'all' : day)
+            : undefined}
           onCloseNotebook={handleCloseDrawer} />
       )}
     </div>
