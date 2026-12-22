@@ -3,7 +3,7 @@
 This is a manual review matrix for `firestore.rules`. No emulator was run.
 Each cell lists the **only** actors allowed. A dash denies everyone. All other actors, operations, paths and invalid payloads are denied. "Member" includes the organizer while on the roster. "Owner" means the signed-in user whose UID is in the path.
 
-- **Active** includes the return day. History starts at a lock or when the UTC calendar day exceeds the numeric YYYY-MM-DD return date. Missing or incorrectly formatted dates do not trigger history. The client validates calendar dates and shows the countdown using local days.
+- **Active** includes the return day. History starts at a lock or when the UTC calendar day exceeds the numeric YYYY-MM-DD return date. Missing or incorrectly formatted dates do not trigger history. The client uses the same UTC comparison for history, including numeric legacy dates, and counts days until departure in local time.
 - **History** includes both manual and date-based endings. Neither permits extending the dates, changing the album, renaming or reopening.
 - **Deleting** overrides either state. Only the organizer retains membership access. Private cleanup and the departed user's own departure record have separate rules.
 - A **departed** author has a departure record and no current membership. A missing member alone grants no management rights.
@@ -68,15 +68,16 @@ Departure records require exactly displayName (string up to 40 characters), avat
 | Create or delete own done tick | Assigned member or any member for all | — | Organizer may delete |
 | Update a tick or tick for another user | — | — | — |
 | Create poll or comment as self | Member | — | — |
-| Append edit or cancel change as self | Member who proposed poll | — | — |
+| Append edit or cancel change with caller as byUid | Proposer or organizer for departed proposer | — | — |
 | Create or update own yes/no vote before 24 hours | Member | — | — |
 | Change another vote, vote late, or update poll, change or comment | — | — | — |
 | Delete presence, any done tick, poll, vote, comment or change for cleanup | — | — | Organizer |
 | Create or update private memo, preserving creation time | Member who owns it | — | — |
-| Get, list or delete private items | Owner with membership or departure record | Owner with membership or departure record | Owner with organizer membership or departure record |
+| Get or list private items | Owner with membership or departure record | Owner with membership or departure record | Owner with organizer membership or departure record |
+| Delete private items | Owner with membership or departure record | Owner with departure record | Owner with departure record |
 | Access another person's private items, including as organizer | — | — | — |
 
-After the trip disappears, only the private item's owner can get, list or delete it. The explicit owner-delete exception also applies in history. No client can clean another person's private data or pointer.
+After the trip disappears, only the private item's owner can get, list or delete it. Current members, including the organizer, cannot delete private items during history or deletion. A departure record still allows its owner to finish cleanup. No client can clean another person's private data or pointer.
 
 ## Interruption checks
 
@@ -85,9 +86,9 @@ After the trip disappears, only the private item's owner can get, list or delete
 | Interrupt before the first deletion batch commits | No partial revocation. Retry from the original state. |
 | Interrupt after marking deleting | The invite and share disappeared in the same batch. Other members lose access. The organizer can still find the trip. |
 | Interrupt during nested cleanup | Retry reads server pages of up to 400, deleting children before parents. Missing links are harmless. |
-| Interrupt at the last batch | Organizer pointer, membership and trip disappear together or all remain for retry. |
+| Interrupt during organizer cleanup | Organizer membership and trip disappear together. The pointer remains until the organizer's private items have been cleared under the missing-trip rule. |
 | Trip missing or denied with confirmed departure | Owner clears private items first and pointer last. A changed pointer stops stale cleanup. |
 | Trip readable, denied without departure, or server check fails | Keep pointer and private data. A later load can retry. |
-| Leave voluntarily | Include private items in the leave batch and drain overflow separately. Rejoining also clears old private items before removing the departure record. |
+| Leave voluntarily | Commit the departure record, membership removal and up to 398 private deletes together. Recheck for remaining items, drain them and delete the pointer last. A changed departure record stops stale cleanup. Rejoining also clears old private items before removing the departure record. |
 
 Rules cannot enumerate descendants or force a client to finish cleanup. The client traverses existing parents. Ticks below a memo already deleted before cleanup cannot be discovered by that traversal and lose roster access with the trip. Other users' private cleanup depends on their clients running after sign-in.

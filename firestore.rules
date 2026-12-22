@@ -221,10 +221,13 @@ service cloud.firestore {
             && validMemoFields(m) && m.completed is bool;
         }
 
-        allow read, delete: if signedIn() && uid == request.auth.uid
-          && (!exists(/databases/$(database)/documents/trips/$(tripId))
-            || exists(/databases/$(database)/documents/trips/$(tripId)/removedMembers/$(uid))
-            || isMember(tripId));
+        function needsCleanup() {
+          return !exists(/databases/$(database)/documents/trips/$(tripId))
+            || exists(/databases/$(database)/documents/trips/$(tripId)/removedMembers/$(uid));
+        }
+
+        allow read: if signedIn() && uid == request.auth.uid && (needsCleanup() || isMember(tripId));
+        allow delete: if signedIn() && uid == request.auth.uid && (needsCleanup() || activeMember());
         allow create: if activeMember() && uid == request.auth.uid && validPrivateMemo(request.resource.data)
           && request.resource.data.createdAt == request.time;
         allow update: if activeMember() && uid == request.auth.uid && validPrivateMemo(request.resource.data)
@@ -255,6 +258,12 @@ service cloud.firestore {
         allow delete: if organizerDeleting(tripId);
 
         match /changes/{changeId} {
+          function canManageProposal() {
+            let proposer = get(/databases/$(database)/documents/trips/$(tripId)/polls/$(pollId)).data.proposerUid;
+            return proposer == request.auth.uid
+              || (tripData(tripId).organizerUid == request.auth.uid && departed(tripId, proposer));
+          }
+
           function validChange(c) {
             return c.byUid == request.auth.uid && c.byName is string && c.createdAt == request.time
               && ((c.kind == 'cancel' && c.keys().hasOnly(['kind', 'byUid', 'byName', 'createdAt']))
@@ -265,8 +274,7 @@ service cloud.firestore {
           }
 
           allow read: if isMember(tripId);
-          allow create: if activeMember() && validChange(request.resource.data)
-            && get(/databases/$(database)/documents/trips/$(tripId)/polls/$(pollId)).data.proposerUid == request.auth.uid;
+          allow create: if activeMember() && validChange(request.resource.data) && canManageProposal();
           allow delete: if organizerDeleting(tripId);
         }
 

@@ -12,7 +12,7 @@ import { validateTripDates } from '../utils/tripDates';
 import { db } from './db';
 import { auth } from './authClient';
 import { isRealMode } from './config';
-import { cleanupPointer, clearPrivate, deleteTripTree, type CleanupStore } from './tripCleanup';
+import { cleanupPointer, finishDeparture, clearPrivate, deleteTripTree, type CleanupStore } from './tripCleanup';
 import { docToTrip, generateInviteToken, isTripAccessLost } from './tripData';
 
 export { docToTrip, generateInviteToken };
@@ -143,14 +143,12 @@ export async function leaveTrip(uid: string, trip: Trip, displayName: string, av
   const batch = departure(trip, uid, uid, displayName, avatarBg);
   // Include private items in the leave batch so a rejected leave preserves them.
   const personal = collection(db(), 'trips', trip.id, 'privateMemos', uid, 'items');
-  const page = await getDocsFromServer(query(personal, limit(397)));
+  const page = await getDocsFromServer(query(personal, limit(400 - 2)));
   for (const item of page.docs) batch.delete(item.ref);
-  batch.delete(doc(db(), 'users', uid, 'trips', trip.id));
   await batch.commit();
-  if (page.size === 397) {
-    const removed = await getDocFromServer(doc(db(), 'trips', trip.id, 'removedMembers', uid));
-    if (removed.exists()) await clearPrivate(cleanupStore(removed), trip.id, uid);
-  }
+  // Recheck even a short page for writes made before membership was revoked.
+  const removed = await getDocFromServer(doc(db(), 'trips', trip.id, 'removedMembers', uid));
+  if (removed.exists()) await finishDeparture(cleanupStore(removed), trip.id, uid);
 }
 
 export async function removeMember(trip: Trip, member: Member) {

@@ -34,8 +34,8 @@ test('maps the trip and member documents into an empty workspace', () => {
 test('countdown includes both travel dates and respects an early lock', () => {
   const label = (date: Date) => docToTrip(trip, [], '', date).countdownLabel;
   assert.equal(label(new Date(2028, 1, 29)), '旅途中');
-  assert.equal(label(new Date(2028, 2, 1, 23)), '旅途中');
-  assert.equal(label(new Date(2028, 2, 2)), '旅程已结束');
+  assert.equal(label(new Date('2028-03-01T23:59:59Z')), '旅途中');
+  assert.equal(label(new Date('2028-03-02T00:00:00Z')), '旅程已结束');
   const locked = { id: trip.id, data: () => ({ ...fields, status: 'locked' }) };
   assert.equal(docToTrip(locked, [], '', new Date(2028, 1, 1)).countdownLabel, '旅程已结束');
 });

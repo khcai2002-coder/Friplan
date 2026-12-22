@@ -33,11 +33,11 @@ export async function deleteTripTree(store: CleanupStore, id: string, uid: strin
   await drain(store, `${root}/memos`, ['done']);
   await drain(store, `${root}/polls`, ['votes', 'comments', 'changes']);
   await drain(store, `${root}/presence`);
-  await clearPrivate(store, id, uid);
   await drain(store, `${root}/members`, [], uid);
   await drain(store, `${root}/removedMembers`);
-  // Keep both discovery and read access until the trip disappears.
-  await store.remove([`users/${uid}/trips/${id}`, `${root}/members/${uid}`, root]);
+  // Private deletes are blocked while deleting. Keep the pointer for retries.
+  await store.remove([`${root}/members/${uid}`, root]);
+  await finishDeparture(store, id, uid);
 }
 
 export async function cleanupPointer(store: CleanupStore, id: string, uid: string) {
@@ -48,6 +48,10 @@ export async function cleanupPointer(store: CleanupStore, id: string, uid: strin
     if ((error as { code?: string })?.code !== 'permission-denied') throw error;
     if (!await store.exists(`${root}/removedMembers/${uid}`)) return;
   }
+  await finishDeparture(store, id, uid);
+}
+
+export async function finishDeparture(store: CleanupStore, id: string, uid: string) {
   await clearPrivate(store, id, uid);
   await store.remove([`users/${uid}/trips/${id}`]);
 }

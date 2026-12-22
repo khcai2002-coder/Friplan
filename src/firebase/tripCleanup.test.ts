@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { cleanupPointer, deleteTripTree, type CleanupStore } from './tripCleanup.ts';
+import { cleanupPointer, finishDeparture, deleteTripTree, type CleanupStore } from './tripCleanup.ts';
 
 const root = 'trips/t';
 const pointer = 'users/u/trips/t';
@@ -39,12 +39,12 @@ test('deletion revokes links, drains pages and children, then atomically removes
   assert.deepEqual([...docs], [other]);
   assert.deepEqual(batches[0], ['trips/t:deleting', 'invites/i', 'publicShares/t']);
   assert.deepEqual(batches.slice(1, 3).map(page => page.length), [400, 1]);
-  assert.deepEqual(batches.slice(3, 11).flat(), [
+  assert.deepEqual(batches.slice(3, 10).flat(), [
     'memos/m/done/u', 'memos/m', 'polls/p/votes/u', 'polls/p/comments/c',
-    'polls/p/changes/a', 'polls/p', 'presence/u', 'privateMemos/u/items/a',
+    'polls/p/changes/a', 'polls/p', 'presence/u',
   ].map(p => root + '/' + p));
-  assert.deepEqual(batches.slice(-4, -2).map(page => page.length), [399, 1]);
-  assert.deepEqual(batches.slice(-2), [[root + '/removedMembers/w'], [pointer, root + '/members/u', root]]);
+  assert.deepEqual(batches.slice(-6, -4).map(page => page.length), [399, 1]);
+  assert.deepEqual(batches.slice(-4), [[root + '/removedMembers/w'], [root + '/members/u', root], [personal], [pointer]]);
 });
 
 test('retry after a failed child batch keeps the parent and does not need the deleted invite', async () => {
@@ -85,6 +85,24 @@ test('live, ambiguous, and failed server reads keep the pointer and data', async
   store.exists = async () => { throw new Error('unavailable'); };
   await assert.rejects(cleanupPointer(store, 't', 'u'), /unavailable/);
   assert.deepEqual(batches, []);
+});
+
+test('interrupted leave retains discovery until all remaining private pages are gone', async () => {
+  const items = Array.from({ length: 401 }, (_, i) => personal + i);
+  const { store, docs, batches } = setup([pointer, tombstone, other, ...items]);
+  const interrupted = { ...store, async remove(paths: string[]) {
+    if (batches.length) throw new Error('offline');
+    await store.remove(paths);
+  } };
+  await assert.rejects(finishDeparture(interrupted, 't', 'u'), /offline/);
+  assert.deepEqual([...docs], [pointer, tombstone, other, items[400]]);
+  store.exists = async path => {
+    if (path === root) throw { code: 'permission-denied' };
+    return docs.has(path);
+  };
+  await cleanupPointer(store, 't', 'u');
+  assert.deepEqual(batches.slice(-2), [[items[400]], [pointer]]);
+  assert.deepEqual([...docs], [tombstone, other]);
 });
 
 test('private cleanup failure preserves discovery for the next sign-in', async () => {

@@ -3,6 +3,8 @@ import { buildAdoptedItem, evaluatePoll, presentPoll } from './polls.ts';
 export { getMajorityThreshold } from './polls.ts';
 import { groupCosts, splitPerPerson } from './money.ts';
 import { validateTripDates } from './tripDates.ts';
+import { canManageAuthor, editable, type Roster, type TripState } from './tripAccess.ts';
+export { editable } from './tripAccess.ts';
 import type {
   CurrencyBudgetGroup,
   ItineraryCategory,
@@ -214,17 +216,12 @@ export function canEditStop(status: TripStatus, addedBy: string | undefined, uid
 export function isHistoryTrip(trip: Pick<Trip, 'status' | 'endDate'>, now = new Date()) {
   if (trip.status === 'locked') return true;
   const { endDate } = trip;
-  if (!validateTripDates(endDate, endDate).ok) return false;
-  return Date.parse(endDate) < Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  if (typeof endDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) return false;
+  const nowKey = now.getUTCFullYear() * 10000 + (now.getUTCMonth() + 1) * 100 + now.getUTCDate();
+  return nowKey > Number(endDate.replaceAll('-', ''));
 }
 
-type TripState = Pick<Trip, 'status' | 'isHistory' | 'deleting'>;
-type Roster = TripState & Pick<Trip, 'members' | 'departed'>;
 type Actor = Pick<Member, 'id'>;
-
-export function editable(trip: Pick<Trip, 'status'> & Partial<TripState>) {
-  return trip.status === 'active' && !trip.isHistory && !trip.deleting;
-}
 
 export function canEndTrip(role: UserRole, trip: TripState) {
   return role === 'organizer' && editable(trip);
@@ -258,13 +255,6 @@ export function stopAdderLabel(item: Pick<ItineraryItem, 'addedBy' | 'createdBy'
   if (member) return member.name;
   const former = trip.departed.find(m => m.id === item.addedBy);
   return former ? `${former.name} 已离开` : item.createdBy || '旅伴';
-}
-
-function canManageAuthor(trip: Roster, author: string | undefined, uid: string) {
-  const actor = trip.members.find(m => m.id === uid);
-  if (!editable(trip) || !actor || !author) return false;
-  return author === uid || (actor.role === 'organizer' && !trip.members.some(m => m.id === author)
-    && trip.departed.some(m => m.id === author));
 }
 
 export function canManageItem(trip: Roster, item: Pick<ItineraryItem, 'addedBy'>, uid: string) {

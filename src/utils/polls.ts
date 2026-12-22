@@ -1,4 +1,5 @@
 import type { ItineraryItem, LegacyPoll, LocalPoll, Poll, PollChange, PollProposal, PollStatus, PollVote, Trip } from '../types/trip';
+import { canManageAuthor, type Roster } from './tripAccess.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -42,9 +43,13 @@ export function evaluatePoll(
   return { status, yes, no, remainingMs };
 }
 
-export function canChangeAdoptedStop(trip: Pick<Trip, 'status' | 'polls'> & Partial<Pick<Trip, 'isHistory' | 'deleting'>>, item: ItineraryItem, uid: string) {
-  return trip.status === 'active' && !trip.isHistory && !trip.deleting && !item.cancelled && !!item.fromPollId &&
-    trip.polls.some(p => p.id === item.fromPollId && p.status === 'adopted' && p.proposerId === uid);
+export function canChangeAdoptedStop(
+  trip: Roster & Pick<Trip, 'polls'>,
+  item: ItineraryItem, uid: string
+) {
+  if (item.cancelled || !item.fromPollId) return false;
+  const poll = trip.polls.find(p => p.id === item.fromPollId);
+  return poll?.status === 'adopted' && canManageAuthor(trip, poll.proposerId, uid);
 }
 
 export function buildAdoptedItem(poll: Poll & Pick<LocalPoll, 'changes'>): ItineraryItem {

@@ -6,7 +6,7 @@ import {
   canRemoveMember, isHistoryTrip, stopAdderLabel,
 } from './tripRules.ts';
 
-const now = new Date(2028, 2, 1, 23);
+const now = new Date('2028-03-01T23:59:59Z');
 const fields = { startDate: '2028-02-28', endDate: '2028-03-01', status: 'active' } as const;
 const member = (id: string) => ({
   id, data: () => ({ role: id === 'a' ? 'organizer' : 'friend', displayName: id.toUpperCase(), avatarBg: '#abc' }),
@@ -15,10 +15,12 @@ const docs = ['a', 'b', 'c'].map(member);
 const trip = docToTrip({ id: 't', data: () => fields }, docs, '', now, [member('d')]);
 const [organizer, friend, other] = trip.members;
 
-test('history starts after the local return day or immediately at lock', () => {
+test('history starts after the UTC return day or immediately at lock', () => {
   assert.equal(isHistoryTrip(fields, now), false);
   assert.equal(isHistoryTrip({ ...fields, endDate: '2028-02-29' }, now), true);
-  for (const endDate of ['', 'n/a', '2027-02-29', '2027-1-01']) {
+  // Rules compare numeric components even for legacy non-calendar dates.
+  assert.equal(isHistoryTrip({ ...fields, endDate: '2027-02-29' }, now), true);
+  for (const endDate of ['', 'n/a', '2027-1-01']) {
     assert.equal(isHistoryTrip({ ...fields, endDate }, now), false);
     assert.equal(isHistoryTrip({ status: 'locked', endDate }, now), true);
   }
@@ -29,6 +31,13 @@ test('history starts after the local return day or immediately at lock', () => {
   assert.equal(ended.endedAt, 123);
   assert.equal(ended.deleting, true);
   assert.equal(ended.countdownLabel, '旅程已结束');
+});
+
+test('trip history follows UTC across opposite local return-day boundaries', () => {
+  const read = (time: string) => docToTrip({ id: 't', data: () => fields }, docs, '', new Date(time)).isHistory;
+  assert.equal(read('2028-03-02T01:00:00+08:00'), false);
+  assert.equal(read('2028-03-01T19:00:00-08:00'), true);
+  assert.equal(read('2028-03-02T00:00:00Z'), true);
 });
 
 test('only the organizer can end, delete, or remove someone else, and cannot leave', () => {
