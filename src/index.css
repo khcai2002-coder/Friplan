@@ -261,8 +261,8 @@
   #desk-card-boarding,
   #desk-card-memo {
     height: 6rem;
-    /* The outer ends of the tilted headings rise above the pivot. */
-    --top-offset: 80px;
+    /* The offset scales with the card width so the rotated corner stays inside the deck. */
+    --top-offset: calc(21vw + 8px);
   }
   #desk-card-boarding .desk-heading { justify-content: end; }
   #desk-card-boarding {
