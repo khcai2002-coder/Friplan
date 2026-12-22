@@ -1,7 +1,6 @@
 import React from 'react';
-import { ArrowLeft, Calendar, Coins, MapPin, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Calendar, MapPin, ShieldCheck } from 'lucide-react';
 import type { PublicShare } from '../utils/publicShare';
-import { formatCurrencyAmount } from '../utils/tripRules';
 import {
   DoodleCompass,
   StickerButton,
@@ -42,7 +41,7 @@ export function PureSharePreview({ data, onBack }: PureSharePreviewProps) {
         <div className="rounded-xl bg-[#EEF4F0] border border-[#5A7D66]/30 px-4 py-3 text-xs text-[#355240] flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 shrink-0" />
           <span>
-            公开只读副本：仅展示日程安排、地点顺序与公开预算估算，已严格剔除相册外链、成员邮箱、私人备忘与内部投票。
+            公开只读副本：仅展示日程安排与地点顺序，不含预算、相册外链、成员邮箱、私人备忘与内部投票。
           </span>
         </div>
 
@@ -63,38 +62,6 @@ export function PureSharePreview({ data, onBack }: PureSharePreviewProps) {
               <Calendar className="w-3.5 h-3.5 text-[#D98A3C]" />
               {data.startDate} ~ {data.endDate}（共 {data.daysCount} 天）
             </p>
-          </div>
-        </section>
-
-        {/* Public Budget Estimate */}
-        <section
-          aria-label="公开估算预算"
-          className="notebook-card rounded-2xl p-4 sm:p-5"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div className="flex items-center gap-2">
-              <Coins className="w-5 h-5 text-[#A44421]" />
-              <h2 className="font-serif text-lg font-bold text-[#3B2E2A]">
-                公开预算估算
-              </h2>
-            </div>
-            <span className="text-xs text-[#6E5D57]">仅供估算，不作分账</span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-            {data.budgetSummary.map((group) => (
-              <div
-                key={group.currency}
-                className="rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/12 px-4 py-3"
-              >
-                <p className="text-xs text-[#6E5D57]">
-                  {group.currency}
-                </p>
-                <p className="font-mono text-xl font-bold text-[#A44421] mt-1 tabular-nums">
-                  {formatCurrencyAmount(group.currency, group.total)}
-                </p>
-              </div>
-            ))}
           </div>
         </section>
 
@@ -130,9 +97,6 @@ export function PureSharePreview({ data, onBack }: PureSharePreviewProps) {
                           </p>
                         </div>
                       </div>
-                      <span className="font-mono text-xs font-semibold text-[#3B2E2A] whitespace-nowrap shrink-0 tabular-nums">
-                        {formatCurrencyAmount(item.currency, item.costAmount)}
-                      </span>
                     </li>
                   ))}
                 </ol>

@@ -1,5 +1,6 @@
 import type { QueryDocumentSnapshot } from 'firebase/firestore';
 import type { Trip } from '../types/trip';
+import { departedMembers, isHistoryTrip } from '../utils/tripRules.ts';
 
 type Snapshot = Pick<QueryDocumentSnapshot, 'id' | 'data'>;
 
@@ -18,18 +19,23 @@ export function isAlbumUrl(value: unknown): value is string {
 }
 
 export function docToTrip(
-  tripDoc: Snapshot, memberDocs: Snapshot[], inviteToken: string, now = new Date()
+  tripDoc: Snapshot, memberDocs: Snapshot[], inviteToken: string, now = new Date(), removedDocs: Snapshot[] = []
 ): Trip {
-  const { title, destination, startDate, endDate, daysCount, status, coverImage, albumUrl, albumLabel } = tripDoc.data();
+  const { title, destination, startDate, endDate, daysCount, status, coverImage, albumUrl, albumLabel,
+    endedAt, deleting } = tripDoc.data();
   // Compare calendar dates in the user's timezone without daylight-saving offsets.
   const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
   const days = (Date.parse(startDate) - today) / 86_400_000;
-  const countdownLabel = status === 'locked' || Date.parse(endDate) < today
+  const isHistory = isHistoryTrip({ status, endDate }, now);
+  const countdownLabel = isHistory
     ? '旅程已结束'
     : days > 0 ? `还有 ${days} 天出发` : '旅途中';
 
   return {
     id: tripDoc.id, title, destination, startDate, endDate, daysCount, status, countdownLabel,
+    isHistory, departed: departedMembers(removedDocs),
+    ...(typeof endedAt?.toMillis === 'function' && { endedAt: endedAt.toMillis() }),
+    ...(deleting === true && { deleting: true }),
     coverImage: coverImage || '', inviteCode: inviteToken,
     albumUrl: isAlbumUrl(albumUrl) ? albumUrl : '',
     albumLabel: typeof albumLabel === 'string' && albumLabel.length <= 500 ? albumLabel : '',

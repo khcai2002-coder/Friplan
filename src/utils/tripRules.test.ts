@@ -52,6 +52,7 @@ const sampleTrip: Trip = {
   endDate: '2027-01-05',
   daysCount: 4,
   countdownLabel: '还有 12 天出发',
+  isHistory: false, departed: [],
   status: 'active',
   coverImage: '/cover.jpg',
   albumUrl: 'https://photos.example.com/private-album',
@@ -226,7 +227,7 @@ test('buildPublicShare strips album links, memos, invite codes, and member email
   assert.equal(serialized.includes('给家人买手信清单'), false);
   assert.equal(serialized.includes('FRI-LISBON-88'), false);
   assert.equal(pure.items.length, 2);
-  assert.equal(pure.budgetSummary.length, 2);
+  assert.equal('budgetSummary' in pure, false);
 });
 
 test('trip permissions depend on role and lock status', () => {

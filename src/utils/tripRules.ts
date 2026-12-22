@@ -7,6 +7,8 @@ import type {
   CurrencyBudgetGroup,
   ItineraryCategory,
   ItineraryItem,
+  Member,
+  MemoItem,
   PollProposal,
   TextSegment,
   Trip,
@@ -207,6 +209,72 @@ export function canEditTimelineItem(role: UserRole, status: TripStatus): boolean
 
 export function canEditStop(status: TripStatus, addedBy: string | undefined, uid: string): boolean {
   return status === 'active' && !!addedBy && addedBy === uid;
+}
+
+export function isHistoryTrip(trip: Pick<Trip, 'status' | 'endDate'>, now = new Date()) {
+  if (trip.status === 'locked') return true;
+  const { endDate } = trip;
+  if (!validateTripDates(endDate, endDate).ok) return false;
+  return Date.parse(endDate) < Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+type TripState = Pick<Trip, 'status' | 'isHistory' | 'deleting'>;
+type Roster = TripState & Pick<Trip, 'members' | 'departed'>;
+type Actor = Pick<Member, 'id'>;
+
+function editable(trip: TripState) {
+  return trip.status === 'active' && !trip.isHistory && !trip.deleting;
+}
+
+export function canEndTrip(role: UserRole, trip: TripState) {
+  return role === 'organizer' && editable(trip);
+}
+
+export function canDeleteTrip(role: UserRole) {
+  return role === 'organizer';
+}
+
+export function canRemoveMember(actor: Actor, trip: Roster, target: Actor) {
+  return editable(trip) && trip.members.some(m => m.id === target.id && m.role === 'friend')
+    && (actor.id === target.id || trip.members.some(m => m.id === actor.id && m.role === 'organizer'));
+}
+
+export function canLeaveTrip(actor: Actor, trip: Roster) {
+  return canRemoveMember(actor, trip, actor);
+}
+
+export function departedMembers(docs: { id: string; data(): { displayName?: unknown; avatarBg?: unknown } }[]): Trip['departed'] {
+  return docs.map(doc => {
+    const { displayName, avatarBg } = doc.data();
+    return {
+      id: doc.id, name: typeof displayName === 'string' && displayName.trim() || '旅伴',
+      avatarBg: typeof avatarBg === 'string' && avatarBg || '#5A7D66',
+    };
+  });
+}
+
+export function stopAdderLabel(item: Pick<ItineraryItem, 'addedBy' | 'createdBy'>, trip: Roster) {
+  const member = trip.members.find(m => m.id === item.addedBy);
+  if (member) return member.name;
+  const former = trip.departed.find(m => m.id === item.addedBy);
+  return former ? `${former.name} 已离开` : item.createdBy || '旅伴';
+}
+
+function canManageAuthor(trip: Roster, author: string | undefined, uid: string) {
+  const actor = trip.members.find(m => m.id === uid);
+  if (!editable(trip) || !actor || !author) return false;
+  return author === uid || (actor.role === 'organizer' && !trip.members.some(m => m.id === author)
+    && trip.departed.some(m => m.id === author));
+}
+
+export function canManageItem(trip: Roster, item: Pick<ItineraryItem, 'addedBy'>, uid: string) {
+  return canManageAuthor(trip, item.addedBy, uid);
+}
+
+export function canManageMemo(trip: Roster, memo: Pick<MemoItem, 'scope' | 'createdBy' | 'ownerId'>, uid: string) {
+  return memo.scope === 'private'
+    ? memo.ownerId === uid && canManageAuthor(trip, uid, uid)
+    : canManageAuthor(trip, memo.createdBy, uid);
 }
 
 export function canAddOrVote(status: TripStatus): boolean {

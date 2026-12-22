@@ -371,6 +371,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       endDate: input.endDate,
       daysCount: input.daysCount,
       countdownLabel: '新行程筹备中',
+      isHistory: false, departed: [],
       status: 'active',
       coverImage: COVER_IMAGES.kyoto,
       albumUrl: 'https://drive.example.com/friplan/new-trip-album',
@@ -865,7 +866,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       if (!data || !canLock) return;
       setShowLockConfirm(false);
       try {
-        await data.setTripLocked(activeTrip.id, true);
+        await data.endTrip(activeTrip.id);
         showToast('行程已锁定为只读历史记录');
       } catch {
         showToast('锁定行程失败，请稍后重试');
@@ -876,6 +877,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       ...trip,
       status: 'locked',
       countdownLabel: '旅程已结束',
+      isHistory: true,
     }));
     setShowLockConfirm(false);
     showToast('行程已锁定为只读历史记录，所有编辑与投票已关闭');

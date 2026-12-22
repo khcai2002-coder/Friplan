@@ -1,12 +1,18 @@
 import type { User } from 'firebase/auth';
 import {
-  collection, doc, getDoc, getDocsFromServer, onSnapshot, serverTimestamp, updateDoc, writeBatch,
+  collection, doc, getDoc, getDocFromServer, getDocsFromServer, limit, onSnapshot, query,
+  runTransaction, serverTimestamp, setDoc, snapshotEqual, updateDoc, writeBatch,
   type QueryDocumentSnapshot, type Unsubscribe,
 } from 'firebase/firestore';
-import type { Trip } from '../types/trip';
+import type { ItineraryItem, Member, Trip } from '../types/trip';
+import { buildPublicShare, type PublicShare } from '../utils/publicShare';
+import { canLeaveTrip, canRemoveMember } from '../utils/tripRules';
 import { parseJoinHash } from '../utils/invite';
 import { validateTripDates } from '../utils/tripDates';
 import { db } from './db';
+import { auth } from './authClient';
+import { isRealMode } from './config';
+import { cleanupPointer, clearPrivate, deleteTripTree, type CleanupStore } from './tripCleanup';
 import { docToTrip, generateInviteToken } from './tripData';
 
 export { docToTrip, generateInviteToken };
@@ -76,12 +82,18 @@ export async function joinTrip(user: Pick<User, 'uid'>, token: string, displayNa
   const store = db();
   // A non-member can read their own pointer but cannot read the member roster.
   const pointer = doc(store, 'users', user.uid, 'trips', tripId);
-  if ((await getDoc(pointer)).exists()) return tripId;
+  const removed = doc(store, 'trips', tripId, 'removedMembers', user.uid);
+  const tombstone = await getDocFromServer(removed);
+  if (!tombstone.exists() && (await getDocFromServer(pointer)).exists()) return tripId;
 
   const name = displayName.trim();
   if (!name || name.length > 20) throw new Error('请输入 1 至 20 个字符的名字');
   const joinedAt = serverTimestamp();
   const batch = writeBatch(store);
+  if (tombstone.exists()) {
+    await clearPrivate(cleanupStore(tombstone), tripId, user.uid);
+    batch.delete(removed);
+  }
   batch.set(doc(store, 'trips', tripId, 'members', user.uid), {
     displayName: name, role: 'friend', avatarBg: '#5A7D66', joinedAt, inviteToken: token,
   });
@@ -112,8 +124,88 @@ export function saveAlbum(tripId: string, albumUrl: string, albumLabel: string) 
   return updateDoc(doc(db(), 'trips', tripId), { albumUrl, albumLabel });
 }
 
-export function setTripLocked(tripId: string, locked: boolean) {
-  return updateDoc(doc(db(), 'trips', tripId), { status: locked ? 'locked' : 'active' });
+export function endTrip(tripId: string) {
+  return updateDoc(doc(db(), 'trips', tripId), { status: 'locked', endedAt: serverTimestamp() });
+}
+
+function departure(trip: Trip, uid: string, by: string, displayName: string, avatarBg: string) {
+  const store = db();
+  const batch = writeBatch(store);
+  batch.delete(doc(store, 'trips', trip.id, 'members', uid));
+  batch.set(doc(store, 'trips', trip.id, 'removedMembers', uid), {
+    displayName: displayName.slice(0, 40), avatarBg, removedAt: serverTimestamp(), by,
+  });
+  return batch;
+}
+
+export async function leaveTrip(uid: string, trip: Trip, displayName: string, avatarBg: string) {
+  if (!canLeaveTrip({ id: uid }, trip) || auth().currentUser?.uid !== uid) throw new Error('无法退出行程');
+  const batch = departure(trip, uid, uid, displayName, avatarBg);
+  // Include private items in the leave batch so a rejected leave preserves them.
+  const personal = collection(db(), 'trips', trip.id, 'privateMemos', uid, 'items');
+  const page = await getDocsFromServer(query(personal, limit(397)));
+  for (const item of page.docs) batch.delete(item.ref);
+  batch.delete(doc(db(), 'users', uid, 'trips', trip.id));
+  await batch.commit();
+  if (page.size === 397) {
+    const removed = await getDocFromServer(doc(db(), 'trips', trip.id, 'removedMembers', uid));
+    if (removed.exists()) await clearPrivate(cleanupStore(removed), trip.id, uid);
+  }
+}
+
+export async function removeMember(trip: Trip, member: Member) {
+  const by = auth().currentUser?.uid;
+  if (!by || by === member.id || !canRemoveMember({ id: by }, trip, member)) throw new Error('无法移除旅伴');
+  await departure(trip, member.id, by, member.name, member.avatarBg).commit();
+}
+
+function cleanupStore(guard?: QueryDocumentSnapshot): CleanupStore {
+  const store = db();
+  return {
+    async page(path, size) {
+      const snapshot = await getDocsFromServer(query(collection(store, path), limit(size)));
+      return snapshot.docs.map(d => d.id);
+    },
+    async exists(path) {
+      return (await getDocFromServer(doc(store, path))).exists();
+    },
+    async remove(paths, markDeleting) {
+      // A concurrent rejoin replaces the pointer and removes the tombstone.
+      // Never let a stale cleanup erase the new membership or its private items.
+      if (guard) return runTransaction(store, async tx => {
+        if (!snapshotEqual(await tx.get(guard.ref), guard)) throw new Error('行程成员已变更');
+        for (const path of paths) tx.delete(doc(store, path));
+      });
+      const batch = writeBatch(store);
+      if (markDeleting) batch.update(doc(store, markDeleting), { deleting: true });
+      for (const path of paths) batch.delete(doc(store, path));
+      await batch.commit();
+    },
+  };
+}
+
+export async function deleteTrip(trip: Trip, uid: string) {
+  const current = (await getDocFromServer(doc(db(), 'trips', trip.id))).data();
+  if (!current) return;
+  if (uid !== current.organizerUid || auth().currentUser?.uid !== uid) throw new Error('无法删除行程');
+  await deleteTripTree(cleanupStore(), trip.id, uid, current.inviteToken ?? '', current.deleting === true);
+}
+
+export async function cleanupDepartedTrips(uid: string) {
+  if (!isRealMode || auth().currentUser?.uid !== uid) return;
+  const pointers = await getDocsFromServer(collection(db(), 'users', uid, 'trips'));
+  await Promise.all(pointers.docs.map(p => cleanupPointer(cleanupStore(p), p.id, uid)));
+}
+
+export function publishShare(trip: Trip, items: ItineraryItem[]) {
+  return setDoc(doc(db(), 'publicShares', trip.id), {
+    ...buildPublicShare(trip, items), updatedAt: serverTimestamp(),
+  });
+}
+
+export async function getPublicShare(tripId: string): Promise<PublicShare | null> {
+  const share = await getDocFromServer(doc(db(), 'publicShares', tripId));
+  return share.exists() ? share.data() as PublicShare : null;
 }
 
 export function subscribeTrip(
@@ -122,14 +214,16 @@ export function subscribeTrip(
   const ref = doc(db(), 'trips', tripId);
   let trip: QueryDocumentSnapshot | undefined;
   let members: QueryDocumentSnapshot[] | undefined;
+  let removed: QueryDocumentSnapshot[] | undefined;
   function publish() {
-    if (!trip || !members) return;
+    if (!trip || !members || !removed) return;
     const { inviteToken, updatedAt, createdAt } = trip.data();
-    cb(docToTrip(trip, members, inviteToken ?? ''), updatedAt?.toMillis?.() ?? createdAt?.toMillis?.());
+    cb(docToTrip(trip, members, inviteToken ?? '', new Date(), removed), updatedAt?.toMillis?.() ?? createdAt?.toMillis?.());
   }
   function stop() {
     stopTrip();
     stopMembers();
+    stopRemoved();
   }
   function fail() {
     stop();
@@ -147,6 +241,10 @@ export function subscribeTrip(
   }, fail);
   const stopMembers = onSnapshot(collection(ref, 'members'), snapshot => {
     members = snapshot.docs;
+    publish();
+  }, fail);
+  const stopRemoved = onSnapshot(collection(ref, 'removedMembers'), snapshot => {
+    removed = snapshot.docs;
     publish();
   }, fail);
   return stop;
@@ -179,7 +277,10 @@ export function subscribeMyTrips(
         listeners.delete(id);
         trips.delete(id);
         activity.delete(id);
-      } else if (!change.doc.metadata.hasPendingWrites && !listeners.has(id)) {
+      } else if (!change.doc.metadata.hasPendingWrites && (!listeners.has(id) || !trips.has(id))) {
+        // A rejoin may overwrite a stale pointer after its old listener failed.
+        listeners.get(id)?.();
+        activity.delete(id);
         const joined = change.doc.data().joinedAt?.toMillis?.() ?? 0;
         listeners.set(id, subscribeTrip(id, (trip, timestamp) => {
           activity.set(id, Math.max(timestamp ?? 0, joined));
