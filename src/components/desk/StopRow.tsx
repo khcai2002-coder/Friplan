@@ -1,7 +1,7 @@
 import { useRef, type ReactNode } from 'react';
 import { AlarmClock, MapPin, Pencil, Star, Trash2 } from 'lucide-react';
 import type { ItineraryItem, Member, PollProposal, Trip } from '../../types/trip';
-import { canEditStop, extractTextSegments } from '../../utils/tripRules';
+import { editable as tripEditable, canManageItem, stopAdderLabel, extractTextSegments } from '../../utils/tripRules';
 import { canChangeAdoptedStop } from '../../utils/polls';
 import { CategorySticker } from '../ItineraryIcons';
 import type { DrawerProps } from './DeskModuleDrawers';
@@ -11,7 +11,7 @@ export function stopAdder(trip: Trip, item: ItineraryItem | PollProposal) {
   const id = poll ? item.proposerId : item.fromPollId
     ? trip.polls.find(p => p.id === item.fromPollId)?.proposerId : item.addedBy;
   const member = trip.members.find(m => m.id === id);
-  return { id, member, name: member?.name || (poll ? item.proposerName : item.createdBy) || '旅伴' };
+  return { id, member, name: stopAdderLabel({ addedBy: id, createdBy: poll ? item.proposerName : item.createdBy }, trip) };
 }
 
 export function Avatar({ member, name = member?.name || '旅伴' }: { member?: Member; name?: string }) {
@@ -92,10 +92,10 @@ export function StopRow({ trip, item, memberId, primary, notebook, onFocus, onOp
   const poll = 'proposerId' in item;
   const pending = !poll && !item.fromPollId && item.confirmed === false;
   const cancelled = !poll && item.cancelled;
-  const canPin = !poll && !item.fromPollId && trip.status === 'active';
+  const canPin = !poll && !item.fromPollId && tripEditable(trip);
   const { member: adder, name } = stopAdder(trip, item);
   const editable = !poll && (item.fromPollId ? canChangeAdoptedStop(trip, item, memberId)
-    : canEditStop(trip.status, item.addedBy, memberId));
+    : canManageItem(trip, item, memberId));
   const status = cancelled ? (
     <span className={notebook ? 'text-neutral-500' : 'text-sm text-neutral-500'}>已取消</span>
   ) : poll || pending ? (

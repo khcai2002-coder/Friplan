@@ -1,4 +1,4 @@
-import { canTick, orderedMemoRows } from './todos.ts';
+import { canTick, isMemoTickedByMember, memoProgress, orderedMemoRows } from './todos.ts';
 import { buildAdoptedItem, evaluatePoll, presentPoll } from './polls.ts';
 export { getMajorityThreshold } from './polls.ts';
 import { groupCosts, splitPerPerson } from './money.ts';
@@ -134,7 +134,7 @@ export function applyPollVote(
   choice: 'yes' | 'no',
   now: number
 ): VoteResult {
-  if (trip.status === 'locked') {
+  if (!editable(trip)) {
     return { trip, autoAdopted: false };
   }
 
@@ -222,7 +222,7 @@ type TripState = Pick<Trip, 'status' | 'isHistory' | 'deleting'>;
 type Roster = TripState & Pick<Trip, 'members' | 'departed'>;
 type Actor = Pick<Member, 'id'>;
 
-function editable(trip: TripState) {
+export function editable(trip: Pick<Trip, 'status'> & Partial<TripState>) {
   return trip.status === 'active' && !trip.isHistory && !trip.deleting;
 }
 
@@ -277,6 +277,27 @@ export function canManageMemo(trip: Roster, memo: Pick<MemoItem, 'scope' | 'crea
     : canManageAuthor(trip, memo.createdBy, uid);
 }
 
+export function canDeleteMemo(memo: MemoItem, uid: string, trip: Roster) {
+  if (memo.derived || !canManageMemo(trip, memo, uid) || isMemoTickedByMember(memo, uid)) return false;
+  return memo.scope === 'private' || !memoProgress(memo, trip.members).complete;
+}
+
+export function canTickMemo(trip: Roster, memo: MemoItem, uid: string) {
+  if (!editable(trip)) return false;
+  if (!memo.derived) return canTick(memo, uid, trip.status);
+  return !!memo.sourceItemId && !!memo.createdBy && canManageItem(trip, { addedBy: memo.createdBy }, uid)
+    && !memo.doneBy?.includes(memo.createdBy);
+}
+
+export function removeDemoMember(trip: Trip, { id, name, avatarBg }: Member): Trip {
+  return {
+    ...trip,
+    members: trip.members.filter(m => m.id !== id),
+    departed: [...trip.departed, { id, name, avatarBg }],
+    memos: trip.memos.filter(m => m.scope !== 'private' || m.ownerId !== id),
+  };
+}
+
 export function canAddOrVote(status: TripStatus): boolean {
   return status === 'active';
 }
@@ -302,8 +323,8 @@ export interface TimelineProgress {
   nextStopDay: number | null;
 }
 
-export function dayPrimaryChanges(trip: Pick<Trip, 'items' | 'status' | 'members'>, target: ItineraryItem, uid: string) {
-  if (trip.status !== 'active' || !trip.members.some(member => member.id === uid)) return null;
+export function dayPrimaryChanges(trip: Pick<Trip, 'items' | 'status' | 'members'> & Partial<TripState>, target: ItineraryItem, uid: string) {
+  if (!editable(trip) || !trip.members.some(member => member.id === uid)) return null;
   if (target.cancelled || target.fromPollId || target.confirmed === false) return null;
   const affected = trip.items.filter(item =>
     !item.cancelled && item.day === target.day && (item.id === target.id || item.isDayPrimary)
@@ -311,8 +332,8 @@ export function dayPrimaryChanges(trip: Pick<Trip, 'items' | 'status' | 'members
   return affected.map(item => ({ id: item.id, isDayPrimary: item.id === target.id }));
 }
 
-export function nextCompletion(trip: Pick<Trip, 'status' | 'items'>, itemId: string) {
-  if (trip.status !== 'active') return null;
+export function nextCompletion(trip: Pick<Trip, 'status' | 'items'> & Partial<TripState>, itemId: string) {
+  if (!editable(trip)) return null;
   const item = trip.items.find(it => it.id === itemId);
   return item && !item.cancelled ? { target: item, nextDone: !item.completed } : null;
 }
@@ -456,17 +477,17 @@ export function getDeskPolls(polls: PollProposal[], day: number | 'all', memberI
   );
 }
 
-export function myOpenTaskRows(trip: Pick<Trip, 'status' | 'members' | 'polls' | 'memos'>, memberId: string) {
-  if (trip.status === 'locked') return [];
+export function myOpenTaskRows(trip: Roster & Pick<Trip, 'polls' | 'memos'>, memberId: string) {
+  if (!editable(trip)) return [];
   return orderedMemoRows(trip, memberId, 'both').filter(({ memo, poll, checked }) =>
-    !checked && (!!poll || canTick(memo, memberId, trip.status))
+    !checked && (!!poll || canTickMemo(trip, memo, memberId))
   );
 }
 
 export function countMyOpenTasks(
-  trip: Pick<Trip, 'status'> & { members?: Trip['members'] }, memberId: string, polls: Trip['polls'], memos: Trip['memos']
+  trip: Pick<Trip, 'status'> & Partial<Roster>, memberId: string, polls: Trip['polls'], memos: Trip['memos']
 ): number {
-  return myOpenTaskRows({ status: trip.status, members: trip.members ?? [], polls, memos }, memberId).length;
+  return myOpenTaskRows({ isHistory: false, departed: [], members: [], ...trip, polls, memos }, memberId).length;
 }
 
 export function taskBadgeText(count: number): string {

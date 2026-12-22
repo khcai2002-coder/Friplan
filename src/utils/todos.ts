@@ -62,12 +62,6 @@ export function isMemoSubmitKey(event: Pick<KeyboardEvent, 'key' | 'isComposing'
   return event.key === 'Enter' && !event.isComposing && event.keyCode !== 229;
 }
 
-export function canDeleteMemo(memo: MemoItem, uid: string, trip: Pick<Trip, 'members' | 'status'>) {
-  if (memo.derived || isMemoTickedByMember(memo, uid)) return false;
-  if (memo.scope === 'private') return memo.ownerId === uid;
-  return trip.status === 'active' && memo.createdBy === uid && !memoProgress(memo, trip.members).complete;
-}
-
 export interface MemoRow {
   memo: MemoItem;
   poll?: PollProposal;

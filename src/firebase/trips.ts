@@ -13,7 +13,7 @@ import { db } from './db';
 import { auth } from './authClient';
 import { isRealMode } from './config';
 import { cleanupPointer, clearPrivate, deleteTripTree, type CleanupStore } from './tripCleanup';
-import { docToTrip, generateInviteToken } from './tripData';
+import { docToTrip, generateInviteToken, isTripAccessLost } from './tripData';
 
 export { docToTrip, generateInviteToken };
 
@@ -209,7 +209,7 @@ export async function getPublicShare(tripId: string): Promise<PublicShare | null
 }
 
 export function subscribeTrip(
-  tripId: string, cb: (trip: Trip | null, activity?: number) => void, onError?: () => void
+  tripId: string, cb: (trip: Trip | null, activity?: number, failed?: boolean) => void, onError?: () => void
 ): Unsubscribe {
   const ref = doc(db(), 'trips', tripId);
   let trip: QueryDocumentSnapshot | undefined;
@@ -225,10 +225,11 @@ export function subscribeTrip(
     stopMembers();
     stopRemoved();
   }
-  function fail() {
+  function fail(error: { code: string }) {
     stop();
-    cb(null);
-    onError?.();
+    const failed = !isTripAccessLost(error.code);
+    cb(null, undefined, failed);
+    if (failed) onError?.();
   }
   const stopTrip = onSnapshot(ref, snapshot => {
     if (!snapshot.exists()) {
@@ -251,7 +252,8 @@ export function subscribeTrip(
 }
 
 export function subscribeMyTrips(
-  uid: string, cb: (trips: Trip[], activity: ReadonlyMap<string, number>) => void, onError?: () => void
+  uid: string, cb: (trips: Trip[], activity: ReadonlyMap<string, number>) => void,
+  onError?: () => void, onDropped?: (id: string) => void
 ): Unsubscribe {
   const listeners = new Map<string, Unsubscribe>();
   const trips = new Map<string, Trip>();
@@ -282,10 +284,17 @@ export function subscribeMyTrips(
         listeners.get(id)?.();
         activity.delete(id);
         const joined = change.doc.data().joinedAt?.toMillis?.() ?? 0;
-        listeners.set(id, subscribeTrip(id, (trip, timestamp) => {
+        let dropped = false;
+        listeners.set(id, subscribeTrip(id, (trip, timestamp, failed) => {
           activity.set(id, Math.max(timestamp ?? 0, joined));
-          if (trip?.members.some(member => member.id === uid)) trips.set(id, trip);
-          else trips.delete(id);
+          if (trip?.members.some(member => member.id === uid)) {
+            trips.set(id, trip);
+            dropped = false;
+          } else {
+            trips.delete(id);
+            if (!failed && !dropped) onDropped?.(id);
+            dropped = true;
+          }
           publish();
         }, onError));
       }

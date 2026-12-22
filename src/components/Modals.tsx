@@ -730,15 +730,15 @@ export function LockConfirmModal({
   onConfirm: () => void;
 }) {
   return (
-    <ModalBackdrop title="确认锁定为历史记录？" onClose={onClose}>
+    <ModalBackdrop title="结束旅程?" onClose={onClose}>
       <div className="space-y-4">
         <div className="rounded-2xl bg-[#FAF5EB] border border-[#8F3524]/25 p-4 text-sm text-[#3B2E2A] leading-relaxed space-y-2">
           <p className="font-semibold flex items-center gap-1.5 text-[#8F3524]">
             <Lock className="w-4 h-4" />
-            即将封存「{tripTitle}」
+            即将结束「{tripTitle}」
           </p>
           <p className="text-xs text-[#6E5D57]">
-            锁定后，全体成员在 P2 行程主页、P4 投票与备忘录页中的编辑、新增景点与投票按钮都将严格转为只读状态，但仍可随时浏览路线与生成纯行程分享。
+            结束后旅程变成历史记录，所有人只能查看，不能重新打开。
           </p>
         </div>
 
@@ -749,10 +749,10 @@ export function LockConfirmModal({
             className="flex-1"
             onClick={onConfirm}
           >
-            确认锁定归档
+            确认结束
           </StickerButton>
           <StickerButton variant="neutral" size="md" onClick={onClose}>
-            先不锁定
+            取消
           </StickerButton>
         </div>
       </div>

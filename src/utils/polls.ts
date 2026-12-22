@@ -42,8 +42,8 @@ export function evaluatePoll(
   return { status, yes, no, remainingMs };
 }
 
-export function canChangeAdoptedStop(trip: Pick<Trip, 'status' | 'polls'>, item: ItineraryItem, uid: string) {
-  return trip.status === 'active' && !item.cancelled && !!item.fromPollId &&
+export function canChangeAdoptedStop(trip: Pick<Trip, 'status' | 'polls'> & Partial<Pick<Trip, 'isHistory' | 'deleting'>>, item: ItineraryItem, uid: string) {
+  return trip.status === 'active' && !trip.isHistory && !trip.deleting && !item.cancelled && !!item.fromPollId &&
     trip.polls.some(p => p.id === item.fromPollId && p.status === 'adopted' && p.proposerId === uid);
 }
 

@@ -26,7 +26,7 @@ export function PureSharePreview({ data, onBack }: PureSharePreviewProps) {
             className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-[#3B2E2A] hover:bg-[#F5EDE0] inline-flex items-center gap-1.5 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4 text-[#A44421]" />
-            <span>返回分享与锁定</span>
+            <span>返回旅程</span>
           </button>
 
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#355240] whitespace-nowrap">

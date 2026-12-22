@@ -1,5 +1,6 @@
 import React from 'react';
-import { Settings } from 'lucide-react';
+import { canEndTrip } from '../../utils/tripRules';
+import { Folder, Settings } from 'lucide-react';
 import { useAuth } from '../../firebase/AuthProvider';
 import { InviteLinkPanel } from './InviteLinkPanel';
 import { AccountDialog } from './AccountDialog';
@@ -7,6 +8,9 @@ import { isRealMode } from '../../firebase/config';
 import type { Member, Trip, UserRole } from '../../types/trip';
 
 interface DeskHeaderProps {
+  trips: Trip[];
+  onOpenTrip: (id: string) => void;
+  onRequestLockTrip: () => void;
   trip: Trip;
   role: UserRole;
   currentMember: Member;
@@ -61,7 +65,7 @@ function VintageCompassLogo({ className = 'w-9 h-9' }: { className?: string }) {
 const panel = 'fixed inset-auto top-14 right-2 sm:right-5 m-0 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-4rem)] overflow-auto rounded-xl bg-sand text-espresso text-sm shadow-xl border border-kraft';
 
 export function DeskHeader({
-  trip, role, currentMember, onBackToTrips, onToggleRole,
+  trip, trips, onOpenTrip, onRequestLockTrip, role, currentMember, onBackToTrips, onToggleRole,
   onDemoLogout, onCopyInviteLink, onOpenPureSharePreview,
 }: DeskHeaderProps | { [K in keyof DeskHeaderProps]?: never }) {
   const [online, setOnline] = React.useState(0);
@@ -71,13 +75,13 @@ export function DeskHeader({
     let stop: (() => void) | undefined;
     setOnline(0);
     void import('../../firebase/presence').then(({ subscribePresence }) => {
-      if (!disposed) stop = subscribePresence(trip.id, currentMember.id, trip.status === 'locked', setOnline);
+      if (!disposed) stop = subscribePresence(trip.id, currentMember.id, trip.isHistory || !!trip.deleting, setOnline);
     }).catch(() => { if (!disposed) setOnline(0); });
     return () => {
       disposed = true;
       stop?.();
     };
-  }, [trip?.id, currentMember?.id, trip?.status]);
+  }, [trip?.id, currentMember?.id, trip?.isHistory, trip?.deleting]);
 
   const { user, signOut, busy, error } = useAuth();
   const [accountOpen, setAccountOpen] = React.useState(false);
@@ -100,7 +104,9 @@ export function DeskHeader({
 
   const count = isRealMode ? online : trip?.members.length;
   const sync = isRealMode ? trip?.pollSync ?? 'syncing' : 'synced';
-  const active = trip?.status === 'active';
+  const active = trip && !trip.isHistory && !trip.deleting;
+  const [expanded, setExpanded] = React.useState(false);
+  const history = trips?.filter(t => t.isHistory) ?? [];
   return (
     <header className="relative z-30 flex items-center gap-1 sm:gap-3 min-h-15 shrink-0 px-2 sm:px-5 bg-[#FAF5E8] border-b border-espresso/20 text-espresso">
       <button type="button" onClick={onBackToTrips} data-testid="header-brand-back"
@@ -112,7 +118,28 @@ export function DeskHeader({
       <span role="status" className="ml-auto min-w-0 text-right text-[11px] sm:text-sm text-[#405c3c]">
         {!connected ? 'offline' : trip ? `${count} online · ${sync}` : ''}
       </span>
-      {trip && <button type="button" popoverTarget={active ? 'desk-share' : undefined}
+      {trip && <>
+        <button type="button" aria-label="旅程文件夹" popoverTarget="desk-folder"
+          className="size-11 shrink-0 grid place-items-center cursor-pointer rounded-xl hover:bg-cream-deep">
+          <Folder size={21} />
+        </button>
+        <div id="desk-folder" popover="auto" className={panel + ' w-72 p-2'}>
+          <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
+            className="block w-full min-h-11 text-left px-2 hover:bg-cream-deep">历旅程</button>
+          {expanded && (history.length ? history.map(t => (
+            <button type="button" key={t.id} popoverTarget="desk-folder" popoverTargetAction="hide"
+              onClick={() => onOpenTrip(t.id)} aria-current={trip.id === t.id}
+              className="block w-full border-t border-kraft p-2 text-left wrap-anywhere hover:bg-cream-deep">
+              <strong>{t.title}{trip.id === t.id && '（当前）'}</strong> · {t.destination}
+              <span className="block text-xs">{t.startDate} — {t.endDate}</span>
+            </button>
+          )) : <p className="p-2">暂无历史旅程</p>)}
+          {canEndTrip(role, trip) && <button type="button" popoverTarget="desk-folder" popoverTargetAction="hide"
+            className="block w-full min-h-11 text-left px-2 text-terracotta-dark hover:bg-cream-deep"
+            onClick={onRequestLockTrip}>结束旅程</button>}
+        </div>
+      </>}
+      {trip && <button type="button" disabled={trip.deleting} popoverTarget={active ? 'desk-share' : undefined}
         onClick={active ? undefined : onOpenPureSharePreview}
         className="min-h-11 shrink-0 rounded-xl bg-terracotta-dark text-white px-3 sm:px-5 text-sm font-bold cursor-pointer">
         Share

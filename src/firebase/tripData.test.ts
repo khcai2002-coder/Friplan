@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { docToTrip, generateInviteToken } from './tripData.ts';
+import { docToTrip, generateInviteToken, isTripAccessLost } from './tripData.ts';
+
+test('only missing and denied trip reads are silent', () => {
+  assert.equal(isTripAccessLost('permission-denied'), true);
+  assert.equal(isTripAccessLost('not-found'), true);
+  assert.equal(isTripAccessLost('unavailable'), false);
+  assert.equal(isTripAccessLost('unauthenticated'), false);
+});
 
 const fields = {
   title: '春游', destination: '京都', startDate: '2028-02-29', endDate: '2028-03-01',

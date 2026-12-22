@@ -24,7 +24,8 @@ interface DeskModuleDrawersProps {
   onToggleRole: () => void;
   onCopyInviteLink: (link: string) => Promise<boolean>;
   onOpenAlbumNotice: () => void;
-  onRequestLockTrip: () => void;
+  onMemberAction: (action: Member | 'delete' | 'leave') => Promise<void>;
+  onEditMemo: (memo: MemoItem, text: string) => void;
   onOpenPureSharePreview: () => void;
   onCopyPureShareLink: () => void;
   onUpdateTripMeta: (patch: TripMetaUpdatePayload) => void;

@@ -11,7 +11,7 @@ export function PlannerDrawer(props: DrawerProps) {
   const { gestures, arrow, days } = usePlannerNavigation(mapDayFilter, availableDays, onChangeMapDayFilter);
   if (!shell) return null;
 
-  const locked = trip.status === 'locked';
+  const locked = trip.isHistory || trip.deleting;
   const dayLabel = (day: number) => plannerDayLabel(trip.startDate, day).replace('·', '•');
   return shell.render(
     <div {...gestures} className={`${shell.originAnim} planner-notebook relative flex h-[90dvh] w-full min-w-0 max-w-lg touch-pan-y flex-col`}>

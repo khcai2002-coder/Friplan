@@ -4,6 +4,10 @@ import { departedMembers, isHistoryTrip } from '../utils/tripRules.ts';
 
 type Snapshot = Pick<QueryDocumentSnapshot, 'id' | 'data'>;
 
+export function isTripAccessLost(code: string) {
+  return code === 'permission-denied' || code === 'not-found';
+}
+
 export function generateInviteToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(24));
   return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_');
