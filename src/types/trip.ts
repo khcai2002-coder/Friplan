@@ -41,6 +41,7 @@ export type ItineraryIconKey =
 
 export interface ItineraryItem {
   id: string;
+  createdAt?: number;
   day: number;
   time: string;
   title: string;

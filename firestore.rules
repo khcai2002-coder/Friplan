@@ -120,8 +120,7 @@ service cloud.firestore {
         }
 
         function canManage() {
-          return resource.data.createdBy == request.auth.uid
-            || get(/databases/$(database)/documents/trips/$(tripId)).data.organizerUid == request.auth.uid;
+          return resource.data.createdBy == request.auth.uid;
         }
 
         allow read: if isMember(tripId);

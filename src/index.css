@@ -198,11 +198,15 @@
 
 /* Warm butter-cream sticky memo pad with subtle curled bottom-right corner */
 .memo-sticky-paper {
+  --sheet: #fff5b9;
+  --bottom: #f6e58c;
+  --back: #ffae60;
   background:
     radial-gradient(circle at 86% 14%, rgba(255, 252, 240, 0.65) 0%, transparent 45%),
-    linear-gradient(165deg, #F8EAA6 0%, #F1DC8B 100%);
+    linear-gradient(165deg, var(--sheet), var(--bottom));
   border: 1px solid rgba(154, 126, 62, 0.34);
   box-shadow:
+    3px 4px 0 var(--back),
     0 12px 24px rgba(73, 56, 44, 0.18),
     0 2px 6px rgba(73, 56, 44, 0.09);
 }
@@ -225,16 +229,14 @@
   border-top-left-radius: 6px;
 }
 
-.memo-sticky-sage {
-  background: linear-gradient(165deg, #EAF0E3 0%, #DCE6D1 100%);
-  border: 1px solid rgba(92, 119, 86, 0.28);
-  box-shadow: 0 8px 18px rgba(73, 56, 44, 0.12);
+.memo-sticky-paper[data-private="true"] {
+  --sheet: #ffdbac;
+  --bottom: #ffb46d;
+  --back: #f6e58c;
 }
 
-.memo-sticky-blue {
-  background: linear-gradient(165deg, #E8F1F2 0%, #D6E5E8 100%);
-  border: 1px solid rgba(92, 128, 136, 0.28);
-  box-shadow: 0 8px 18px rgba(73, 56, 44, 0.12);
+.memo-rules {
+  background: repeating-linear-gradient(transparent 0 55px, #49382c26 55px 56px);
 }
 
 .desk-preview {
@@ -251,28 +253,26 @@
   .desk-deck {
     container-type: size;
     overflow: clip;
-    --strip: 64px;
+    --strip: 88px;
   }
   .desktop-desk-object {
     max-width: max(44px, 50cqh - 8px);
   }
-  #desk-card-boarding .desk-heading,
-  #desk-card-memo .desk-heading {
-    order: 2;
-    border-top: 1px dashed #49382c50;
-    border-bottom: none;
-  }
-  #desk-card-boarding {
-    height: 10rem;
-    left: var(--strip);
-    transform-origin: top left;
-    transform: rotate(-90deg) translate(-100%, -100%);
-  }
+  #desk-card-boarding,
   #desk-card-memo {
-    height: 11rem;
-    right: var(--strip);
+    height: 6rem;
+    /* The offset scales with the card width so the rotated corner stays inside the deck. */
+    --top-offset: calc(21vw + 8px);
+  }
+  #desk-card-boarding .desk-heading { justify-content: end; }
+  #desk-card-boarding {
     transform-origin: top right;
-    transform: rotate(90deg) translate(100%, -100%);
+    transform: translate(calc(var(--strip) - 100%), var(--top-offset)) rotate(27deg);
+  }
+  #desk-card-memo .desk-heading { justify-content: start; }
+  #desk-card-memo {
+    transform-origin: top left;
+    transform: translate(calc(100% - var(--strip)), var(--top-offset)) rotate(-27deg);
   }
   #desk-card-receipt,
   #desk-card-planner {
@@ -340,11 +340,47 @@
   filter: drop-shadow(1px 1px 1px #49382c55);
 }
 
-/* Only the desk preview and the writable notes have printed rules. */
+/* The preview supplies a smaller step and the edit textarea uses the 2rem default. */
 .planner-ruled-lines {
   background-image: linear-gradient(transparent calc(100% - 1px), #49382c30 0);
   background-size: 100% var(--rule-step, 2rem);
   background-attachment: local;
+}
+
+.planner-page {
+  --rule-step: 2.25rem;
+  background-image: repeating-linear-gradient(
+    transparent 0 calc(var(--rule-step) - 1px),
+    #49382c30 calc(var(--rule-step) - 1px) var(--rule-step)
+  );
+  background-attachment: local;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+  padding-inline: clamp(1rem, 5vw, 1.75rem) clamp(0.5rem, 4vw, 1.75rem);
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: var(--rule-step);
+  color: #3F3028;
+}
+
+.planner-time {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+  color: #9C4A36;
+}
+
+.planner-page .stop-action {
+  width: min(10vw, var(--rule-step));
+  height: var(--rule-step);
+}
+
+.planner-notes {
+  color: #8A7B70;
 }
 
 .planner-fields > * {
@@ -355,13 +391,6 @@
   .planner-fields :is(input:not([type=checkbox]), select, textarea):focus-visible {
     border-bottom: 2px solid Highlight;
   }
-}
-
-.planner-notes {
-  --step: 2rem;
-  background-image: repeating-linear-gradient(transparent 0 calc(var(--step) - 1px), #49382c24 calc(var(--step) - 1px) var(--step));
-  background-color: var(--paper, transparent);
-  line-height: var(--step);
 }
 
 /* Keep credits centered between the two lower cards. */

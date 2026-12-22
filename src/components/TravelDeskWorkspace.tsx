@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ComponentProps } from 'react';
 import type {
   ItineraryIconKey,
   ItineraryItem,
@@ -10,6 +10,7 @@ import type {
 } from '../types/trip';
 import { isMobileKeyboardViewport } from '../utils/placeSearch';
 import { clampPlannerDay, deskSelection } from '../utils/desk';
+import { AddOrEditItemModal } from './Modals';
 import { DeskHeader } from './desk/DeskHeader';
 import { DeskObjects } from './desk/DeskObjects';
 import {
@@ -49,11 +50,9 @@ export interface PollProposalPayload {
 
 interface TravelDeskWorkspaceProps {
   trip: Trip;
-  searchPreview?: PendingSearchPlace;
-  isEditingItem: boolean;
+  itemForm?: Omit<ComponentProps<typeof AddOrEditItemModal>, 'trip' | 'currentMember' | 'onBackToPlanner' | 'onCloseNotebook'>;
   mapDayFilter: number | 'all';
   setMapDayFilter: (day: number | 'all') => void;
-  onConfirmItem: (item: ItineraryItem) => void;
   role: UserRole;
   currentMember: Member;
   onBackToTrips: () => void;
@@ -70,7 +69,6 @@ interface TravelDeskWorkspaceProps {
   onCancelProposal: (item: ItineraryItem) => void;
   onDeleteItem: (itemId: string) => void;
   onSetDayPrimaryItem: (day: number, itemId: string) => void;
-  onOpenNewPoll: () => void;
   onVote: (pollId: string, choice: 'yes' | 'no') => void;
   onAddComment: (pollId: string, content: string) => void;
   onToggleMemo: (memo: MemoItem) => void;
@@ -117,11 +115,9 @@ export function EmptyTravelDesk({ empty, failed, onCreate }: {
 
 export function TravelDeskWorkspace({
   trip,
-  searchPreview,
-  isEditingItem,
+  itemForm,
   mapDayFilter: requestedDay,
   setMapDayFilter,
-  onConfirmItem,
   role,
   currentMember,
   onBackToTrips,
@@ -138,7 +134,6 @@ export function TravelDeskWorkspace({
   onCancelProposal,
   onDeleteItem,
   onSetDayPrimaryItem,
-  onOpenNewPoll,
   onVote,
   onAddComment,
   onToggleMemo,
@@ -278,6 +273,12 @@ export function TravelDeskWorkspace({
     setActiveDrawer('memo');
   };
 
+  const handleBackToPlanner = (day: number | 'all', target?: MemoTarget) => {
+    handleChangeMapDayFilter(day);
+    setMemoTarget(target);
+    setActiveDrawer('planner');
+  };
+
   const handleFocusItemFromPlannerOrReceipt = (itemId: string, day: number) => {
     setMapDayFilter(day);
     setSelectedItemId(itemId);
@@ -313,7 +314,7 @@ export function TravelDeskWorkspace({
             onEditItem={onEditItem}
             onCancelProposal={onCancelProposal}
             onOpenMemo={openMemo}
-            searchPreview={searchPreview}
+            searchPreview={itemForm?.initialPlace}
             onSelectSearchPlace={trip.status === 'locked' ? undefined : place => {
               setSelectedItemId(null);
               onOpenAddItem(mapDayFilter === 'all' ? 1 : mapDayFilter, place);
@@ -324,6 +325,7 @@ export function TravelDeskWorkspace({
         </div>
         <DeskObjects
           trip={trip}
+          onToggleMemo={onToggleMemo}
           mapDayFilter={mapDayFilter}
           currentMember={currentMember}
           activeDrawer={activeDrawer}
@@ -342,7 +344,7 @@ export function TravelDeskWorkspace({
       {/* Hide the drawer during edits, retaining its day and leaving map edits on the map. */}
       <DeskModuleDrawers
         availableDays={availableDays}
-        activeDrawer={isEditingItem ? null : activeDrawer}
+        activeDrawer={itemForm ? null : activeDrawer}
         trip={trip}
         role={role}
         currentMember={currentMember}
@@ -358,26 +360,27 @@ export function TravelDeskWorkspace({
         onCopyPureShareLink={onCopyPureShareLink}
         onUpdateTripMeta={onUpdateTripMeta}
         onOpenAddItem={(day) => onOpenAddItem(day ?? (mapDayFilter === 'all' ? 1 : mapDayFilter))}
-        onConfirmItem={onConfirmItem}
         onEditItem={onEditItem}
         onCancelProposal={onCancelProposal}
         onDeleteItem={onDeleteItem}
         onSetDayPrimaryItem={onSetDayPrimaryItem}
         memoTarget={memoTarget}
         onOpenMemo={openMemo}
-        onBackToPlanner={day => {
-          handleChangeMapDayFilter(day);
-          setMemoTarget(undefined);
-          setActiveDrawer('planner');
-        }}
+        onBackToPlanner={handleBackToPlanner}
         onFocusMapItem={handleFocusItemFromPlannerOrReceipt}
-        onOpenNewPoll={onOpenNewPoll}
         onVote={onVote}
         onAddComment={onAddComment}
         onToggleMemo={onToggleMemo}
         onAddMemo={onAddMemo}
         onDeleteMemo={onDeleteMemo}
       />
+      {itemForm && (
+        <AddOrEditItemModal {...itemForm} trip={trip} currentMember={currentMember}
+          onBackToPlanner={activeDrawer === 'planner'
+            ? (day) => handleBackToPlanner(mapDayFilter === 'all' ? 'all' : day)
+            : undefined}
+          onCloseNotebook={handleCloseDrawer} />
+      )}
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { buildPublicShare } from './publicShare.ts';
-import { pendingTodos } from './todos.ts';
+import { canDeleteMemo, orderedMemoRows, pendingTodos } from './todos.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -19,6 +19,7 @@ import {
   getMapDisplayItems,
   getDeskPolls,
   countMyOpenTasks,
+  myOpenTaskRows,
   taskBadgeText,
   getPlannerDays,
   getPublicMemoDoneMembers,
@@ -694,7 +695,25 @@ test('memo badge adds only my unticked public tasks, including all-member tasks'
   assert.equal(count(all), 1);
   assert.equal(count({ ...mine, doneBy: ['u1'] }), 0);
   assert.equal(count({ ...mine, derived: true }), 0);
-  assert.equal(count(sampleTrip.memos[1]), 0);
+});
+
+test('the desk includes only my unticked private notes and counts both sides with unvoted polls', () => {
+  const [shared, mine] = sampleTrip.memos;
+  const other = { ...mine, id: 'other', ownerId: 'u2', createdBy: 'u2' };
+  const done = { ...mine, id: 'done', completed: true };
+  const count = (memo: Trip['memos'][number]) => countMyOpenTasks(sampleTrip, 'u1', [], [memo]);
+  assert.equal(count(other), 0);
+  assert.equal(count({ ...other, ownerId: 'u1' }), 0);
+  assert.equal(count(mine), 1);
+  assert.equal(count(done), 0);
+
+  const trip = { ...sampleTrip, memos: [shared, other, mine, done] };
+  for (const side of ['public', 'private'] as const) {
+    const desk = { ...trip, side };
+    assert.equal(countMyOpenTasks(desk, 'u1', desk.polls, desk.memos), 3);
+    assert.deepEqual(myOpenTaskRows(desk, 'u1').map(row => row.memo.id), ['poll-p1', shared.id, mine.id]);
+  }
+  assert.deepEqual(myOpenTaskRows(trip, 'u2').map(row => row.memo.id), [shared.id, other.id]);
 });
 
 test('resolved and loading polls never count, and locking hides all tasks', () => {
@@ -713,4 +732,53 @@ test('memo badge caps only the displayed count above nine', () => {
   assert.equal(taskBadgeText(total), '9+');
   assert.equal(taskBadgeText(9), '9');
   assert.equal(taskBadgeText(10), '9+');
+});
+
+test('memo order prioritizes pending stops, active polls, and personal assignments, with stable creation order', () => {
+  const [me, friend] = sampleTrip.members;
+  const [pending] = pendingTodos([{ ...sampleTrip.items[0], addedBy: friend.id, confirmed: false, createdAt: 10 }]);
+  const all = { ...sampleTrip.memos[0], createdAt: 4 };
+  const mine = { ...all, id: 'mine', ownerMode: 'some' as const, ownerIds: [me.id] };
+  const memos = [
+    { ...mine, id: 'others', ownerIds: [friend.id] },
+    { ...mine, id: 'checked', ownerIds: [me.id, friend.id], doneBy: [me.id] },
+    { ...mine, id: 'done', ownerIds: [friend.id], doneBy: [friend.id] },
+    { ...mine, id: 'shared', ownerIds: [friend.id, me.id] },
+    all, mine, { ...mine, id: 'older', createdAt: 1 }, pending, sampleTrip.memos[1],
+  ];
+  const polls = [...sampleTrip.polls, { ...sampleTrip.polls[0], id: 'voted', noVoterIds: [me.id], createdAt: 8 }];
+  const trip = { ...sampleTrip, memos, polls };
+  const rows = orderedMemoRows(trip, me.id, 'public');
+  assert.deepEqual(rows.map(r => r.memo.id), [
+    pending.id, 'poll-p1', 'older', 'mine', 'shared', all.id, 'others', 'checked', 'done', 'poll-voted',
+  ]);
+  assert.deepEqual(rows.filter(r => r.checked).map(r => r.memo.id), ['checked', 'done', 'poll-voted']);
+  assert.equal(rows[0].total, 1);
+  assert.equal(rows[0].memo.createdAt, 10);
+  assert.deepEqual(orderedMemoRows(trip, me.id, 'private').map(r => r.memo.id), ['m2']);
+  assert.deepEqual(orderedMemoRows(trip, friend.id, 'private'), []);
+  assert.deepEqual(myOpenTaskRows(trip, me.id).map(r => r.memo.id), [
+    'poll-p1', 'older', 'mine', 'm2', 'shared', all.id,
+  ]);
+});
+
+test('only the stop adder gets a badge for pending confirmation and confirming removes it', () => {
+  const stop = { ...sampleTrip.items[0], addedBy: 'u2', confirmed: false, wasPending: true };
+  const badge = (uid: string, confirmed: boolean) =>
+    countMyOpenTasks(sampleTrip, uid, [], pendingTodos([{ ...stop, confirmed }]));
+  assert.equal(badge('u1', false), 0);
+  assert.equal(badge('u2', false), 1);
+  assert.equal(badge('u2', true), 0);
+});
+
+test('only the author can delete an unchecked public memo, even when the viewer organizes the trip', () => {
+  const memo = { ...sampleTrip.memos[0], createdBy: 'u2' };
+  assert.equal(canDeleteMemo(memo, 'u1', sampleTrip), false);
+  assert.equal(canDeleteMemo(memo, 'u2', sampleTrip), true);
+  assert.equal(canDeleteMemo({ ...memo, derived: true }, 'u2', sampleTrip), false);
+  assert.equal(canDeleteMemo({ ...memo, doneBy: ['u2'] }, 'u2', sampleTrip), false);
+  assert.equal(canDeleteMemo({ ...memo, ownerMode: 'some', ownerIds: ['u3'] }, 'u2', sampleTrip), false);
+  assert.equal(canDeleteMemo(memo, 'u2', { ...sampleTrip, status: 'locked' }), false);
+  assert.equal(canDeleteMemo(sampleTrip.memos[1], 'u1', sampleTrip), true);
+  assert.equal(canDeleteMemo(sampleTrip.memos[1], 'u2', sampleTrip), false);
 });
