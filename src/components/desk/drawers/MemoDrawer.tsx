@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlarmClock, Check, ChevronDown, Users, X } from 'lucide-react';
-import { VotePage, PollSync, pollStatusLabel } from './VotePage';
+import { VotePage, pollStatusLabel } from './VotePage';
 import { formatReminder, isReminderOverdue, reminderTimestamp } from '../../../utils/reminder';
-import { canDeleteMemo, canTick, orderedMemoRows, type MemoRow } from '../../../utils/todos';
+import { canDeleteMemo, canTick, isMemoSubmitKey, orderedMemoRows, type MemoRow } from '../../../utils/todos';
 import type { MemoItem } from '../../../types/trip';
 import type { DrawerProps } from '../DeskModuleDrawers';
 import { DeleteButton } from '../StopRow';
@@ -132,6 +132,7 @@ function MemoInput({ actions, scope, draft, update }: {
   actions: DrawerProps; scope: MemoItem['scope']; draft: Draft; update: (draft: Draft) => void;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const composing = useRef(false);
   const [menu, setMenu] = useState(false);
   const footer = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -146,7 +147,7 @@ function MemoInput({ actions, scope, draft, update }: {
   const members = actions.trip.members;
   const selected = members.filter(m => owners.includes(m.id));
   const submit = () => {
-    if (!text.trim()) return;
+    if (composing.current || !text.trim()) return;
     actions.onAddMemo(scope, text.trim(), {
       ownerMode: selected.length ? 'some' : 'all', ownerIds: selected.map(m => m.id),
     }, time || undefined);
@@ -154,10 +155,8 @@ function MemoInput({ actions, scope, draft, update }: {
     setMenu(false);
     input.current?.focus();
   };
-  const swipe = useSwipe(left => { if (left) submit(); });
   return (
     <footer ref={footer} className="relative shrink-0">
-      <p className="py-2 text-sm text-neutral-600">← 左滑添加</p>
       {menu && <div className="absolute bottom-14 right-0 z-10 max-h-[45dvh] w-48 overflow-y-auto rounded-xl bg-sand p-1 shadow-xl">
         {[{ id: '', name: '全部' }, ...members].map(({ id, name }) => {
           const chosen = id ? owners.includes(id) : !selected.length;
@@ -171,11 +170,19 @@ function MemoInput({ actions, scope, draft, update }: {
           </button>;
         })}
       </div>}
-      <div {...swipe} className="flex min-h-14 touch-pan-y items-center gap-1 border-t border-espresso/20">
-        <input ref={input} data-testid="memo-drawer-input" placeholder="添加事项…" value={text} maxLength={200}
-          onChange={e => update({ ...draft, text: e.target.value })} onFocus={() => setMenu(false)}
-          onKeyDown={e => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) submit(); }}
-          className="h-11 min-w-0 flex-1 bg-transparent outline-none placeholder:text-neutral-500" />
+      <div className="flex min-h-14 items-center gap-1 border-t border-espresso/20">
+        <form className="min-w-0 flex-1" onSubmit={e => { e.preventDefault(); submit(); }}>
+          <input ref={input} data-testid="memo-drawer-input" placeholder="添加事项…" value={text} maxLength={200}
+            enterKeyHint="done" onChange={e => update({ ...draft, text: e.target.value })} onFocus={() => setMenu(false)}
+            onCompositionStart={() => { composing.current = true; }}
+            onCompositionEnd={() => { composing.current = false; }}
+            onKeyDown={e => {
+              if (!isMemoSubmitKey(e.nativeEvent)) return;
+              e.preventDefault();
+              submit();
+            }}
+            className="h-11 w-full bg-transparent outline-none placeholder:text-neutral-500" />
+        </form>
         <label className="relative flex min-h-11 min-w-10 flex-col items-center justify-center rounded focus-within:ring-1">
           <AlarmClock size={20} />
           {time && <span className="text-xs tabular-nums">{formatReminder(time)}</span>}
@@ -241,7 +248,6 @@ export function MemoDrawer(actions: DrawerProps) {
         </div>
         {shell.closeButton}
       </header>
-      {scope === 'public' && <PollSync trip={trip} />}
       <div key={scope} className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain [scrollbar-width:thin]">
         <ul>
           {rows.map(row => <MemoLine key={row.memo.id} row={row} actions={actions}
@@ -249,6 +255,7 @@ export function MemoDrawer(actions: DrawerProps) {
         </ul>
         <div className="memo-rules flex-1" />
       </div>
+      <p className="shrink-0 py-2 text-sm text-neutral-600">← 左滑删除</p>
       {trip.status === 'active' && <MemoInput key={`input-${scope}`} actions={actions} scope={scope} draft={drafts[scope]}
         update={draft => setDrafts(prev => ({ ...prev, [scope]: draft }))} />}
     </section>

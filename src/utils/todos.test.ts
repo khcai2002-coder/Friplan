@@ -2,7 +2,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { itemDocToItem, itemFields } from '../firebase/itemData.ts';
 import type { Member, MemoItem } from '../types/trip';
-import { canTick, memoProgress, ownerIds, pendingConfirmation, pendingTodos, rememberPendingStops, toggleMemoForMember } from './todos.ts';
+import { canTick, isMemoSubmitKey, memoProgress, ownerIds, pendingConfirmation, pendingTodos, rememberPendingStops, toggleMemoForMember } from './todos.ts';
+
+test('memo Enter submits except when confirming an IME candidate', () => {
+  const enter = { key: 'Enter', keyCode: 13, isComposing: false };
+  assert.equal(isMemoSubmitKey(enter), true);
+  assert.equal(isMemoSubmitKey({ ...enter, key: 'Tab', keyCode: 9 }), false);
+  assert.equal(isMemoSubmitKey({ ...enter, isComposing: true }), false);
+  assert.equal(isMemoSubmitKey({ ...enter, keyCode: 229 }), false);
+});
 
 const members: Member[] = ['林', '木', '婷', '浩'].map(id => ({
   id, name: id, role: 'friend', avatarBg: '', mockEmail: '',

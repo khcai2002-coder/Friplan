@@ -25,7 +25,7 @@ import { categoryPage, categoryPages, normalizeCategory, stepCategoryPage, swipe
 import { CategorySticker } from './ItineraryIcons';
 import { getDestinationPreset } from '../data/destinations';
 import { Avatar, DeleteButton, stopAdder } from './desk/StopRow';
-import { StickerButton } from './NotebookDecor';
+import { NotebookPageHeader, StickerButton } from './NotebookDecor';
 
 function ModalBackdrop({
   title,
@@ -391,6 +391,8 @@ export function AddOrEditItemModal({
   initialDay = 1,
   initialPlace,
   onClose,
+  onBackToPlanner,
+  onCloseNotebook,
   onDeleteItem,
   onSaveDirect,
   onSubmitPoll,
@@ -402,6 +404,8 @@ export function AddOrEditItemModal({
   initialDay?: number;
   initialPlace?: PendingSearchPlace;
   onClose: () => void;
+  onBackToPlanner?: (day: number) => void;
+  onCloseNotebook: () => void;
   onDeleteItem?: () => void;
   onSaveDirect: (item: Omit<ItineraryItem, 'id' | 'createdBy'> & { id?: string }) => void;
   onSubmitPoll: (proposal: {
@@ -420,12 +424,13 @@ export function AddOrEditItemModal({
   }) => void;
 }) {
   const { destination } = trip;
-  const daysCount = Math.max(trip.daysCount, initialItem?.day ?? initialDay);
+  const openingDay = initialItem?.day ?? initialDay;
+  const daysCount = Math.max(trip.daysCount, openingDay);
   const firstStop = trip.items.find(item => !item.cancelled);
   const adder = initialItem ? stopAdder(trip, initialItem) : { member: currentMember, name: '我' };
   const dialog = React.useRef<HTMLDialogElement>(null);
   const [title, setTitle] = useState(initialItem?.title ?? initialPlace?.name ?? '');
-  const [day, setDay] = useState(initialItem?.day ?? initialDay);
+  const [day, setDay] = useState(openingDay);
   const [time, setTime] = useState(initialItem?.time ?? '');
   const [location, setLocation] = useState(initialItem?.location ?? (initialPlace?.address || initialPlace?.name || ''));
   const [category, setCategory] = useState<ItineraryItem['category']>(
@@ -545,11 +550,9 @@ export function AddOrEditItemModal({
       onClick={event => { if (event.target === event.currentTarget) onClose(); }}
       className="planner-notebook fixed inset-0 m-auto h-[94dvh] max-h-none w-[calc(100%-1rem)] max-w-lg overflow-visible backdrop:bg-black/35 sm:h-[90dvh]">
       <form onSubmit={handleSubmit} className="flex h-full flex-col">
-        <header className="relative flex min-h-16 shrink-0 items-center justify-center pt-[env(safe-area-inset-top)]">
-          <h2 className="text-xl font-bold">{heading}</h2>
-          <button type="button" aria-label="关闭弹窗" onClick={onClose}
-            className="absolute right-2 grid size-11 cursor-pointer place-items-center"><X /></button>
-        </header>
+        <NotebookPageHeader title={heading} closeLabel="关闭弹窗"
+          onBack={() => { onClose(); onBackToPlanner?.(openingDay); }}
+          onClose={() => { onClose(); onCloseNotebook(); }} />
         <div className="planner-fields flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain gap-2 pl-5 pr-3 sm:px-7">
           <div className="flex items-center gap-3">
             <select aria-label="天数" id="item-day" value={day} onChange={e => setDay(Number(e.target.value))}

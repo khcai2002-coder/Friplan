@@ -42,7 +42,6 @@ import {
 } from './components/TravelDeskWorkspace';
 import { PureSharePreview } from './components/PureSharePreview';
 import {
-  AddOrEditItemModal,
   AlbumNoticeModal,
   CreateTripModal,
   InviteJoinModal,
@@ -910,8 +909,21 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
             ...activeTrip,
             memos: [...deskMemos, ...pendingTodos(activeTrip.items, activeTrip.members)],
           }}
-          searchPreview={itemModalState.open ? itemModalState.initialPlace : undefined}
-          isEditingItem={showItemForm}
+          itemForm={showItemForm ? {
+            mode: itemModalState.mode,
+            initialItem: itemModalState.editingItem,
+            initialPlace: itemModalState.initialPlace,
+            initialDay: itemModalState.initialDay,
+            onClose: () => setItemModalState(s => ({ ...s, open: false })),
+            onDeleteItem: editingItem && !editingItem.fromPollId && canEditItem ? () => {
+              setItemModalState(s => ({ ...s, open: false }));
+              handleDeleteItem(editingItem.id);
+            } : undefined,
+            onSaveDirect: editingItem?.fromPollId
+              ? payload => handlePollChange(editingItem, { ...payload, kind: 'edit' })
+              : handleSaveDirectItem,
+            onSubmitPoll: handleSubmitPollProposal,
+          } : undefined}
           role={role}
           currentMember={currentMember}
           onBackToTrips={() => setScreen(isRealMode ? 'TRIPS' : 'P1')}
@@ -976,26 +988,6 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           tripTitle={activeTrip.title}
           onClose={() => setShowLockConfirm(false)}
           onConfirm={handleConfirmLockTrip}
-        />
-      )}
-
-      {showItemForm && (
-        <AddOrEditItemModal
-          mode={itemModalState.mode}
-          trip={activeTrip}
-          currentMember={currentMember}
-          initialItem={itemModalState.editingItem}
-          initialPlace={itemModalState.initialPlace}
-          initialDay={itemModalState.initialDay}
-          onClose={() => setItemModalState((s) => ({ ...s, open: false }))}
-          onDeleteItem={editingItem && !editingItem.fromPollId && canEditItem ? () => {
-            setItemModalState(s => ({ ...s, open: false }));
-            handleDeleteItem(editingItem.id);
-          } : undefined}
-          onSaveDirect={editingItem?.fromPollId
-            ? payload => handlePollChange(editingItem, { ...payload, kind: 'edit' })
-            : handleSaveDirectItem}
-          onSubmitPoll={handleSubmitPollProposal}
         />
       )}
 

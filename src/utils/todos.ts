@@ -53,6 +53,10 @@ export function isPublicMemoFullyDone(memo: MemoItem, members: Member[]) {
   return memo.scope === 'private' ? !!memo.completed : memoProgress(memo, members).complete;
 }
 
+export function isMemoSubmitKey(event: Pick<KeyboardEvent, 'key' | 'isComposing' | 'keyCode'>) {
+  return event.key === 'Enter' && !event.isComposing && event.keyCode !== 229;
+}
+
 export function canDeleteMemo(memo: MemoItem, uid: string, trip: Pick<Trip, 'members' | 'status'>) {
   if (memo.derived || isMemoTickedByMember(memo, uid)) return false;
   if (memo.scope === 'private') return memo.ownerId === uid;
