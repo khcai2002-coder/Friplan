@@ -8,6 +8,7 @@ import { groupCosts } from './money.ts';
 import { buildAdoptedItem, presentPoll } from './polls.ts';
 import { buildPublicShare } from './publicShare.ts';
 import { buildRestoredItemFields, buildRevivedPoll, isShelved, shelfGroups, visibleItems } from './shelf.ts';
+import { adjacentPage, restoreDay, restoreLabel, shelfSections } from './shelfUi.ts';
 import { pendingTodos } from './todos.ts';
 import { dayPrimaryChanges, getMapDisplayItems, getPlannerDays, getTimelineProgress, nextCompletion, plannerRows, routeStops } from './tripRules.ts';
 
@@ -32,6 +33,39 @@ const cancelled = { ...poll, changes: [cancel, edit] };
 const outside = { ...poll, id: 'later', changes: [edit] };
 const expired = presentPoll({ ...poll, id: 'old', votes: {} }, 86400010);
 const rejected = presentPoll({ ...poll, votes: { a: { choice: 'no', votedAt: 10 } }, time: '9:00' }, 11);
+
+test('only a populated shelf extends navigation past the last day', () => {
+  assert.equal(adjacentPage(2, 2, false, 1), null);
+  assert.equal(adjacentPage(2, 2, true, 1), 'shelf');
+  assert.equal(adjacentPage('shelf', 2, true, 1), null);
+  assert.equal(adjacentPage('shelf', 2, true, -1), 2);
+  assert.equal(adjacentPage(1, 1, true, -1), 'all');
+});
+
+test('shelf pages omit empty sections and choose the correct day and save action', () => {
+  assert.deepEqual(shelfSections(trip), []);
+  const sections = shelfSections({ ...trip, items: [{ ...item, shelved: true }], polls: [cancelled, expired, outside] });
+  assert.deepEqual(sections.map(s => s.heading), ['已删除', '投票没通过', '通过后取消', '不在日期内']);
+  assert.deepEqual(sections.map(s => restoreLabel(s.entries[0].group)), ['恢复计划', '重新投票', '恢复计划', '恢复计划']);
+  assert.deepEqual([0, 1, 2, 3, 1.5].map(day => restoreDay(day, 2)), [1, 1, 2, 1, 1]);
+});
+
+test('restore edits category and pending details without moving the place', () => {
+  const t = { ...trip, items: [{ ...item, shelved: true, pendingNote: 'Call' }], polls: [cancelled] };
+  const { deleted, cancelledAfterVote } = shelfGroups(t);
+  for (const entry of [deleted[0], cancelledAfterVote[0]]) {
+    const restored = buildRestoredItemFields(entry, {
+      day: 2, category: '交通', confirmed: false, pendingNote: 'Book', location: 'Changed', costAmount: 15,
+    }, 'b', 2);
+    const doc = itemToDocData(restored, 'b');
+    assert.equal(doc.category, '交通');
+    assert.equal(doc.pendingNote, 'Book');
+    assert.equal(doc.pending, true);
+    assert.equal(doc.location, entry.item.location);
+    assert.equal(doc.costAmount, 15);
+    assert.equal(buildRestoredItemFields(entry, { confirmed: true }, 'b').pendingNote, undefined);
+  }
+});
 
 test('four exclusive groups use latest changes, day then time, and original attribution', () => {
   assert.deepEqual(shelfGroups(trip), { deleted: [], voteFailed: [], cancelledAfterVote: [], outOfRange: [] });

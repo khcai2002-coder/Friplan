@@ -29,11 +29,11 @@ export const shelveItem = (tripId: string, id: string) => updateDoc(doc(items(tr
 
 export function restoreItem(trip: Trip, entry: StopEntry, edits: RestoreEdits, uid: string) {
   if (entry.item.fromPollId) throw new Error('Expected ordinary stop');
-  const { id, day, time, title, description, costName, costAmount, currency } =
-    buildRestoredItemFields(entry, edits, uid, trip.daysCount);
-  return updateDoc(doc(items(trip.id), id), {
+  const item = buildRestoredItemFields(entry, edits, uid, trip.daysCount);
+  const { day, time, title, description, costName, costAmount, currency, category, pending, pendingNote } = itemFields(item);
+  return updateDoc(doc(items(trip.id), item.id), {
     ...dayMoveFields(day, entry.item.day), time, title, description, costName, costAmount, currency,
-    addedBy: uid, shelved: false,
+    category, pending, pendingNote: pendingNote ?? deleteField(), addedBy: uid, shelved: false,
   });
 }
 

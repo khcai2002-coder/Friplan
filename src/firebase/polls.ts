@@ -33,8 +33,13 @@ export async function revivePoll(trip: Trip, poll: Poll, author: Author) {
   const created = await createOnce(doc(polls(trip.id), revived.id), {
     ...pollToDocData(revived, author, trip.members), createdAt: serverTimestamp(),
   });
-  if (created) await castVote(trip.id, revived.id, author.id, 'yes');
-  return created;
+  if (!created) return false;
+  try {
+    await castVote(trip.id, revived.id, author.id, 'yes');
+    return true;
+  } catch {
+    return 'auto-vote-failed' as const;
+  }
 }
 
 export function castVote(tripId: string, pollId: string, uid: string, choice: PollVote['choice']) {

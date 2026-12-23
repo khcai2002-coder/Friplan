@@ -1,3 +1,5 @@
+import type { PlannerShelf } from './PlannerNavigation';
+import type { ShelfEntry } from '../../utils/shelf';
 import React, { useLayoutEffect, useRef } from 'react';
 import { cornerTransform } from '../../utils/desk';
 import { X } from 'lucide-react';
@@ -12,6 +14,9 @@ export type DeskDrawerType = 'boarding' | 'receipt' | 'memo' | 'planner' | null;
 export type MemoTarget = { kind: 'pending' | 'poll'; id: string };
 
 interface DeskModuleDrawersProps {
+  shelf: PlannerShelf;
+  onRestore: (entry: ShelfEntry) => void;
+  toast: string | null;
   activeDrawer: DeskDrawerType;
   availableDays: number[];
   trip: Trip;
@@ -159,6 +164,9 @@ export function DeskModuleDrawers(props: DeskModuleDrawersProps) {
       onClick={event => { if (event.target === event.currentTarget) shrink(); }}
     >
       {content}
+      {activeDrawer === 'planner' && props.toast && (
+        <div role="status" className="pointer-events-none absolute bottom-6 rounded-2xl bg-espresso px-4 py-2 text-sm text-white">{props.toast}</div>
+      )}
     </dialog>
   );
 

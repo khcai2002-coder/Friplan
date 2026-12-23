@@ -57,7 +57,7 @@ export function shelfGroups(trip: Pick<Trip, 'items' | 'polls' | 'daysCount' | '
 }
 
 export type RestoreEdits = Partial<Pick<ItineraryItem,
-  'day' | 'time' | 'title' | 'description' | 'costName' | 'costAmount' | 'currency' | 'location' | 'lat' | 'lng'>>;
+  'day' | 'time' | 'title' | 'description' | 'costName' | 'costAmount' | 'currency' | 'category' | 'confirmed' | 'pendingNote' | 'location' | 'lat' | 'lng'>>;
 
 export function buildRestoredItemFields({ item }: StopEntry, edits: RestoreEdits, restorerUid: string, daysCount = Infinity): ItineraryItem {
   const day = edits.day ?? item.day;
@@ -68,12 +68,17 @@ export function buildRestoredItemFields({ item }: StopEntry, edits: RestoreEdits
     costAmount: edits.costAmount ?? item.costAmount, currency: edits.currency ?? item.currency,
     addedBy: restorerUid, createdBy: '', shelved: false,
   };
+  const confirmed = edits.confirmed ?? item.confirmed;
+  const details = {
+    ...fields, category: edits.category ?? item.category, confirmed,
+    pendingNote: confirmed === false ? ('pendingNote' in edits ? edits.pendingNote : item.pendingNote) : undefined,
+  };
   if (!item.fromPollId) {
-    return { ...item, ...fields, ...(day !== item.day && { isDayPrimary: false }) };
+    return { ...item, ...details, ...(day !== item.day && { isDayPrimary: false }) };
   }
   return {
-    ...fields, id: `restored-${item.fromPollId}`, restoredFrom: `poll-${item.fromPollId}`,
-    location: item.location, lat: item.lat, lng: item.lng, category: item.category, confirmed: item.confirmed,
+    ...details, id: `restored-${item.fromPollId}`, restoredFrom: `poll-${item.fromPollId}`,
+    location: item.location, lat: item.lat, lng: item.lng,
   };
 }
 

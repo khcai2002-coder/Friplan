@@ -1,13 +1,21 @@
 import { useRef, type HTMLAttributes } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { adjacentPlannerDay } from '../../utils/desk';
+import { adjacentPage, type ShelfSections } from '../../utils/shelfUi';
 
-export function usePlannerNavigation(day: number | 'all', availableDays: number[], onChange: (day: number | 'all') => void) {
-  const lastDay = availableDays.length;
+export interface PlannerShelf {
+  sections: ShelfSections;
+  open: boolean;
+  setOpen: (open: boolean) => void;
+}
+
+export function usePlannerNavigation(day: number | 'all', availableDays: number[], onChange: (day: number | 'all') => void, shelf: PlannerShelf) {
+  const adjacent = (step: -1 | 1) => adjacentPage(shelf.open ? 'shelf' : day,
+    availableDays.length, shelf.sections.length > 0, step);
   const start = useRef<{ id: number; x: number; y: number } | null>(null);
   const swiped = useRef(false);
   function flip(step: -1 | 1) {
-    const next = adjacentPlannerDay(day, lastDay, step);
+    const next = adjacent(step);
+    if (next === 'shelf') return shelf.setOpen(true);
     if (next !== null) onChange(next);
   }
   const gestures: HTMLAttributes<HTMLElement> = {
@@ -40,15 +48,17 @@ export function usePlannerNavigation(day: number | 'all', availableDays: number[
   };
   function arrow(step: -1 | 1, small = false) {
     const previous = step < 0;
+    const next = adjacent(step);
+    const label = next === 'shelf' ? '搁置的计划' : next === 'all' ? '全部' : previous ? '前一天' : '后一天';
     const Icon = previous ? ChevronLeft : ChevronRight;
     return (
-      <button type="button" aria-label={previous ? day === 1 ? '全部' : '前一天' : '后一天'}
+      <button type="button" aria-label={label}
         data-testid={`${small ? 'corner' : 'notebook'}-${previous ? 'prev' : 'next'}-day`}
-        disabled={adjacentPlannerDay(day, lastDay, step) === null} onClick={() => flip(step)}
+        disabled={next === null} onClick={() => flip(step)}
         className={`grid shrink-0 place-items-center rounded-full enabled:cursor-pointer enabled:hover:bg-black/5 disabled:opacity-25 ${small ? 'size-7 lg:size-10' : 'size-11'}`}>
         <Icon size={small ? 17 : 26} strokeWidth={1.7} />
       </button>
     );
   }
-  return { gestures, arrow, days: day === 'all' ? availableDays : [day] };
+  return { gestures, arrow, days: shelf.open ? [] : day === 'all' ? availableDays : [day] };
 }
