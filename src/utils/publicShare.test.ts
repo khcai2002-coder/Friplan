@@ -1,7 +1,22 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Trip } from '../types/trip';
-import { buildPublicShare } from './publicShare.ts';
+import { buildPublicShare, canShareItinerary, parseShareHash } from './publicShare.ts';
+
+test('finished trips restrict sharing to the organizer', () => {
+  for (const role of ['friend', 'organizer'] as const) {
+    assert.equal(canShareItinerary({ isHistory: false }, role), true);
+    assert.equal(canShareItinerary({ isHistory: true }, role), role === 'organizer');
+    assert.equal(canShareItinerary({ isHistory: true, deleting: true }, role), false);
+  }
+});
+
+test('share URLs identify a single published itinerary and leave join links alone', () => {
+  assert.equal(parseShareHash('#/share/aB-12_c'), 'aB-12_c');
+  for (const hash of ['#/share/', '#/join/aB-12_c', '#/share/a/b', '#/share/a%2Fb']) {
+    assert.equal(parseShareHash(hash), undefined);
+  }
+});
 
 test('public snapshot contains only the exact itinerary fields', () => {
   const header = {

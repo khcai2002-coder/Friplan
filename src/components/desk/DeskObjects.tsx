@@ -1,12 +1,13 @@
-import { Fragment, useRef } from 'react';
-import { Paperclip, Plane, Plus, Square } from 'lucide-react';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import { Paperclip, Square } from 'lucide-react';
 import type { Member, MemoItem, Trip } from '../../types/trip';
 import { bottomCards, plannerDayLabel } from '../../utils/desk';
 import { usePlannerNavigation, type PlannerShelf } from './PlannerNavigation';
 import {
   formatCurrencyAmount, getReceiptPage, myOpenTaskRows, plannerRows, receiptLabel, taskBadgeText,
 } from '../../utils/tripRules';
-import { generateBarcodeBars, getTicketCountryMeta } from '../../utils/tripTicketMeta';
+import { ticketSize } from '../../utils/ticketLayout';
+import { TicketCard, TicketPaper, ticketStyle } from './boardingPass/TicketCard';
 import type { DeskDrawerType } from './DeskModuleDrawers';
 
 interface DeskObjectsProps {
@@ -30,30 +31,15 @@ const scroll = 'min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain [sc
 const preview = `desk-preview flex-1 ${scroll}`;
 
 function tripDetails({ trip, mapDayFilter, currentMember, onToggleMemo }: DeskObjectsProps) {
-  const meta = getTicketCountryMeta(trip.destination);
   const rows = myOpenTaskRows(trip, currentMember.id);
   const openTasks = rows.length;
   const { items, totals } = getReceiptPage(trip.items, mapDayFilter, trip.members.length);
   return {
-    boarding: (
-      <>
-        <svg aria-hidden viewBox="0 0 16 60" preserveAspectRatio="none"
-          className="absolute inset-y-2 right-1.5 h-[calc(100%-16px)] w-4 lg:w-8 border-l border-dashed border-espresso/40 pl-1 lg:pl-2">
-          {generateBarcodeBars(trip.id, 60).map(bar => (
-            <rect key={bar.x} x="0" y={bar.x} width="16" height={bar.width} fill="currentColor" />
-          ))}
-        </svg>
-        <span className={`${scroll} max-lg:hidden mt-auto pt-1 font-semibold leading-5 lg:text-base lg:leading-7`}>
-          <span className="block truncate">{meta.country}{meta.city && ` · ${meta.city}`}</span>
-          <span className="hidden lg:block text-xs">{trip.startDate} — {trip.endDate}</span>
-        </span>
-      </>
-    ),
     memo: (
       <>
         <Paperclip aria-hidden className="absolute -top-3 left-1 lg:-top-2 lg:left-2 size-5 lg:size-7 -rotate-45" />
         {openTasks > 0 && (
-          <span className="absolute z-10 top-1.5 left-14 lg:left-auto lg:-top-2 lg:-right-1 min-w-5 rounded-full bg-red-700 px-1 text-xs leading-5 font-bold text-white">
+          <span className="absolute z-10 -top-1.5 sm:top-1.5 left-14 lg:left-auto lg:-top-2 lg:-right-1 min-w-5 rounded-full bg-red-700 px-1 text-xs leading-5 font-bold text-white">
             <span aria-hidden>{taskBadgeText(openTasks)}</span>
             <span className="sr-only">{openTasks} 件待办</span>
           </span>
@@ -151,28 +137,30 @@ function PlannerCard({ shelf, trip, desktop, availableDays, mapDayFilter, active
   );
 }
 
-export function DeskObjects(props: DeskObjectsProps | { desktop: boolean; onCreate: () => void }) {
+export function DeskObjects(props: DeskObjectsProps | { desktop: boolean; onCreate: () => void; activeDrawer: DeskDrawerType }) {
   const { desktop } = props;
   const empty = 'onCreate' in props;
   const hidden = !empty && props.hidden;
   const scrolled = useRef(false);
   const details = empty ? {
-    boarding: <span lang="en" className="max-lg:hidden mt-auto leading-7">Add trip</span>,
     memo: '暂无待办',
     receipt: '暂无预算',
   } : tripDetails(props);
   const scope = empty || props.mapDayFilter === 'all' ? '全部' : `Day ${props.mapDayFilter}`;
+  const [wide] = useState(() => window.matchMedia('(min-width: 720px)'));
+  const [size, setSize] = useState(() => ticketSize(wide.matches ? 344 : 280));
+  useEffect(() => {
+    const resize = () => setSize(ticketSize(wide.matches ? 344 : 280));
+    wide.addEventListener('change', resize);
+    return () => wide.removeEventListener('change', resize);
+  }, [wide]);
   const objects = [
     {
-      id: 'boarding', label: empty ? '新增行程' : props.trip.title, icon: empty ? Plus : Plane,
-      position: 'left-0 top-0 lg:left-6', paper: 'ticket-card rounded-xl pr-7 lg:pr-12',
-    },
-    {
-      id: 'memo', label: '备忘录', icon: null,
+      id: 'memo', label: '备忘录',
       position: 'right-0 top-0 lg:right-6', paper: 'memo-sticky-paper memo-curled-corner rounded-sm',
     },
-    { id: 'planner', label: '日程', icon: null, ...bottomCards.planner },
-    { id: 'receipt', label: empty || !desktop ? '预算' : `预算 · ${scope}`, icon: null, ...bottomCards.receipt },
+    { id: 'planner', label: '日程', ...bottomCards.planner },
+    { id: 'receipt', label: empty || !desktop ? '预算' : `预算 · ${scope}`, ...bottomCards.receipt },
   ] as const;
 
   return (
@@ -182,7 +170,16 @@ export function DeskObjects(props: DeskObjectsProps | { desktop: boolean; onCrea
       onScrollCapture={() => { scrolled.current = true; }}
       onClickCapture={event => { if (scrolled.current && event.detail) event.stopPropagation(); }}
       className={`desk-deck absolute inset-x-0 top-[68px] bottom-0 lg:inset-y-6 pointer-events-none ${hidden ? 'invisible' : ''}`}>
-      {objects.map(({ id, label, icon: Icon, position, paper }) => id === 'planner' && !empty ? (
+      <button type="button" id="desk-card-boarding" aria-haspopup="dialog"
+        aria-label={empty ? '新增行程 / Add trip' : '登机牌 · ' + props.trip.title}
+        data-testid={desktop ? 'desk-object-boarding' : 'mobile-edge-boarding'}
+        onClick={empty ? props.onCreate : () => props.onOpen('boarding')}
+        className={'tk-ui tk-pass pointer-events-auto' + (props.activeDrawer === 'boarding' ? ' opacity-0' : '')}
+        style={ticketStyle(size)}>
+        {empty ? <><TicketPaper /><span className="tk-solo">＋ 添加</span></>
+          : <TicketCard trip={props.trip} memberId={props.currentMember.id} unit={size.u} />}
+      </button>
+      {objects.map(({ id, label, position, paper }) => id === 'planner' && !empty ? (
         <PlannerCard key={id} {...props} />
       ) : id === 'memo' && !empty ? (
         <div key={id} id="desk-card-memo" data-testid={desktop ? 'desk-object-memo' : 'mobile-edge-memo'}
@@ -192,15 +189,12 @@ export function DeskObjects(props: DeskObjectsProps | { desktop: boolean; onCrea
           {details.memo}
         </div>
       ) : (
-        <button key={id} type="button" id={`desk-card-${id}`} aria-haspopup={!empty || id === 'boarding' ? 'dialog' : undefined}
-          aria-label={id === 'boarding' ? empty ? '新增行程 / Add trip' : '登机牌 · ' + label : undefined}
-          disabled={empty && id !== 'boarding'}
+        <button key={id} type="button" id={`desk-card-${id}`} aria-haspopup={!empty ? 'dialog' : undefined} disabled={empty}
           data-testid={`${desktop ? 'desk-object' : 'mobile-edge'}-${id}`}
-          onClick={empty ? (id === 'boarding' ? props.onCreate : undefined) : () => props.onOpen(id)}
+          onClick={empty ? undefined : () => props.onOpen(id)}
           className={`${card} ${position} ${paper} enabled:cursor-pointer focus-visible:-outline-offset-2 ${!empty && props.activeDrawer === id ? 'opacity-0' : ''}`}>
           <span className={heading}>
-            {Icon && <Icon aria-hidden className="max-lg:hidden size-4 shrink-0 text-terracotta-dark" />}
-            <span className="truncate">{!desktop && id === 'boarding' && !empty ? '登机牌' : label}</span>
+            <span className="truncate">{label}</span>
           </span>
           {id === 'planner' ? '暂无日程' : details[id]}
         </button>

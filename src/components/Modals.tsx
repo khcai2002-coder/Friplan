@@ -5,9 +5,7 @@ import { LocationPicker, MapSearch, type PendingSearchPlace } from './desk/LiveM
 import { stopFields } from '../search/providers';
 import { isRealMode } from '../firebase/config';
 import { createSearchClient, readSearchConfig } from '../search/client';
-import { DestinationFields } from './DestinationFields';
-import { formatDestination, splitDestination } from '../utils/tripTicketMeta';
-import { validateTripDates } from '../utils/tripDates';
+import { splitDestination } from '../utils/tripTicketMeta';
 import { parseCents } from '../utils/money';
 import { listCurrencies, prioritizeCurrencies, searchCurrencies } from '../utils/currencies';
 import React, { useEffect, useState } from 'react';
@@ -18,7 +16,6 @@ import {
   Search,
   ExternalLink,
   FolderOpen,
-  Link2,
   Lock,
   X,
 } from 'lucide-react';
@@ -71,181 +68,6 @@ function ModalBackdrop({
         <div className="p-5 overflow-y-auto">{children}</div>
       </div>
     </div>
-  );
-}
-
-export function CreateTripModal({
-  creating,
-  onClose,
-  onCreate,
-}: {
-  creating: boolean;
-  onClose: () => void;
-  onCreate: (input: {
-    title: string;
-    destination: string;
-    startDate: string;
-    endDate: string;
-    daysCount: number;
-  }) => void;
-}) {
-  const [title, setTitle] = useState('');
-  const [destination, setDestination] = useState({ country: '', city: '' });
-  const [startDate, setStartDate] = useState('2027-03-10');
-  const [endDate, setEndDate] = useState('2027-03-13');
-  const [error, setError] = useState('');
-
-  const dates = validateTripDates(startDate, endDate);
-
-  const handleStartDateChange = (nextStart: string) => {
-    setStartDate(nextStart);
-    setError('');
-  };
-
-  const handleEndDateChange = (nextEnd: string) => {
-    setEndDate(nextEnd);
-    setError('');
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim() || !destination.country) {
-      setError('请填写行程名称和目的地');
-      return;
-    }
-    if (!dates.ok) return;
-    onCreate({
-      title: title.trim(),
-      destination: formatDestination(destination),
-      startDate,
-      endDate,
-      daysCount: dates.days,
-    });
-  };
-
-  return (
-    <ModalBackdrop title="新建一本结伴旅行手账" onClose={onClose}>
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label
-            htmlFor="new-trip-title"
-            className="block text-xs font-semibold text-[#3B2E2A] mb-1.5"
-          >
-            行程标题 *
-          </label>
-          <input
-            id="new-trip-title"
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="例如：清迈慢生活与周末市集"
-            className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/20 text-sm text-[#3B2E2A] focus:outline-none focus:border-[#C85A32]"
-          />
-        </div>
-
-        <DestinationFields value={destination} onChange={setDestination} />
-
-        <div className="space-y-1.5">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label
-                htmlFor="new-trip-date"
-                className="block text-xs font-semibold text-[#3B2E2A] mb-1.5"
-              >
-                出发日期
-              </label>
-              <input
-                id="new-trip-date"
-                type="date"
-                value={startDate}
-                onChange={(e) => handleStartDateChange(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/20 text-sm font-mono text-[#3B2E2A] focus:outline-none focus:border-[#C85A32]"
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="new-trip-end-date"
-                className="block text-xs font-semibold text-[#3B2E2A] mb-1.5"
-              >
-                返回日期
-              </label>
-              <input
-                id="new-trip-end-date"
-                type="date"
-                value={endDate}
-                onChange={(e) => handleEndDateChange(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-xl bg-[#FAF5EB] border border-[#3B2E2A]/20 text-sm font-mono text-[#3B2E2A] focus:outline-none focus:border-[#C85A32]"
-              />
-            </div>
-          </div>
-
-          {dates.ok === false ? (
-            <p role="alert" className="text-xs text-[#8F3524]">{dates.error}</p>
-          ) : (
-            <p className="text-[11px] text-[#6E5D57] font-mono tabular-nums">
-              将自动生成共 <strong className="text-[#C85A32]">{dates.days}</strong> 天行程（{startDate} ~ {endDate}）
-            </p>
-          )}
-        </div>
-
-        {error && <p className="text-xs text-[#8F3524] font-medium">{error}</p>}
-
-        <div className="pt-2 flex gap-2.5">
-          <StickerButton type="submit" disabled={creating || !dates.ok} variant="primary" size="md" className="flex-1">
-            {creating ? '创建中…' : '创建并进入手账'}
-          </StickerButton>
-          <StickerButton
-            type="button"
-            variant="neutral"
-            size="md"
-            onClick={onClose}
-          >
-            取消
-          </StickerButton>
-        </div>
-      </form>
-    </ModalBackdrop>
-  );
-}
-
-export function InviteJoinModal({
-  onClose,
-  onConfirmJoin,
-}: {
-  onClose: () => void;
-  onConfirmJoin: () => void;
-}) {
-  return (
-    <ModalBackdrop title="通过熟人邀请链接加入预览" onClose={onClose}>
-      <div className="space-y-4">
-        <div className="rounded-2xl bg-[#FAF5EB] border border-dashed border-[#C85A32]/40 p-4 space-y-2">
-          <p className="text-xs font-semibold text-[#C85A32] inline-flex items-center gap-1.5">
-            <Link2 className="w-4 h-4" />
-            收到来自「阿木」的行程邀请
-          </p>
-          <h3 className="font-serif text-lg font-bold text-[#3B2E2A]">
-            里斯本暖阳与电车之行（4天）
-          </h3>
-          <p className="text-xs text-[#6E5D57] leading-relaxed">
-            仅持有专属邀请链接的受邀旅伴可加入。加入后你将以「同行朋友」身份参与行程添加、24小时投票与行前备忘协作。
-          </p>
-        </div>
-
-        <div className="flex gap-2.5">
-          <StickerButton
-            variant="primary"
-            size="md"
-            className="flex-1"
-            onClick={onConfirmJoin}
-          >
-            以同行朋友身份加入并进入
-          </StickerButton>
-          <StickerButton variant="neutral" size="md" onClick={onClose}>
-            稍后
-          </StickerButton>
-        </div>
-      </div>
-    </ModalBackdrop>
   );
 }
 
