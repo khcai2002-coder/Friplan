@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
-import { ChevronDown, ChevronUp, Plus, X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
+import { ticketHint } from '../../../utils/gestureHints';
 import { isRealMode } from '../../../firebase/config';
 import { historyOrder, ticketModel, ticketOrder } from '../../../utils/ticket';
 import { paperHeight, ticketLayout, ticketOffset } from '../../../utils/ticketLayout';
@@ -46,7 +47,8 @@ export function TicketStack(props: BoardingProps) {
   const front = list[index];
   const live = front && actions?.trip.id === front.id ? actions : undefined;
   const model = front && ticketModel(front, me.id);
-  const aw = front ? ticketActions(front, me.id).width : 0;
+  const available = front && ticketActions(front, me.id);
+  const aw = available?.width ?? 0;
   const overlay = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
   const cancelEdit = useRef<() => void>(null);
@@ -64,7 +66,6 @@ export function TicketStack(props: BoardingProps) {
   // The extra tools need two 44px rows on a short screen.
   const layout = n > 1 && size.height - natural.controlsY < 90
     ? ticketLayout(size.width, size.height, n, history, 96) : natural;
-  const compact = n > 1 && size.height - layout.controlsY < 126;
   const controlsTop = n ? layout.controlsY : size.height * .45 + layout.addHeight + 8;
   const h = editing && formHeight ? paperHeight(layout.w, formHeight) : layout.hf;
   const top = Math.max(64, (size.height - h) / 2);
@@ -169,7 +170,7 @@ export function TicketStack(props: BoardingProps) {
   const editStyle = { height: h, transform: `translateY(${top}px)`, zIndex: 30 };
   const form = editing && <TicketForm {...props} ref={cancelEdit} actions={editing === 'new' ? undefined : live}
     width={layout.w} onHeight={setFormHeight} onFinish={() => { setEditing(null); closeButton.current?.focus(); }} />;
-  const hint = history ? '点击查看旅程' : model?.isOrganizer ? '点击进入 · 左滑编辑或删除' : '点击进入 · 左滑编辑';
+  const hint = ticketHint(n, history, available);
   return <dialog ref={overlay} className={'tk-ui tk-overlay' + (editing ? ' tk-edit' : '')}
     data-testid="desk-drawer-boarding" aria-label={history ? '历史旅程' : '登机牌'}
     onCancel={e => { e.preventDefault(); close(); }}
@@ -231,13 +232,13 @@ export function TicketStack(props: BoardingProps) {
         </>}
       </div>}
     </div>
-    {!editing && <div className={'tk-controls' + (compact ? ' tk-compact' : '')} inert={deleting} style={{ top: controlsTop }}>
-      {n > 1 && <div className="tk-position">
-        <button type="button" aria-label="上一张" className="tk-icon" onClick={() => go(1)}><ChevronUp /></button>
-        <span aria-live="polite">{index + 1} / {n}</span>
-        <button type="button" aria-label="下一张" className="tk-icon" onClick={() => go(-1)}><ChevronDown /></button>
+    {!editing && <div className="tk-controls" inert={deleting} style={{ top: controlsTop }}>
+      {n > 1 && <div className="sr-only">
+        <button type="button" tabIndex={-1} disabled={blocked} onClick={() => go(1)}>上一张</button>
+        <span aria-live="polite" aria-atomic="true">第 {index + 1} 张，共 {n} 张</span>
+        <button type="button" tabIndex={-1} disabled={blocked} onClick={() => go(-1)}>下一张</button>
       </div>}
-      {loading ? <span>正在读取行程…</span> : n ? <span>{n > 1 && '上下滑切换 · '}{hint}</span>
+      {loading ? <span>正在读取行程…</span> : n ? !blocked && live && <span>{hint}</span>
         : history && <span>暂无历史旅程</span>}
       <Secondary actions={live} organizer={!!model?.isOrganizer} onClose={() => onChoose(front.id)} />
       <small>版本 {__BUILD_SHA__}</small>

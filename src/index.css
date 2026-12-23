@@ -170,6 +170,25 @@
 }
 
 /* Warm butter-cream sticky memo pad with subtle curled bottom-right corner */
+/* Use the space around the centered paper without reducing its scroll area. */
+.desk-panel:has(> .desk-gesture-hint) {
+  bottom: max(0px, min(32px, 8dvh) - 4dvh);
+}
+
+.desk-gesture-hint {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: none;
+  white-space: nowrap;
+  padding: 0 8px;
+  border-radius: 12px;
+  color: #fff6e6;
+  background: #3a2a1cd9;
+  font: min(14px, 4vw, 4dvh)/1.45 var(--font-sans);
+}
+
 .memo-sticky-paper {
   --sheet: #fff5b9;
   --bottom: #f6e58c;
