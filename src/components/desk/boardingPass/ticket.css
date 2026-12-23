@@ -146,6 +146,7 @@
   padding: 0 calc(var(--u) * 12px) 0 calc(var(--u) * 16px);
 }
 .tk-main .desk-gesture-hint {
+  pointer-events: none;
   position: absolute;
   z-index: 2;
   bottom: calc(var(--u) * 13px);
