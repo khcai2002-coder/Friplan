@@ -1,0 +1,102 @@
+import type { Member, Trip, UserRole } from '../types/trip';
+import { shelfGroups } from './shelf.ts';
+import {
+  calculateTripDaysInclusive, canDeleteTrip, canLeaveTrip, canRemoveMember, editable, isHistoryTrip,
+} from './tripRules.ts';
+import { formatBoardingPassDate, getTicketCountryMeta } from './tripTicketMeta.ts';
+
+export const dayCountOf = calculateTripDaysInclusive;
+
+function finished(trip: Trip) {
+  return trip.isHistory || isHistoryTrip(trip);
+}
+
+// Firestore member ids are UIDs. Demo additions retain their source key under a new local id.
+export function companionKey(person: Pick<Member, 'id' | 'name'>) {
+  return person.id?.replace(/^demo\//, '') || person.name.trim();
+}
+
+export function ticketMember(trip: Trip, memberId: string) {
+  const key = companionKey({ id: memberId, name: '' });
+  return trip.members.find(m => companionKey(m) === key);
+}
+
+export function ticketModel(trip: Trip, memberId: string) {
+  const { country, city } = getTicketCountryMeta(trip.destination);
+  const organizer = trip.members.find(m => m.role === 'organizer');
+  const others = trip.members.filter(m => m !== organizer)
+    .sort((a, b) => (a.joinedAt ?? Number.MAX_SAFE_INTEGER) - (b.joinedAt ?? Number.MAX_SAFE_INTEGER));
+  const avatars = organizer ? [organizer, ...others.slice(0, 3)] : others.slice(0, 4);
+  const isHistory = finished(trip);
+  return {
+    country, city,
+    dateStart: formatBoardingPassDate(trip.startDate).monthDay.replace('/', '.'),
+    dateEnd: formatBoardingPassDate(trip.endDate).monthDay.replace('/', '.'),
+    days: dayCountOf(trip.startDate, trip.endDate),
+    title: trip.title.trim() || (city || country) + '之旅',
+    avatars, more: trip.members.length - avatars.length, organizer,
+    isOrganizer: ticketMember(trip, memberId)?.role === 'organizer', isHistory, done: isHistory,
+  };
+}
+
+function newestReturn(a: Trip, b: Trip) {
+  return b.endDate.localeCompare(a.endDate);
+}
+
+export function ticketOrder(trips: Trip[], memberId: string) {
+  return trips.filter(t => !finished(t) && ticketMember(t, memberId))
+    .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.title.localeCompare(b.title, 'zh-CN'));
+}
+
+export function historyOrder(trips: Trip[], memberId: string) {
+  return trips.filter(t => finished(t) && ticketMember(t, memberId)).sort(newestReturn);
+}
+
+export function canEditTicketMeta(trip: Trip, role: UserRole) {
+  return role === 'organizer' && editable(trip) && !isHistoryTrip(trip);
+}
+
+export function canDeleteFromTicket(_trip: Trip, role: UserRole) {
+  // Organizers can also retry a partially completed deletion.
+  return canDeleteTrip(role);
+}
+
+export function canAddCompanion(trip: Trip) {
+  return editable(trip) && !isHistoryTrip(trip);
+}
+
+export function canRemoveFromTicket(actor: Pick<Member, 'id'>, trip: Trip, target: Pick<Member, 'id'>) {
+  if (finished(trip)) return false;
+  return actor.id === target.id ? canLeaveTrip(actor, trip) : canRemoveMember(actor, trip, target);
+}
+
+export function datesShrinkImpact(trip: Trip, newStart: string, newEnd: string) {
+  const newDays = dayCountOf(newStart, newEnd);
+  const moved = newDays >= trip.daysCount ? 0 : shelfGroups({ ...trip, daysCount: newDays })
+    .outOfRange.filter(entry => entry.originalDay <= trip.daysCount).length;
+  return { newDays, moved };
+}
+
+export type PastCompanion = Pick<Member, 'name' | 'avatarBg'> & { key: string; tripLabels: string[] };
+
+export function pastCompanions(allTrips: Trip[], current: Trip, me: Member): PastCompanion[] {
+  const myKey = companionKey(me);
+  const excluded = new Set([me, ...current.members, ...current.departed].map(companionKey));
+  const shared = allTrips.filter(t => t.id !== current.id && t.members.some(m => companionKey(m) === myKey));
+  const people = new Map<string, PastCompanion>();
+  for (const trip of shared.sort(newestReturn)) {
+    const { city, country } = getTicketCountryMeta(trip.destination);
+    const label = city || country;
+    for (const member of trip.members) {
+      const key = companionKey(member);
+      if (excluded.has(key)) continue;
+      const person = people.get(key);
+      if (!person) {
+        people.set(key, { key, name: member.name, avatarBg: member.avatarBg, tripLabels: [label] });
+      } else if (person.tripLabels.length < 2 && !person.tripLabels.includes(label)) {
+        person.tripLabels.push(label);
+      }
+    }
+  }
+  return [...people.values()];
+}

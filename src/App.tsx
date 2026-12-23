@@ -7,6 +7,8 @@ import { buildPublicShare } from './utils/publicShare';
 import { visibleItems, type ShelfEntry } from './utils/shelf';
 import { shelfSections } from './utils/shelfUi';
 import * as demoShelf from './data/demoShelf';
+import { addDemoCompanions, deleteDemoTrip, endDemoTrip } from './data/demoTrips';
+import { canDeleteFromTicket, datesShrinkImpact, ticketMember, type PastCompanion } from './utils/ticket';
 import React, { useEffect, useState } from 'react';
 import type {
   ItineraryItem,
@@ -41,6 +43,7 @@ import { canReadMemo, isMemoTickedByMember, pendingConfirmation, pendingTodos, r
 import {
   EmptyTravelDesk,
   TravelDeskWorkspace,
+  type ConfirmDateImpact,
   type PollProposalPayload,
   type TripMetaUpdatePayload,
 } from './components/TravelDeskWorkspace';
@@ -557,8 +560,12 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   const showItemForm = screen === 'P2' && itemModalState.open &&
     (restore || itemModalState.mode === 'add' ? editable(activeTrip) : canEditItem);
 
-  const handleUpdateTripMeta = async (patch: TripMetaUpdatePayload) => {
+  const handleUpdateTripMeta = async (patch: TripMetaUpdatePayload, confirmImpact?: ConfirmDateImpact) => {
     if (!canManageTrip) return;
+    if (confirmImpact) {
+      const impact = datesShrinkImpact(activeTrip, patch.startDate, patch.endDate);
+      if (impact.moved && !confirmImpact(impact)) return;
+    }
     if (isRealMode) {
       if (!data) return;
       try {
@@ -937,28 +944,46 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     }));
   };
 
+  const handleAddCompanions = (people: PastCompanion[]) => {
+    if (!isRealMode) updateActiveTrip(trip => addDemoCompanions(trip, people));
+  };
+
+  const removeLocalTrip = (tripId: string) => {
+    setTrips(previous => deleteDemoTrip(previous, tripId));
+    setActiveTripId(current => current === tripId ? trips.find(t => t.id !== current)?.id ?? '' : current);
+  };
+
+  const handleDeleteTrip = async (tripId: string) => {
+    const trip = trips.find(t => t.id === tripId);
+    if (!trip) return;
+    const actor = ticketMember(trip, currentMember.id);
+    if (!actor || !canDeleteFromTicket(trip, actor.role)) return;
+    if (isRealMode) {
+      if (!data || !uid) return;
+      try {
+        await data.deleteTrip(trip, uid);
+      } catch (error) {
+        showToast('删除未完成，请重试');
+        throw error;
+      }
+    }
+    removeLocalTrip(tripId);
+  };
+
   const handleMemberAction = async (action: Member | 'delete' | 'leave') => {
+    if (action === 'delete') return handleDeleteTrip(activeTrip.id);
     if (typeof action !== 'string') {
       if (role !== 'organizer' || !canRemoveMember(currentMember, activeTrip, action)) return;
       if (isRealMode) await data?.removeMember(activeTrip, action);
       else updateActiveTrip(trip => removeDemoMember(trip, action));
       return;
     }
-    if (action === 'leave' ? !canLeaveTrip(currentMember, activeTrip) : role !== 'organizer') return;
+    if (!canLeaveTrip(currentMember, activeTrip)) return;
     if (isRealMode) {
       if (!data || !uid) return;
-      if (action === 'leave') await data.leaveTrip(uid, activeTrip, currentMember.name, currentMember.avatarBg);
-      else {
-        try {
-          await data.deleteTrip(activeTrip, uid);
-        } catch (error) {
-          showToast('删除未完成，请重试');
-          throw error;
-        }
-      }
+      await data.leaveTrip(uid, activeTrip, currentMember.name, currentMember.avatarBg);
     }
-    setTrips(previous => previous.filter(t => t.id !== activeTrip.id));
-    setActiveTripId(current => current === activeTrip.id ? trips.find(t => t.id !== current)?.id ?? '' : current);
+    removeLocalTrip(activeTrip.id);
   };
 
   const handleShare = () => {
@@ -987,12 +1012,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       }
       return;
     }
-    updateActiveTrip((trip) => ({
-      ...trip,
-      status: 'locked',
-      countdownLabel: '旅程已结束',
-      isHistory: true,
-    }));
+    updateActiveTrip(endDemoTrip);
     setShowLockConfirm(false);
     showToast('旅程已结束，已保存为只读历史记录，所有编辑与投票已关闭');
   };
@@ -1025,6 +1045,8 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           trips={trips}
           onOpenTrip={handleSelectTrip}
           onMemberAction={handleMemberAction}
+          onAddCompanions={handleAddCompanions}
+          onDeleteTrip={handleDeleteTrip}
           onEditMemo={handleEditMemo}
           onShare={handleShare}
           trip={{

@@ -1,5 +1,6 @@
 import type { ShelfEntry } from '../utils/shelf';
 import type { ShelfSections } from '../utils/shelfUi';
+import type { datesShrinkImpact, PastCompanion } from '../utils/ticket';
 import { useEffect, useMemo, useState, type ComponentProps } from 'react';
 import type {
   ItineraryIconKey,
@@ -35,6 +36,8 @@ export interface TripMetaUpdatePayload {
   members: Member[];
 }
 
+export type ConfirmDateImpact = (impact: ReturnType<typeof datesShrinkImpact>) => boolean;
+
 export interface PollProposalPayload {
   title: string;
   day: number;
@@ -69,11 +72,13 @@ interface TravelDeskWorkspaceProps {
   onOpenTrip: (id: string) => void;
   onRequestLockTrip: () => void;
   onMemberAction: (action: Member | 'delete' | 'leave') => Promise<void>;
+  onAddCompanions: (people: PastCompanion[]) => void;
+  onDeleteTrip: (tripId: string) => Promise<void>;
   onEditMemo: (memo: MemoItem, text: string) => void;
   onShare: () => void;
   onOpenPureSharePreview: () => void;
   onCopyPureShareLink: () => void;
-  onUpdateTripMeta: (patch: TripMetaUpdatePayload) => void;
+  onUpdateTripMeta: (patch: TripMetaUpdatePayload, confirmImpact?: ConfirmDateImpact) => void;
   onOpenAddItem: (day: number, place?: PendingSearchPlace) => void;
   onEditItem: (item: ItineraryItem) => void;
   onCancelProposal: (item: ItineraryItem) => void;
