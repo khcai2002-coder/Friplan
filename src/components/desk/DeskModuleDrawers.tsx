@@ -4,8 +4,7 @@ import React, { useLayoutEffect, useRef } from 'react';
 import { cornerTransform } from '../../utils/desk';
 import { X } from 'lucide-react';
 import type { ItineraryItem, Member, MemoItem, MemoOwners, Trip, UserRole } from '../../types/trip';
-import type { TripMetaUpdatePayload } from '../TravelDeskWorkspace';
-import { BoardingPassDrawer } from './drawers/BoardingPassDrawer';
+import type { BoardingProps } from './drawers/BoardingPassDrawer';
 import { ReceiptDrawer } from './drawers/ReceiptDrawer';
 import { MemoDrawer } from './drawers/MemoDrawer';
 import { PlannerDrawer } from './drawers/PlannerDrawer';
@@ -13,11 +12,13 @@ import { PlannerDrawer } from './drawers/PlannerDrawer';
 export type DeskDrawerType = 'boarding' | 'receipt' | 'memo' | 'planner' | null;
 export type MemoTarget = { kind: 'pending' | 'poll'; id: string };
 
+const BoardingPassDrawer = React.lazy(() => import('./drawers/BoardingPassDrawer'));
+
 interface DeskModuleDrawersProps {
   shelf: PlannerShelf;
   onRestore: (entry: ShelfEntry) => void;
   toast: string | null;
-  activeDrawer: DeskDrawerType;
+  activeDrawer: Exclude<DeskDrawerType, 'boarding'>;
   availableDays: number[];
   trip: Trip;
   role: UserRole;
@@ -25,15 +26,7 @@ interface DeskModuleDrawersProps {
   mapDayFilter: number | 'all';
   onChangeMapDayFilter: (day: number | 'all') => void;
   onClose: () => void;
-  onBackToTrips: () => void;
-  onToggleRole: () => void;
-  onCopyInviteLink: (link: string) => Promise<boolean>;
-  onOpenAlbumNotice: () => void;
-  onMemberAction: (action: Member | 'delete' | 'leave') => Promise<void>;
   onEditMemo: (memo: MemoItem, text: string) => void;
-  onOpenPureSharePreview: () => void;
-  onCopyPureShareLink: () => void;
-  onUpdateTripMeta: (patch: TripMetaUpdatePayload) => void;
   onOpenAddItem: (day?: number) => void;
   onEditItem: (item: ItineraryItem) => void;
   onCancelProposal: (item: ItineraryItem) => void;
@@ -55,7 +48,7 @@ interface DeskModuleDrawersProps {
   onDeleteMemo: (memo: MemoItem) => void;
 }
 
-export interface DrawerProps extends DeskModuleDrawersProps {
+export type DrawerProps<T = DeskModuleDrawersProps> = T & {
   shell: {
     originAnim: string;
     closeButton: React.ReactElement;
@@ -64,10 +57,6 @@ export interface DrawerProps extends DeskModuleDrawersProps {
 }
 
 const drawerConfig = {
-  boarding: {
-    label: '登机牌',
-    closeClassName: 'min-h-[38px] min-w-[38px] rounded-xl bg-[#F5EDDC]/12 text-[#F5EDDC] hover:bg-[#F5EDDC]/24 flex items-center justify-center cursor-pointer',
-  },
   receipt: {
     label: '预算收据',
     closeClassName: 'min-h-[38px] min-w-[38px] rounded-xl text-[#705C4E] hover:bg-[#F5EDDC] flex items-center justify-center cursor-pointer',
@@ -82,7 +71,15 @@ const drawerConfig = {
   },
 };
 
-export function DeskModuleDrawers(props: DeskModuleDrawersProps) {
+// Boarding lives alongside the keyed desk, so switching trips preserves the stack and its animation.
+export function DeskModuleDrawers(props: DeskModuleDrawersProps | BoardingProps) {
+  if (props.activeDrawer === 'boarding') {
+    return <React.Suspense fallback={null}><BoardingPassDrawer {...props} shell={null} /></React.Suspense>;
+  }
+  return <DeskPanels {...props} />;
+}
+
+function DeskPanels(props: DeskModuleDrawersProps) {
   const { activeDrawer, onClose } = props;
 
   const dialog = useRef<HTMLDialogElement>(null);
@@ -170,7 +167,7 @@ export function DeskModuleDrawers(props: DeskModuleDrawersProps) {
     </dialog>
   );
 
-  const getShell = (drawer: NonNullable<DeskDrawerType>) => {
+  const getShell = (drawer: keyof typeof drawerConfig) => {
     if (drawer !== activeDrawer) return null;
     const { label, closeClassName } = drawerConfig[drawer];
     return {
@@ -187,7 +184,6 @@ export function DeskModuleDrawers(props: DeskModuleDrawersProps) {
   // Keep drawers mounted so closing one preserves its drafts and filters.
   return (
     <>
-      <BoardingPassDrawer {...props} shell={getShell('boarding')} />
       <ReceiptDrawer {...props} shell={getShell('receipt')} />
       <MemoDrawer key={JSON.stringify([props.trip.id, props.currentMember.id])} {...props} shell={getShell('memo')} />
       <PlannerDrawer {...props} shell={getShell('planner')} />

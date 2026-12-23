@@ -8,6 +8,7 @@ export interface Member {
   id: string;
   name: string;
   role: UserRole;
+  joinedAt?: number; // Unix milliseconds when available
   avatarBg: string;
   /** Fictional placeholder contact for private member list; stripped in pure share */
   mockEmail: string;

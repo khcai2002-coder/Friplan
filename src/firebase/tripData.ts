@@ -44,9 +44,10 @@ export function docToTrip(
     albumUrl: isAlbumUrl(albumUrl) ? albumUrl : '',
     albumLabel: typeof albumLabel === 'string' && albumLabel.length <= 500 ? albumLabel : '',
     members: memberDocs.map(member => {
-      const { displayName, role, avatarBg } = member.data();
+      const { displayName, role, avatarBg, joinedAt } = member.data();
       return {
         id: member.id, role,
+        ...(typeof joinedAt?.toMillis === 'function' && { joinedAt: joinedAt.toMillis() }),
         name: typeof displayName === 'string' && displayName.trim() ? displayName.trim() : '旅伴',
         avatarBg: avatarBg || '#5A7D66', mockEmail: '',
       };

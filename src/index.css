@@ -17,7 +17,6 @@
   --font-serif: "Noto Serif SC", "Songti SC", Georgia, serif;
   --font-sans: "Noto Sans SC", "PingFang SC", -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  --font-signature: "Caveat", "Zen Kurenaido", "Long Cang", cursive;
 }
 
 @layer base {
@@ -104,32 +103,6 @@
 .ink-highlight {
   background-image: linear-gradient(transparent 58%, rgba(216, 196, 164, 0.55) 58%, rgba(216, 196, 164, 0.55) 92%, transparent 92%);
   padding-inline: 2px;
-}
-
-/* Collectible travel ticket stub styling */
-.ticket-card {
-  background-color: #FBF7EE;
-  border: 1px solid rgba(73, 56, 44, 0.16);
-  box-shadow:
-    0 6px 18px rgba(73, 56, 44, 0.12),
-    0 1px 3px rgba(73, 56, 44, 0.06);
-}
-
-.ticket-stub-bg {
-  background:
-    radial-gradient(circle at 82% 24%, rgba(216, 196, 164, 0.22) 0%, transparent 56%),
-    linear-gradient(160deg, #FBF7EE 0%, #F4E9D5 100%);
-}
-
-.ticket-serrated-right {
-  background-image: radial-gradient(circle at 100% 50%, #F5EDDC 5.5px, transparent 6px);
-  background-size: 8px 16px;
-  background-repeat: repeat-y;
-  background-position: right center;
-}
-
-.font-signature {
-  font-family: var(--font-signature);
 }
 
 /* Unfolded watercolor parchment map paper thickness, fold crease & soft shadow */
@@ -258,16 +231,10 @@
   .desktop-desk-object {
     max-width: max(44px, 50cqh - 8px);
   }
-  #desk-card-boarding,
   #desk-card-memo {
     height: 6rem;
     /* The offset scales with the card width so the rotated corner stays inside the deck. */
     --top-offset: calc(21vw + 8px);
-  }
-  #desk-card-boarding .desk-heading { justify-content: end; }
-  #desk-card-boarding {
-    transform-origin: top right;
-    transform: translate(calc(var(--strip) - 100%), var(--top-offset)) rotate(27deg);
   }
   #desk-card-memo .desk-heading { justify-content: start; }
   #desk-card-memo {
@@ -291,8 +258,18 @@
   }
 }
 
+@media (width < 640px) {
+  #desk-card-memo {
+    width: 160px;
+    max-width: none;
+    height: 180px;
+    transform: translate(calc(100% - 82px), 53px) rotate(-32deg);
+  }
+  #desk-card-memo .desk-preview { display: none; }
+  #desk-card-memo .desk-heading { padding-left: 3px; }
+}
+
 @media (width >= 64rem) {
-  #desk-card-boarding { max-height: 32%; }
   #desk-card-receipt { height: min(25rem, 64%); }
   #desk-card-memo { height: min(18rem, 40%); }
   #desk-card-planner { height: min(26rem, 56%); }

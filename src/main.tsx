@@ -3,18 +3,15 @@ import { isRealMode } from './firebase/config';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import { AuthProvider, useAuth } from './firebase/AuthProvider';
-import '@fontsource/caveat/latin-700.css';
 import '@fontsource/jetbrains-mono/latin-400.css';
 import '@fontsource/jetbrains-mono/latin-500.css';
 import '@fontsource/jetbrains-mono/latin-600.css';
-import '@fontsource/long-cang/400.css';
 import '@fontsource/noto-sans-sc/400.css';
 import '@fontsource/noto-sans-sc/500.css';
 import '@fontsource/noto-sans-sc/600.css';
 import '@fontsource/noto-sans-sc/700.css';
 import '@fontsource/noto-serif-sc/600.css';
 import '@fontsource/noto-serif-sc/700.css';
-import '@fontsource/zen-kurenaido/latin-400.css';
 import './index.css';
 
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {

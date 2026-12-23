@@ -33,12 +33,12 @@ function DestinationBox({ label, value, options, required, disabled, onChange }:
   }
 
   return (
-    <div className="min-w-0">
+    <div className="relative min-w-0">
       <label htmlFor={id}>{label}</label>
       <input id={id} ref={input} role="combobox" autoComplete="off" aria-autocomplete="list"
         aria-expanded={open} aria-controls={open ? id + '-options' : undefined}
         aria-activedescendant={active >= 0 ? id + '-' + active : undefined}
-        required={required} disabled={disabled} maxLength={40} value={query ?? value}
+        required={required} disabled={disabled} maxLength={12} value={query ?? value}
         placeholder={required ? '搜索国家或地区' : '输入城市或地点'}
         className="block mt-1 w-full min-h-11 rounded-xl border border-[#D8C4A4] bg-[#FCF8EE] px-2.5 text-sm text-[#3E2F25] focus:border-[#B85E47] disabled:opacity-60"
         onFocus={e => { e.target.select(); setOpen(true); }}
@@ -60,6 +60,7 @@ function DestinationBox({ label, value, options, required, disabled, onChange }:
         onKeyDown={e => {
           if (e.nativeEvent.isComposing) return;
           if (e.key === 'Escape' && open) {
+            e.preventDefault();
             e.stopPropagation();
             close();
           } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
@@ -101,17 +102,18 @@ function DestinationBox({ label, value, options, required, disabled, onChange }:
   );
 }
 
-export function DestinationFields({ value, onChange }: {
+export function DestinationFields({ value, onChange, disabled }: {
+  disabled?: boolean;
   value: Destination;
   onChange: (next: Destination) => void;
 }) {
   const { country, city } = value;
   return (
-    <div className="relative grid grid-cols-2 gap-2.5 text-xs font-semibold text-[#49382C]">
-      <DestinationBox label="国家/地区 *" required value={country} options={COUNTRY_PRESETS}
+    <>
+      <DestinationBox label="国家" disabled={disabled} required value={country} options={COUNTRY_PRESETS}
         onChange={next => onChange({ country: next, city: next === country ? city : '' })} />
-      <DestinationBox label="城市/地点（选填）" disabled={!country} value={city} options={getCities(country)}
+      <DestinationBox label="城市" disabled={disabled || !country} value={city} options={getCities(country)}
         onChange={next => onChange({ country, city: next })} />
-    </div>
+    </>
   );
 }

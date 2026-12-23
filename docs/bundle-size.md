@@ -41,3 +41,7 @@ Other large files include MapLibre JS (1,124,945 bytes), its worker (524,620), F
 Option (a): keep all fonts and the current typography. The size target changes from "built app under 4 MB" to **first-load transfer of about 2 MB or less** (login about 1.3 MB, trip with map about 2.0 MB today). `dist` stays large on disk by design.
 
 Constraint for m-05 (offline): the service worker must NOT precache all font slices. It caches only the slices a phone actually fetched (runtime caching), plus the app shell, map style and viewed tiles.
+
+## Boarding pass artwork (m-06r)
+
+The three WebP slices in `src/assets/images/ticket/` total 33,080 bytes. The ticket UI will use `ticket-top.webp` (11,800 bytes), `ticket-mid.webp` (8,960 bytes) and `ticket-bot.webp` (12,320 bytes). The URL map has no consumer in this run, so these files add no first-load transfer yet.

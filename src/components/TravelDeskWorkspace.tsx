@@ -60,20 +60,16 @@ interface TravelDeskWorkspaceProps {
   setMapDayFilter: (day: number | 'all') => void;
   role: UserRole;
   currentMember: Member;
-  onBackToTrips: () => void;
+  boarding: boolean;
+  onBoarding: (history: boolean, fromFolder?: boolean) => void;
   onDemoLogout: () => void;
   onToggleRole: () => void;
   onCopyInviteLink: (link: string) => Promise<boolean>;
-  onOpenAlbumNotice: () => void;
   trips: Trip[];
-  onOpenTrip: (id: string) => void;
   onRequestLockTrip: () => void;
-  onMemberAction: (action: Member | 'delete' | 'leave') => Promise<void>;
   onEditMemo: (memo: MemoItem, text: string) => void;
   onShare: () => void;
-  onOpenPureSharePreview: () => void;
-  onCopyPureShareLink: () => void;
-  onUpdateTripMeta: (patch: TripMetaUpdatePayload) => void;
+  onCopyPureShareLink: () => Promise<string | undefined>;
   onOpenAddItem: (day: number, place?: PendingSearchPlace) => void;
   onEditItem: (item: ItineraryItem) => void;
   onCancelProposal: (item: ItineraryItem) => void;
@@ -102,17 +98,19 @@ function useDesktop() {
   return desktop;
 }
 
-export function EmptyTravelDesk({ empty, failed, onCreate }: {
-  empty: boolean; failed: boolean; onCreate: () => void;
+export function EmptyTravelDesk({ empty, failed, onCreate, boarding, onDemoLogout, historyCount, onHistory }: {
+  historyCount: number; onHistory: () => void;
+  boarding: boolean; onDemoLogout: () => void; empty: boolean; failed: boolean; onCreate: () => void;
 }) {
   const desktop = useDesktop();
   return (
     <div className="h-[100dvh] overflow-hidden flex flex-col bg-cream">
-      <DeskHeader />
+      <DeskHeader historyCount={historyCount} onHistory={empty && historyCount ? onHistory : undefined}
+        onBoarding={empty ? onCreate : undefined} onDemoLogout={onDemoLogout} />
       <main aria-label="旅行规划桌面" className="relative flex-1 grid place-items-center">
         {empty ? <>
           <EmptyMap signedIn />
-          <DeskObjects desktop={desktop} onCreate={onCreate} />
+          <DeskObjects desktop={desktop} onCreate={onCreate} activeDrawer={boarding ? 'boarding' : null} />
         </> : failed ? (
           <button type="button" className="min-h-11 underline" onClick={() => location.reload()}>
             无法读取行程，点此重试
@@ -130,15 +128,11 @@ export function TravelDeskWorkspace({
   setMapDayFilter,
   role,
   currentMember,
-  onBackToTrips,
+  boarding, onBoarding,
   onDemoLogout,
   onToggleRole,
   onCopyInviteLink,
-  onOpenAlbumNotice,
-  onRequestLockTrip, trips, onOpenTrip, onMemberAction, onEditMemo, onShare,
-  onOpenPureSharePreview,
-  onCopyPureShareLink,
-  onUpdateTripMeta,
+  onRequestLockTrip, trips, onEditMemo, onShare, onCopyPureShareLink,
   onOpenAddItem,
   onEditItem,
   onCancelProposal,
@@ -154,7 +148,7 @@ export function TravelDeskWorkspace({
   const shelf = { sections, open: shelfOpen && sections.length > 0, setOpen: setShelfOpen };
   useEffect(() => { if (!sections.length) setShelfOpen(false); }, [sections.length]);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
-  const [activeDrawer, setActiveDrawer] = useState<DeskDrawerType>(null);
+  const [activeDrawer, setActiveDrawer] = useState<Exclude<DeskDrawerType, 'boarding'>>(null);
   const [memoTarget, setMemoTarget] = useState<MemoTarget>();
   const { availableDays, day } = useMemo(
     () => deskSelection(trip.daysCount, [...trip.items, ...trip.polls.filter(p => p.status === 'active')], requestedDay),
@@ -306,11 +300,12 @@ export function TravelDeskWorkspace({
         trip={trip}
         role={role}
         currentMember={currentMember}
-        onBackToTrips={onBackToTrips}
+        onBoarding={() => onBoarding(false)} onHistory={() => onBoarding(!trip.isHistory, true)}
         onDemoLogout={onDemoLogout}
         onCopyInviteLink={onCopyInviteLink}
         onOpenPureSharePreview={onShare}
-        trips={trips} onOpenTrip={onOpenTrip} onRequestLockTrip={onRequestLockTrip}
+        onCopyPureShareLink={onCopyPureShareLink}
+        trips={trips} onRequestLockTrip={onRequestLockTrip}
         onToggleRole={onToggleRole}
       />
 
@@ -346,12 +341,13 @@ export function TravelDeskWorkspace({
           onToggleMemo={onToggleMemo}
           mapDayFilter={mapDayFilter}
           currentMember={currentMember}
-          activeDrawer={activeDrawer}
+          activeDrawer={boarding ? 'boarding' : activeDrawer}
           desktop={desktop}
           hidden={!desktop && hideMobileCards}
           availableDays={availableDays}
           onChangeDay={handleChangeMapDayFilter}
           onOpen={drawer => {
+            if (drawer === 'boarding') return onBoarding(trip.isHistory);
             setMemoTarget(undefined);
             if (drawer === 'planner') setSelectedItemId(null);
             setActiveDrawer(drawer);
@@ -370,14 +366,7 @@ export function TravelDeskWorkspace({
         mapDayFilter={mapDayFilter}
         onChangeMapDayFilter={handleChangeMapDayFilter}
         onClose={handleCloseDrawer}
-        onBackToTrips={onBackToTrips}
-        onToggleRole={onToggleRole}
-        onCopyInviteLink={onCopyInviteLink}
-        onOpenAlbumNotice={onOpenAlbumNotice}
-        onMemberAction={onMemberAction} onEditMemo={onEditMemo}
-        onOpenPureSharePreview={onOpenPureSharePreview}
-        onCopyPureShareLink={onCopyPureShareLink}
-        onUpdateTripMeta={onUpdateTripMeta}
+        onEditMemo={onEditMemo}
         onOpenAddItem={(day) => onOpenAddItem(day ?? (mapDayFilter === 'all' ? 1 : mapDayFilter))}
         onEditItem={onEditItem}
         onCancelProposal={onCancelProposal}
