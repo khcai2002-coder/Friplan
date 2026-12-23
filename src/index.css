@@ -172,7 +172,22 @@
 /* Warm butter-cream sticky memo pad with subtle curled bottom-right corner */
 /* Use the space around the centered paper without reducing its scroll area. */
 .desk-panel:has(> .desk-gesture-hint) {
-  bottom: max(0px, min(32px, 8dvh) - 4dvh);
+  --lift: max(0px, min(32px, 8dvh) - 4dvh);
+  bottom: var(--lift);
+}
+
+@media (width < 640px) {
+  .desk-panel:has(> .desk-gesture-hint) {
+    --inset: 4dvh;
+    --extra: max(0px, 48px + env(safe-area-inset-bottom, 0px) - var(--inset) - var(--lift));
+    /* Keep the centered panel's top fixed as its scroll area shrinks. */
+    margin-bottom: var(--extra);
+    max-height: calc(100dvh - 2 * var(--inset) - var(--extra));
+  }
+
+  .desk-panel.planner-notebook:has(> .desk-gesture-hint) {
+    --inset: 5dvh;
+  }
 }
 
 .desk-gesture-hint {
