@@ -47,11 +47,18 @@
   .tk-pass .tk-solo { justify-content: flex-end; padding-right: 14px; }
 }
 @media (width < 640px) {
-  /* Keep both lines inside the narrowing triangle at the screen edge. */
-  .tk-pass { right: calc(100% - 82px); top: 53px; transform: rotate(32deg); }
+  /* Leave 3px at the screen edge for the rotated title's bottom-left corner. */
+  .tk-pass { right: calc(100% - 86px); top: 53px; transform: rotate(32deg); }
   .tk-pass :is(.tk-main, .tk-ppl, .tk-stamp) { display: none; }
   .tk-pass .tk-stub { padding: 9px 9px 0 0; align-items: end; justify-content: start; gap: 5px; }
-  .tk-pass .tk-ttl { width: 54px; font-size: 14px; text-align: center; }
+  .tk-pass .tk-ttl {
+    width: 56px;
+    font-size: 12px;
+    line-height: 1.2;
+    text-align: center;
+    word-break: break-all;
+    -webkit-line-clamp: 3;
+  }
   .tk-pass .tk-bar { width: 38px; height: 14px; }
   .tk-pass .tk-solo { align-items: start; padding: 12px 8px; font-size: 15px; }
 }
