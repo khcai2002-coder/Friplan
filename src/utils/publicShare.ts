@@ -1,19 +1,15 @@
 import type { Trip } from '../types/trip';
-import { aggregateBudgetByCurrency, routeStops } from './tripRules.ts';
+import { routeStops } from './tripRules.ts';
 
-export function buildPublicShare(trip: Trip) {
-  const items = routeStops(trip.items);
+export function buildPublicShare(trip: Trip, items = trip.items) {
   return {
     title: trip.title,
     destination: trip.destination,
     startDate: trip.startDate,
     endDate: trip.endDate,
     daysCount: trip.daysCount,
-    items: items.map(({ day, time, title, location, category, costAmount, currency }) => ({
-      day, time, title, location, category, costAmount, currency,
-    })),
-    budgetSummary: aggregateBudgetByCurrency(items).map(({ currency, total }) => ({
-      currency, total,
+    items: routeStops(items).map(({ day, time, title, location, category }) => ({
+      day, time, title, location, category,
     })),
   };
 }

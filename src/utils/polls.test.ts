@@ -60,6 +60,9 @@ const proposal = { ...stop, id: 'abc', proposerId: 'a', proposerName: 'Alex' };
 const adopted = presentPoll({
   ...proposal, createdAt, memberCount: 1, comments: [], votes: { a: { choice: 'yes', votedAt: createdAt } },
 }, createdAt);
+const proposer = { id: 'a', role: 'friend' as const, name: 'Alex', avatarBg: '', mockEmail: '' };
+const organizer = { ...proposer, id: 'b', role: 'organizer' as const };
+const roster = { members: [proposer, organizer], departed: [], isHistory: false };
 const author = { byUid: 'a', byName: 'Alex' };
 const fields = {
   day: 3, time: '15:00', title: 'Museum', location: 'Porto', description: 'Tour', costName: 'Entry',
@@ -81,7 +84,7 @@ test('cancel alone survives reload and prevents further proposer actions', () =>
   const poll = restorePoll(JSON.parse(JSON.stringify({ ...adopted, changes: [cancel] })), 1, createdAt + hour);
   const [item] = mergeAdoptedItems([], [poll]);
   assert.deepEqual(item, { ...buildAdoptedItem(adopted), cancelled: true });
-  assert.equal(canChangeAdoptedStop({ status: 'active', polls: [poll] }, item, 'a'), false);
+  assert.equal(canChangeAdoptedStop({ ...roster, status: 'active', polls: [poll] }, item, 'a'), false);
 });
 
 test('edit then cancel keeps the revised stop on its new day with only the cancellation tag', () => {
@@ -100,9 +103,22 @@ test('latest timestamp wins even when edits and cancellations arrive out of orde
   assert.ok(!item.cancelled);
 });
 
+test('only the organizer can manage an adopted stop after its proposer leaves', () => {
+  const item = buildAdoptedItem(adopted);
+  const trip = { status: 'active' as const, polls: [adopted], isHistory: false,
+    members: [organizer, { ...proposer, id: 'c' }], departed: [proposer] };
+  assert.ok(canChangeAdoptedStop(trip, item, 'b'));
+  assert.ok(!canChangeAdoptedStop(trip, item, 'a'));
+  assert.ok(!canChangeAdoptedStop(trip, item, 'c'));
+  assert.ok(!canChangeAdoptedStop(trip, { ...item, cancelled: true }, 'b'));
+  for (const patch of [{ departed: [] }, { members: roster.members }, { isHistory: true }, { deleting: true }]) {
+    assert.ok(!canChangeAdoptedStop({ ...trip, ...patch }, item, 'b'));
+  }
+});
+
 test('only an adopted poll on an active trip permits proposer actions and applies changes', () => {
   const item = buildAdoptedItem(adopted);
-  const trip = { status: 'active' as const, polls: [adopted] };
+  const trip = { ...roster, status: 'active' as const, polls: [adopted] };
   assert.ok(canChangeAdoptedStop(trip, item, 'a'));
   assert.ok(!canChangeAdoptedStop(trip, item, 'b'));
   assert.ok(!canChangeAdoptedStop({ ...trip, status: 'locked' }, item, 'a'));

@@ -60,7 +60,12 @@ interface TravelDeskWorkspaceProps {
   onToggleRole: () => void;
   onCopyInviteLink: (link: string) => Promise<boolean>;
   onOpenAlbumNotice: () => void;
+  trips: Trip[];
+  onOpenTrip: (id: string) => void;
   onRequestLockTrip: () => void;
+  onMemberAction: (action: Member | 'delete' | 'leave') => Promise<void>;
+  onEditMemo: (memo: MemoItem, text: string) => void;
+  onShare: () => void;
   onOpenPureSharePreview: () => void;
   onCopyPureShareLink: () => void;
   onUpdateTripMeta: (patch: TripMetaUpdatePayload) => void;
@@ -125,7 +130,7 @@ export function TravelDeskWorkspace({
   onToggleRole,
   onCopyInviteLink,
   onOpenAlbumNotice,
-  onRequestLockTrip,
+  onRequestLockTrip, trips, onOpenTrip, onMemberAction, onEditMemo, onShare,
   onOpenPureSharePreview,
   onCopyPureShareLink,
   onUpdateTripMeta,
@@ -293,7 +298,8 @@ export function TravelDeskWorkspace({
         onBackToTrips={onBackToTrips}
         onDemoLogout={onDemoLogout}
         onCopyInviteLink={onCopyInviteLink}
-        onOpenPureSharePreview={onOpenPureSharePreview}
+        onOpenPureSharePreview={onShare}
+        trips={trips} onOpenTrip={onOpenTrip} onRequestLockTrip={onRequestLockTrip}
         onToggleRole={onToggleRole}
       />
 
@@ -315,7 +321,7 @@ export function TravelDeskWorkspace({
             onCancelProposal={onCancelProposal}
             onOpenMemo={openMemo}
             searchPreview={itemForm?.initialPlace}
-            onSelectSearchPlace={trip.status === 'locked' ? undefined : place => {
+            onSelectSearchPlace={trip.isHistory || trip.deleting ? undefined : place => {
               setSelectedItemId(null);
               onOpenAddItem(mapDayFilter === 'all' ? 1 : mapDayFilter, place);
             }}
@@ -355,7 +361,7 @@ export function TravelDeskWorkspace({
         onToggleRole={onToggleRole}
         onCopyInviteLink={onCopyInviteLink}
         onOpenAlbumNotice={onOpenAlbumNotice}
-        onRequestLockTrip={onRequestLockTrip}
+        onMemberAction={onMemberAction} onEditMemo={onEditMemo}
         onOpenPureSharePreview={onOpenPureSharePreview}
         onCopyPureShareLink={onCopyPureShareLink}
         onUpdateTripMeta={onUpdateTripMeta}

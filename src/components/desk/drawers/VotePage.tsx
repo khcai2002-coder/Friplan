@@ -25,7 +25,7 @@ type VotePageProps = Pick<DrawerProps, 'trip' | 'currentMember' | 'onClose' | 'o
 };
 
 export function VotePage({ trip, currentMember, poll, draft, setDraft, onClose, onBackToPlanner, onVote, onAddComment }: VotePageProps) {
-  const locked = trip.status === 'locked';
+  const locked = trip.isHistory || trip.deleting;
   const active = poll.status === 'active';
   const adder = stopAdder(trip, poll);
   const members = new Map(trip.members.map(member => [member.id, member]));

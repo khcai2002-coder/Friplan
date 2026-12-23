@@ -1,6 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { docToTrip, generateInviteToken } from './tripData.ts';
+import { docToTrip, generateInviteToken, isTripAccessLost } from './tripData.ts';
+
+test('only missing and denied trip reads are silent', () => {
+  assert.equal(isTripAccessLost('permission-denied'), true);
+  assert.equal(isTripAccessLost('not-found'), true);
+  assert.equal(isTripAccessLost('unavailable'), false);
+  assert.equal(isTripAccessLost('unauthenticated'), false);
+});
 
 const fields = {
   title: '春游', destination: '京都', startDate: '2028-02-29', endDate: '2028-03-01',
@@ -15,6 +22,7 @@ const members = [
 test('maps the trip and member documents into an empty workspace', () => {
   assert.deepEqual(docToTrip(trip, members, 'token', new Date(2028, 1, 28, 23)), {
     ...fields, id: 't1', countdownLabel: '还有 1 天出发', inviteCode: 'token',
+    isHistory: false, departed: [],
     coverImage: '', albumUrl: '', albumLabel: '', items: [], polls: [], memos: [],
     members: [
       { id: 'u1', name: 'Lin', role: 'organizer', avatarBg: '#C85A32', mockEmail: '' },
@@ -26,8 +34,8 @@ test('maps the trip and member documents into an empty workspace', () => {
 test('countdown includes both travel dates and respects an early lock', () => {
   const label = (date: Date) => docToTrip(trip, [], '', date).countdownLabel;
   assert.equal(label(new Date(2028, 1, 29)), '旅途中');
-  assert.equal(label(new Date(2028, 2, 1, 23)), '旅途中');
-  assert.equal(label(new Date(2028, 2, 2)), '旅程已结束');
+  assert.equal(label(new Date('2028-03-01T23:59:59Z')), '旅途中');
+  assert.equal(label(new Date('2028-03-02T12:00:00Z')), '旅程已结束');
   const locked = { id: trip.id, data: () => ({ ...fields, status: 'locked' }) };
   assert.equal(docToTrip(locked, [], '', new Date(2028, 1, 1)).countdownLabel, '旅程已结束');
 });

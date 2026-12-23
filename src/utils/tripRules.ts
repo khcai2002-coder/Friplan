@@ -1,12 +1,16 @@
-import { canTick, orderedMemoRows } from './todos.ts';
+import { canTick, isMemoTickedByMember, memoProgress, orderedMemoRows } from './todos.ts';
 import { buildAdoptedItem, evaluatePoll, presentPoll } from './polls.ts';
 export { getMajorityThreshold } from './polls.ts';
 import { groupCosts, splitPerPerson } from './money.ts';
 import { validateTripDates } from './tripDates.ts';
+import { canManageAuthor, editable, type Roster, type TripState } from './tripAccess.ts';
+export { editable } from './tripAccess.ts';
 import type {
   CurrencyBudgetGroup,
   ItineraryCategory,
   ItineraryItem,
+  Member,
+  MemoItem,
   PollProposal,
   TextSegment,
   Trip,
@@ -132,7 +136,7 @@ export function applyPollVote(
   choice: 'yes' | 'no',
   now: number
 ): VoteResult {
-  if (trip.status === 'locked') {
+  if (!editable(trip)) {
     return { trip, autoAdopted: false };
   }
 
@@ -209,6 +213,84 @@ export function canEditStop(status: TripStatus, addedBy: string | undefined, uid
   return status === 'active' && !!addedBy && addedBy === uid;
 }
 
+export function isHistoryTrip(trip: Pick<Trip, 'status' | 'endDate'>, now = new Date()) {
+  if (trip.status === 'locked') return true;
+  const { endDate } = trip;
+  if (typeof endDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) return false;
+  const [year, month, day] = endDate.split('-').map(Number);
+  // Date.UTC maps years 0–99 to 1900–1999. Preserve literal four-digit years.
+  const midnight = year < 100 ? Date.parse(endDate + 'T00:00:00Z') : Date.UTC(year, month - 1, day);
+  if (!year || !Number.isFinite(midnight) || new Date(midnight).toISOString().slice(0, 10) !== endDate) return false;
+  return now.getTime() >= midnight + 36 * 3600 * 1000;
+}
+
+type Actor = Pick<Member, 'id'>;
+
+export function canEndTrip(role: UserRole, trip: TripState) {
+  return role === 'organizer' && editable(trip);
+}
+
+export function canDeleteTrip(role: UserRole) {
+  return role === 'organizer';
+}
+
+export function canRemoveMember(actor: Actor, trip: Roster, target: Actor) {
+  return editable(trip) && trip.members.some(m => m.id === target.id && m.role === 'friend')
+    && (actor.id === target.id || trip.members.some(m => m.id === actor.id && m.role === 'organizer'));
+}
+
+export function canLeaveTrip(actor: Actor, trip: Roster) {
+  return canRemoveMember(actor, trip, actor);
+}
+
+export function departedMembers(docs: { id: string; data(): { displayName?: unknown; avatarBg?: unknown } }[]): Trip['departed'] {
+  return docs.map(doc => {
+    const { displayName, avatarBg } = doc.data();
+    return {
+      id: doc.id, name: typeof displayName === 'string' && displayName.trim() || '旅伴',
+      avatarBg: typeof avatarBg === 'string' && avatarBg || '#5A7D66',
+    };
+  });
+}
+
+export function stopAdderLabel(item: Pick<ItineraryItem, 'addedBy' | 'createdBy'>, trip: Roster) {
+  const member = trip.members.find(m => m.id === item.addedBy);
+  if (member) return member.name;
+  const former = trip.departed.find(m => m.id === item.addedBy);
+  return former ? `${former.name} 已离开` : item.createdBy || '旅伴';
+}
+
+export function canManageItem(trip: Roster, item: Pick<ItineraryItem, 'addedBy'>, uid: string) {
+  return canManageAuthor(trip, item.addedBy, uid);
+}
+
+export function canManageMemo(trip: Roster, memo: Pick<MemoItem, 'scope' | 'createdBy' | 'ownerId'>, uid: string) {
+  return memo.scope === 'private'
+    ? memo.ownerId === uid && canManageAuthor(trip, uid, uid)
+    : canManageAuthor(trip, memo.createdBy, uid);
+}
+
+export function canDeleteMemo(memo: MemoItem, uid: string, trip: Roster) {
+  if (memo.derived || !canManageMemo(trip, memo, uid) || isMemoTickedByMember(memo, uid)) return false;
+  return memo.scope === 'private' || !memoProgress(memo, trip.members).complete;
+}
+
+export function canTickMemo(trip: Roster, memo: MemoItem, uid: string) {
+  if (!editable(trip)) return false;
+  if (!memo.derived) return canTick(memo, uid, trip.status);
+  return !!memo.sourceItemId && !!memo.createdBy && canManageItem(trip, { addedBy: memo.createdBy }, uid)
+    && !memo.doneBy?.includes(memo.createdBy);
+}
+
+export function removeDemoMember(trip: Trip, { id, name, avatarBg }: Member): Trip {
+  return {
+    ...trip,
+    members: trip.members.filter(m => m.id !== id),
+    departed: [...trip.departed, { id, name, avatarBg }],
+    memos: trip.memos.filter(m => m.scope !== 'private' || m.ownerId !== id),
+  };
+}
+
 export function canAddOrVote(status: TripStatus): boolean {
   return status === 'active';
 }
@@ -234,8 +316,8 @@ export interface TimelineProgress {
   nextStopDay: number | null;
 }
 
-export function dayPrimaryChanges(trip: Pick<Trip, 'items' | 'status' | 'members'>, target: ItineraryItem, uid: string) {
-  if (trip.status !== 'active' || !trip.members.some(member => member.id === uid)) return null;
+export function dayPrimaryChanges(trip: Pick<Trip, 'items' | 'status' | 'members'> & Partial<TripState>, target: ItineraryItem, uid: string) {
+  if (!editable(trip) || !trip.members.some(member => member.id === uid)) return null;
   if (target.cancelled || target.fromPollId || target.confirmed === false) return null;
   const affected = trip.items.filter(item =>
     !item.cancelled && item.day === target.day && (item.id === target.id || item.isDayPrimary)
@@ -243,8 +325,8 @@ export function dayPrimaryChanges(trip: Pick<Trip, 'items' | 'status' | 'members
   return affected.map(item => ({ id: item.id, isDayPrimary: item.id === target.id }));
 }
 
-export function nextCompletion(trip: Pick<Trip, 'status' | 'items'>, itemId: string) {
-  if (trip.status !== 'active') return null;
+export function nextCompletion(trip: Pick<Trip, 'status' | 'items'> & Partial<TripState>, itemId: string) {
+  if (!editable(trip)) return null;
   const item = trip.items.find(it => it.id === itemId);
   return item && !item.cancelled ? { target: item, nextDone: !item.completed } : null;
 }
@@ -388,17 +470,17 @@ export function getDeskPolls(polls: PollProposal[], day: number | 'all', memberI
   );
 }
 
-export function myOpenTaskRows(trip: Pick<Trip, 'status' | 'members' | 'polls' | 'memos'>, memberId: string) {
-  if (trip.status === 'locked') return [];
+export function myOpenTaskRows(trip: Roster & Pick<Trip, 'polls' | 'memos'>, memberId: string) {
+  if (!editable(trip)) return [];
   return orderedMemoRows(trip, memberId, 'both').filter(({ memo, poll, checked }) =>
-    !checked && (!!poll || canTick(memo, memberId, trip.status))
+    !checked && (!!poll || canTickMemo(trip, memo, memberId))
   );
 }
 
 export function countMyOpenTasks(
-  trip: Pick<Trip, 'status'> & { members?: Trip['members'] }, memberId: string, polls: Trip['polls'], memos: Trip['memos']
+  trip: Pick<Trip, 'status'> & Partial<Roster>, memberId: string, polls: Trip['polls'], memos: Trip['memos']
 ): number {
-  return myOpenTaskRows({ status: trip.status, members: trip.members ?? [], polls, memos }, memberId).length;
+  return myOpenTaskRows({ isHistory: false, departed: [], members: [], ...trip, polls, memos }, memberId).length;
 }
 
 export function taskBadgeText(count: number): string {

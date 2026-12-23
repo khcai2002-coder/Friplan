@@ -10,9 +10,63 @@ service cloud.firestore {
       allow write: if false;
     }
 
+    // Shared parent lookup for roster and subcollection checks.
+    function tripData(tripId) {
+      return get(/databases/$(database)/documents/trips/$(tripId)).data;
+    }
+
+    // The organizer keeps roster access until the final cleanup batch.
     function isMember(tripId) {
       return signedIn()
-        && exists(/databases/$(database)/documents/trips/$(tripId)/members/$(request.auth.uid));
+        && exists(/databases/$(database)/documents/trips/$(tripId)/members/$(request.auth.uid))
+        && (tripData(tripId).get('deleting', false) != true
+          || tripData(tripId).organizerUid == request.auth.uid);
+    }
+
+    // Only parse dates with all three numeric components.
+    function dateString(value) {
+      return value is string && value.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    // Guard timestamp.date against impossible calendar dates in legacy trips.
+    function validReturnDate(y, m, d) {
+      let leap = y % 4 == 0 && (y % 100 != 0 || y % 400 == 0);
+      let days = m == 2 ? (leap ? 29 : 28) : (m in [4, 6, 9, 11] ? 30 : 31);
+      return y > 0 && m >= 1 && m <= 12 && d >= 1 && d <= days;
+    }
+
+    // History begins at noon UTC the day after return, in every time zone.
+    function pastReturn(date) {
+      let parts = date.split('-');
+      let y = int(parts[0]);
+      let m = int(parts[1]);
+      let d = int(parts[2]);
+      return validReturnDate(y, m, d)
+        // Subtract from now so the year 9999 cannot overflow the timestamp range.
+        && request.time - duration.value(36, 'h') >= timestamp.date(y, m, d);
+    }
+
+    // A manual lock still applies to legacy trips with missing or malformed dates.
+    function tripIsHistory(trip) {
+      return trip.status == 'locked'
+        || (dateString(trip.get('endDate', '')) && pastReturn(trip.endDate));
+    }
+
+    // History and deletion both freeze ordinary writes.
+    function activeTrip(trip) {
+      return trip.get('deleting', false) != true && !tripIsHistory(trip);
+    }
+
+    // Cleanup rights never extend to another user's private memos.
+    function organizerDeleting(tripId) {
+      return signedIn() && tripData(tripId).organizerUid == request.auth.uid
+        && tripData(tripId).get('deleting', false) == true;
+    }
+
+    // A current membership always takes precedence over an old departure.
+    function departed(tripId, uid) {
+      return exists(/databases/$(database)/documents/trips/$(tripId)/removedMembers/$(uid))
+        && !exists(/databases/$(database)/documents/trips/$(tripId)/members/$(uid));
     }
 
     // The first invite and organizer membership are written with the trip.
@@ -35,17 +89,44 @@ service cloud.firestore {
           && label is string && label.size() <= 500;
       }
 
-      allow read: if isMember(tripId);
-      allow create: if signedIn() && request.resource.data.organizerUid == request.auth.uid && validAlbum();
-      allow update: if signedIn() && resource.data.organizerUid == request.auth.uid
-        && validAlbum()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'title', 'destination', 'startDate', 'endDate', 'daysCount', 'status', 'albumUrl', 'albumLabel'
-        ]);
+      // Only an active-to-locked transition may add the server end time.
+      function validEdit(changed) {
+        return activeTrip(resource.data) && validAlbum()
+          && changed.hasOnly(['title', 'destination', 'startDate', 'endDate', 'daysCount',
+            'albumUrl', 'albumLabel', 'status', 'endedAt'])
+          && (!changed.hasAny(['status', 'endedAt'])
+            || (resource.data.status == 'active' && request.resource.data.status == 'locked'
+              && (!changed.hasAny(['endedAt']) || request.resource.data.endedAt == request.time)));
+      }
 
+      // A separate, irreversible update can start cleanup even in history.
+      function beginDeletion(changed) {
+        return resource.data.get('deleting', false) != true
+          && changed.hasOnly(['deleting']) && request.resource.data.deleting == true
+          && !existsAfter(/databases/$(database)/documents/publicShares/$(tripId));
+      }
+
+      allow read: if isMember(tripId);
+      // Return a missing snapshot for stale pointers without exposing existing trips.
+      allow get: if signedIn() && !exists(/databases/$(database)/documents/trips/$(tripId));
+      allow create: if signedIn() && request.resource.data.organizerUid == request.auth.uid && validAlbum()
+        && request.resource.data.get('deleting', false) != true;
+      allow update: if signedIn() && resource.data.organizerUid == request.auth.uid
+        && (beginDeletion(request.resource.data.diff(resource.data).affectedKeys())
+          || validEdit(request.resource.data.diff(resource.data).affectedKeys()));
+      allow delete: if organizerDeleting(tripId)
+        && !existsAfter(/databases/$(database)/documents/publicShares/$(tripId));
+
+      // Ordinary writes need both a live roster entry and an editable trip.
       function activeMember() {
-        return isMember(tripId)
-          && get(/databases/$(database)/documents/trips/$(tripId)).data.status == 'active';
+        return isMember(tripId) && activeTrip(tripData(tripId));
+      }
+
+      // Both halves of a departure must identify the same existing non-organizer.
+      function mayRemove(uid) {
+        return activeMember() && uid != tripData(tripId).organizerUid
+          && (uid == request.auth.uid || request.auth.uid == tripData(tripId).organizerUid)
+          && exists(/databases/$(database)/documents/trips/$(tripId)/members/$(uid));
       }
 
       match /presence/{uid} {
@@ -54,12 +135,13 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['lastSeen'])
           && request.resource.data.lastSeen is timestamp
           && request.resource.data.lastSeen == request.time;
-        allow delete: if false;
+        allow delete: if organizerDeleting(tripId);
       }
 
       match /items/{itemId} {
         function canManage() {
-          return resource.data.addedBy == request.auth.uid;
+          return resource.data.addedBy == request.auth.uid
+            || (tripData(tripId).organizerUid == request.auth.uid && departed(tripId, resource.data.addedBy));
         }
 
         function validItem() {
@@ -84,10 +166,10 @@ service cloud.firestore {
         allow update: if activeMember() && validItem()
           && request.resource.data.addedBy == resource.data.addedBy
           && request.resource.data.createdAt == resource.data.createdAt
-          && (canManage()
-            || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['completed'])
-            || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isDayPrimary']));
-        allow delete: if activeMember() && canManage();
+          && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['completed'])
+            || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isDayPrimary'])
+            || canManage());
+        allow delete: if organizerDeleting(tripId) || (activeMember() && canManage());
       }
 
       function validMemoFields(m) {
@@ -120,14 +202,15 @@ service cloud.firestore {
         }
 
         function canManage() {
-          return resource.data.createdBy == request.auth.uid;
+          return resource.data.createdBy == request.auth.uid
+            || (tripData(tripId).organizerUid == request.auth.uid && departed(tripId, resource.data.createdBy));
         }
 
         allow read: if isMember(tripId);
         allow create: if activeMember() && validMemo(request.resource.data);
         allow update: if activeMember() && canManage() && validMemoFields(request.resource.data)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text']);
-        allow delete: if activeMember() && canManage();
+        allow delete: if organizerDeleting(tripId) || (activeMember() && canManage());
 
         match /done/{uid} {
           function canTick() {
@@ -138,7 +221,7 @@ service cloud.firestore {
           allow read: if isMember(tripId);
           allow create: if activeMember() && canTick()
             && request.resource.data.keys().hasOnly(['doneAt']) && request.resource.data.doneAt == request.time;
-          allow delete: if activeMember() && canTick();
+          allow delete: if organizerDeleting(tripId) || (activeMember() && canTick());
         }
       }
 
@@ -148,7 +231,13 @@ service cloud.firestore {
             && validMemoFields(m) && m.completed is bool;
         }
 
-        allow read, delete: if isMember(tripId) && uid == request.auth.uid;
+        function needsCleanup() {
+          return !exists(/databases/$(database)/documents/trips/$(tripId))
+            || exists(/databases/$(database)/documents/trips/$(tripId)/removedMembers/$(uid));
+        }
+
+        allow read: if signedIn() && uid == request.auth.uid && (needsCleanup() || isMember(tripId));
+        allow delete: if signedIn() && uid == request.auth.uid && (needsCleanup() || activeMember());
         allow create: if activeMember() && uid == request.auth.uid && validPrivateMemo(request.resource.data)
           && request.resource.data.createdAt == request.time;
         allow update: if activeMember() && uid == request.auth.uid && validPrivateMemo(request.resource.data)
@@ -176,8 +265,15 @@ service cloud.firestore {
 
         allow read: if isMember(tripId);
         allow create: if activeMember() && validPoll();
+        allow delete: if organizerDeleting(tripId);
 
         match /changes/{changeId} {
+          function canManageProposal() {
+            let proposer = get(/databases/$(database)/documents/trips/$(tripId)/polls/$(pollId)).data.proposerUid;
+            return proposer == request.auth.uid
+              || (tripData(tripId).organizerUid == request.auth.uid && departed(tripId, proposer));
+          }
+
           function validChange(c) {
             return c.byUid == request.auth.uid && c.byName is string && c.createdAt == request.time
               && ((c.kind == 'cancel' && c.keys().hasOnly(['kind', 'byUid', 'byName', 'createdAt']))
@@ -188,13 +284,13 @@ service cloud.firestore {
           }
 
           allow read: if isMember(tripId);
-          allow create: if activeMember() && validChange(request.resource.data)
-            && get(/databases/$(database)/documents/trips/$(tripId)/polls/$(pollId)).data.proposerUid == request.auth.uid;
-          allow update, delete: if false;
+          allow create: if activeMember() && validChange(request.resource.data) && canManageProposal();
+          allow delete: if organizerDeleting(tripId);
         }
 
         match /votes/{uid} {
           allow read: if isMember(tripId);
+          allow delete: if organizerDeleting(tripId);
           allow create, update: if activeMember() && uid == request.auth.uid
             && request.time < get(/databases/$(database)/documents/trips/$(tripId)/polls/$(pollId)).data.createdAt
               + duration.value(24, 'h')
@@ -205,6 +301,7 @@ service cloud.firestore {
 
         match /comments/{cid} {
           allow read: if isMember(tripId);
+          allow delete: if organizerDeleting(tripId);
           allow create: if activeMember()
             && exists(/databases/$(database)/documents/trips/$(tripId)/polls/$(pollId))
             && request.resource.data.keys().hasOnly(['authorUid', 'authorName', 'content', 'createdAt'])
@@ -222,20 +319,74 @@ service cloud.firestore {
             && !exists(/databases/$(database)/documents/trips/$(tripId))
             && isOrganizerAfter(tripId))
           || (request.resource.data.role == 'friend'
+            && activeTrip(tripData(tripId))
+            && !existsAfter(/databases/$(database)/documents/trips/$(tripId)/removedMembers/$(uid))
             && inviteMatches(tripId, request.resource.data.inviteToken))
         );
-        allow update: if signedIn() && uid == request.auth.uid
+        allow update: if activeMember() && uid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName']);
+        allow delete: if (organizerDeleting(tripId)
+            && (uid != request.auth.uid || !existsAfter(/databases/$(database)/documents/trips/$(tripId))))
+          || (mayRemove(uid)
+            && !exists(/databases/$(database)/documents/trips/$(tripId)/removedMembers/$(uid))
+            && existsAfter(/databases/$(database)/documents/trips/$(tripId)/removedMembers/$(uid)));
+      }
+
+      match /removedMembers/{uid} {
+        allow read: if (signedIn() && uid == request.auth.uid) || isMember(tripId);
+        allow create: if mayRemove(uid)
+          && !existsAfter(/databases/$(database)/documents/trips/$(tripId)/members/$(uid))
+          && request.resource.data.keys().hasOnly(['displayName', 'avatarBg', 'removedAt', 'by'])
+          && request.resource.data.displayName is string && request.resource.data.displayName.size() <= 40
+          && request.resource.data.avatarBg is string && request.resource.data.removedAt == request.time
+          && request.resource.data.by == request.auth.uid;
+        allow delete: if organizerDeleting(tripId)
+          || (signedIn() && uid == request.auth.uid && activeTrip(tripData(tripId))
+            && !exists(/databases/$(database)/documents/trips/$(tripId)/members/$(uid))
+            && existsAfter(/databases/$(database)/documents/trips/$(tripId)/members/$(uid)));
       }
     }
 
     match /invites/{token} {
+      // A trip has one cleanup token. Only its initial batch may create it in history.
+      function validInvite(tripId) {
+        let trip = getAfter(/databases/$(database)/documents/trips/$(tripId)).data;
+        return trip.inviteToken == token && trip.get('deleting', false) != true
+          && (!exists(/databases/$(database)/documents/trips/$(tripId)) || !tripIsHistory(trip));
+      }
+
       allow get: if signedIn();
-      allow create: if isOrganizerAfter(request.resource.data.tripId);
+      allow create: if isOrganizerAfter(request.resource.data.tripId)
+        && validInvite(request.resource.data.tripId);
       allow update: if isOrganizerAfter(resource.data.tripId)
+        && activeTrip(tripData(resource.data.tripId))
         && request.resource.data.tripTitle is string
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tripTitle']);
-      allow delete: if isOrganizerAfter(resource.data.tripId);
+      allow delete: if organizerDeleting(resource.data.tripId)
+        || (isOrganizerAfter(resource.data.tripId)
+          && (activeTrip(tripData(resource.data.tripId))
+            || getAfter(/databases/$(database)/documents/trips/$(resource.data.tripId)).data.get('deleting', false) == true));
+    }
+
+    match /publicShares/{tripId} {
+      // Rules cannot iterate the list. buildPublicShare allowlists each stop, covered by tests.
+      function validShare(s) {
+        return s.keys().hasOnly(['title', 'destination', 'startDate', 'endDate', 'daysCount', 'items', 'updatedAt'])
+          && s.title is string && s.title.size() <= 120
+          && s.destination is string && s.destination.size() <= 120
+          && dateString(s.startDate) && dateString(s.endDate)
+          && s.daysCount is int && s.daysCount >= 1 && s.daysCount <= 60
+          && s.items is list && s.items.size() <= 400 && s.updatedAt == request.time;
+      }
+
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if signedIn() && tripData(tripId).organizerUid == request.auth.uid
+        && tripIsHistory(tripData(tripId))
+        && getAfter(/databases/$(database)/documents/trips/$(tripId)).data.get('deleting', false) != true
+        && validShare(request.resource.data);
+      allow delete: if organizerDeleting(tripId)
+        || (signedIn() && tripData(tripId).organizerUid == request.auth.uid);
     }
 
     match /users/{uid}/trips/{tripId} {

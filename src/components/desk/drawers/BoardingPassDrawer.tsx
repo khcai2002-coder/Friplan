@@ -4,19 +4,18 @@ import {
   Copy,
   Eye,
   FolderOpen,
-  Lock,
+  CircleMinus,
   MapPin,
   Pencil,
   Plane,
   Users,
-  X,
 } from 'lucide-react';
 import type { Member } from '../../../types/trip';
 import { isRealMode } from '../../../firebase/config';
 import { DestinationFields } from '../../DestinationFields';
 import type { Destination } from '../../../data/destinations';
 import { validateTripDates } from '../../../utils/tripDates';
-import { canEditTimelineItem, canLockTrip } from '../../../utils/tripRules';
+import { canDeleteTrip, canLeaveTrip, canRemoveMember, editable } from '../../../utils/tripRules';
 import { InviteLinkPanel } from '../InviteLinkPanel';
 import {
   formatBoardingPassDate,
@@ -37,7 +36,7 @@ export function BoardingPassDrawer({
   onToggleRole,
   onCopyInviteLink,
   onOpenAlbumNotice,
-  onRequestLockTrip,
+  onMemberAction,
   onOpenPureSharePreview,
   onCopyPureShareLink,
   onUpdateTripMeta,
@@ -48,19 +47,41 @@ export function BoardingPassDrawer({
   const [draftDestination, setDraftDestination] = useState<Destination>();
   const [draftStartDate, setDraftStartDate] = useState(trip.startDate);
   const [draftEndDate, setDraftEndDate] = useState(trip.endDate);
-  const [draftMembers, setDraftMembers] = useState<Member[]>(trip.members);
+  const [busy, setBusy] = useState<'delete' | 'member'>();
+  const [error, setError] = useState('');
+  // The drawer is a modal dialog, above the desk's toast.
+  useEffect(() => {
+    if (!error) return;
+    const timer = window.setTimeout(() => setError(''), 3200);
+    return () => window.clearTimeout(timer);
+  }, [error]);
+
+  async function confirmAction(action: Member | 'delete' | 'leave') {
+    const message = action === 'delete'
+      ? '删除旅程? 删除后所有人的行程、便签、投票、花费都会一起删除，公开链接也会失效，无法恢复。'
+      : action === 'leave' ? '离开旅程? 你添加的行程和待办会保留，私密便签会被删除。'
+      : '移除 ' + action.name + '? 他加的行程和待办会保留并标「已离开」，他的私密便签会被删除。';
+    if (busy || !window.confirm(message)) return;
+    setError('');
+    setBusy(action === 'delete' ? 'delete' : 'member');
+    try {
+      await onMemberAction(action);
+    } catch {
+      setError(action === 'delete' ? '删除未完成，请重试' : '操作失败，请重试');
+    } finally {
+      setBusy(undefined);
+    }
+  }
 
   useEffect(() => {
     setDraftTitle(trip.title);
     setDraftDestination(undefined);
     setDraftStartDate(trip.startDate);
     setDraftEndDate(trip.endDate);
-    setDraftMembers(trip.members);
     setEditingTripMeta(false);
   }, [trip.id, trip.title, trip.destination, trip.startDate, trip.endDate, trip.members, activeDrawer]);
 
-  const isLocked = trip.status === 'locked';
-  const canEdit = isRealMode ? canEditTimelineItem(role, trip.status) : !isLocked;
+  const canEdit = editable(trip) && role === 'organizer';
 
   const meta = getTicketCountryMeta(trip.destination);
   const startParts = formatBoardingPassDate(trip.startDate);
@@ -83,7 +104,7 @@ export function BoardingPassDrawer({
       startDate: draftStartDate,
       endDate: draftEndDate,
       daysCount: dates.days,
-      members: draftMembers.length > 0 ? draftMembers : trip.members,
+      members: trip.members,
     });
     setEditingTripMeta(false);
   };
@@ -228,43 +249,6 @@ export function BoardingPassDrawer({
                 <p role="alert" className="text-xs text-[#8F3524]">{dates.error}</p>
               )}
 
-              {/* Companion Roster Editor */}
-              <div className="space-y-1.5">
-                <span className="block text-[10.5px] font-bold text-[#705C4E]">
-                  同行人数（{draftMembers.length} 人）
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {draftMembers.map((m) => (
-                    <span
-                      key={m.id}
-                      className="inline-flex items-center gap-1 pl-1.5 pr-2 py-0.5 rounded-full bg-[#FCF8EE] border border-[#D8C4A4] text-[11px] text-[#3E2F25]"
-                    >
-                      <span
-                        className="w-4 h-4 rounded-full text-[9px] font-bold text-[#FBF7EE] flex items-center justify-center"
-                        style={{ backgroundColor: m.avatarBg }}
-                      >
-                        {m.name.slice(0, 1)}
-                      </span>
-                      <span>{m.name}</span>
-                      {!isRealMode && m.role !== 'organizer' && draftMembers.length > 1 && (
-                        <button
-                          type="button"
-                          aria-label={`移除旅伴 ${m.name}`}
-                          onClick={() =>
-                            setDraftMembers((prev) =>
-                              prev.filter((x) => x.id !== m.id)
-                            )
-                          }
-                          className="text-[#8A7462] hover:text-[#B85E47] cursor-pointer"
-                        >
-                          <X className="w-3 h-3" />
-                        </button>
-                      )}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
               <div className="flex justify-end gap-2 pt-1">
                 <button
                   type="button"
@@ -358,12 +342,25 @@ export function BoardingPassDrawer({
                   <span className="text-[10px] opacity-75">
                     {m.role === 'organizer' ? '发起人' : '旅伴'}
                   </span>
+                  {m.id !== currentMember.id && canRemoveMember(currentMember, trip, m) &&
+                    <button type="button" aria-label={'移除 ' + m.name} disabled={!!busy}
+                      className="grid size-7 place-items-center text-red-800" onClick={() => confirmAction(m)}>
+                      <CircleMinus size={16} />
+                    </button>}
                 </span>
               ))}
             </div>
+            {canDeleteTrip(role) ? (
+              <button type="button" className="min-h-11 text-sm text-red-800" disabled={!!busy}
+                onClick={() => confirmAction('delete')}>{busy === 'delete' ? '正在删除…' : '删除旅程'}</button>
+            ) : canLeaveTrip(currentMember, trip) && (
+              <button type="button" className="min-h-11 text-sm text-red-800" disabled={!!busy}
+                onClick={() => confirmAction('leave')}>离开旅程</button>
+            )}
+            {error && <p role="alert" className="rounded-xl bg-espresso p-2 text-center text-sm text-white">{error}</p>}
           </div>
 
-          {!editingTripMeta && <InviteLinkPanel trip={trip} role={role}
+          {editable(trip) && !editingTripMeta && <InviteLinkPanel trip={trip} role={role}
             testId="boarding-copy-invite" onCopyInviteLink={onCopyInviteLink} />}
 
           {/* Trip Management Actions (Also serves as Mobile Zero-Navbar Hub!) */}
@@ -394,7 +391,7 @@ export function BoardingPassDrawer({
               <span>纯行程只读预览</span>
             </button>
 
-            <button
+            {!isRealMode && !trip.isHistory && <button
               type="button"
               data-testid="boarding-copy-pure-share"
               onClick={onCopyPureShareLink}
@@ -402,7 +399,7 @@ export function BoardingPassDrawer({
             >
               <Copy className="w-3.5 h-3.5 text-[#B85E47]" />
               <span>复制纯行程链接</span>
-            </button>
+            </button>}
 
             {isRealMode && trip.albumUrl && (
               <a href={trip.albumUrl} target="_blank" rel="noopener noreferrer"
@@ -412,7 +409,7 @@ export function BoardingPassDrawer({
                 <span className="truncate">{trip.albumLabel || '外链团队云相册'}</span>
               </a>
             )}
-            {(!isRealMode || role === 'organizer' || !trip.albumUrl) && (
+            {(!isRealMode || (editable(trip) && (role === 'organizer' || !trip.albumUrl))) && (
               <button
                 type="button"
                 disabled={isRealMode && role !== 'organizer'}
@@ -428,25 +425,6 @@ export function BoardingPassDrawer({
               </button>
             )}
 
-            {canLockTrip(role, trip.status) ? (
-              <button
-                type="button"
-                data-testid="boarding-lock-trip"
-                onClick={() => {
-                  onClose();
-                  onRequestLockTrip();
-                }}
-                className="min-h-[42px] px-3 rounded-xl bg-[#FAECE7] border border-[#B85E47]/40 text-xs font-bold text-[#8E3F2C] hover:bg-[#F5DDD5] inline-flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                <Lock className="w-3.5 h-3.5" />
-                <span>锁定归档行程</span>
-              </button>
-            ) : (
-              <div className="min-h-[42px] px-3 rounded-xl bg-[#F5EDDC]/70 border border-dashed border-[#D8C4A4] text-[11px] font-semibold text-[#7C6552] inline-flex items-center justify-center gap-1.5">
-                <Lock className="w-3.5 h-3.5" />
-                <span>{isLocked ? '行程已锁定归档' : '仅发起人可锁定'}</span>
-              </div>
-            )}
           </div>
         </div>
 

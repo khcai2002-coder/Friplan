@@ -1,8 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { AlarmClock, Check, ChevronDown, Users, X } from 'lucide-react';
+import { AlarmClock, Pencil, Check, ChevronDown, Users, X } from 'lucide-react';
 import { VotePage, pollStatusLabel } from './VotePage';
 import { formatReminder, isReminderOverdue, reminderTimestamp } from '../../../utils/reminder';
-import { canDeleteMemo, canTick, isMemoSubmitKey, orderedMemoRows, type MemoRow } from '../../../utils/todos';
+import { canDeleteMemo, canManageMemo, canTickMemo, editable, stopAdderLabel } from '../../../utils/tripRules';
+import { isMemoSubmitKey, orderedMemoRows, type MemoRow } from '../../../utils/todos';
 import type { MemoItem } from '../../../types/trip';
 import type { DrawerProps } from '../DeskModuleDrawers';
 import { DeleteButton } from '../StopRow';
@@ -79,7 +80,7 @@ function MemoLine({ row, actions, revealed, reveal }: {
   };
   const tag = poll ? pollStatusLabel(poll) : pending && !checked ? '待确认' : '';
   const owners = memo.ownerMode === 'some' && memo.ownerIds?.map(id =>
-    trip.members.find(member => member.id === id)?.name ?? id).join('、');
+    stopAdderLabel({ addedBy: id, createdBy: '旅伴' }, trip)).join('、');
   const box = <span className={`grid size-5 shrink-0 place-items-center rounded-[4px] border-2 ${checked ? 'text-neutral-500' : ''}`}>
     {checked && <Check size={16} strokeWidth={3} />}
   </span>;
@@ -88,6 +89,8 @@ function MemoLine({ row, actions, revealed, reveal }: {
       <span className={checked ? 'text-neutral-500 line-through' : ''}>{memo.text}</span>
       {tag && <span className={`ml-1.5 inline-block rounded-full px-2 py-0.5 text-xs ${poll ? 'bg-blue-100 text-blue-900' : 'bg-amber-200 text-amber-950'}`}>{tag}</span>}
       {memo.stopDetails?.pendingNote && <span className="block text-sm">{memo.stopDetails.pendingNote}</span>}
+      {!pending && memo.createdBy && trip.departed.some(m => m.id === memo.createdBy) &&
+        <span className="block text-xs text-neutral-600">添加人：{stopAdderLabel({ addedBy: memo.createdBy, createdBy: '' }, trip)}</span>}
       {owners && <span className="block text-xs text-neutral-600">负责：{owners}</span>}
       {memo.reminderTime && <MemoReminder key={memo.reminderTime} value={memo.reminderTime} />}
     </span>
@@ -110,12 +113,18 @@ function MemoLine({ row, actions, revealed, reveal }: {
         {poll ? (
           <button type="button" onClick={jump} className="flex w-full cursor-pointer items-center gap-2">{box}{content}</button>
         ) : <>
-          <button type="button" disabled={!canTick(memo, currentMember.id, trip.status)}
+          <button type="button" disabled={!canTickMemo(trip, memo, currentMember.id)}
             aria-pressed={checked} aria-label={`${checked ? pending ? '已确认' : '取消勾选' : '勾选'}：${memo.text}`}
             data-testid={`memo-drawer-toggle-${memo.id}`} onClick={() => onToggleMemo(memo)}
             className="-my-1 -ml-1 grid h-11 w-8 shrink-0 place-items-center enabled:cursor-pointer disabled:opacity-50">{box}</button>
           {pending ? <button type="button" onClick={jump}
             className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">{content}</button> : content}
+          {memo.scope === 'public' && !memo.derived && canManageMemo(trip, memo, currentMember.id) &&
+            <button type="button" className="grid size-10 shrink-0 place-items-center" aria-label="编辑便签"
+              onClick={() => {
+                const text = window.prompt('编辑便签（最多 200 字）', memo.text)?.trim();
+                if (text && text !== memo.text) actions.onEditMemo(memo, text);
+              }}><Pencil size={16} /></button>}
         </>}
       </div>
       {open && <div className="absolute inset-y-0 right-0" onClick={e => e.stopPropagation()}>
@@ -255,8 +264,8 @@ export function MemoDrawer(actions: DrawerProps) {
         </ul>
         <div className="memo-rules flex-1" />
       </div>
-      <p className="shrink-0 py-2 text-sm text-neutral-600">← 左滑删除</p>
-      {trip.status === 'active' && <MemoInput key={`input-${scope}`} actions={actions} scope={scope} draft={drafts[scope]}
+      {editable(trip) && <p className="shrink-0 py-2 text-sm text-neutral-600">← 左滑删除</p>}
+      {editable(trip) && <MemoInput key={`input-${scope}`} actions={actions} scope={scope} draft={drafts[scope]}
         update={draft => setDrafts(prev => ({ ...prev, [scope]: draft }))} />}
     </section>
   );

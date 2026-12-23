@@ -94,8 +94,8 @@ export function LoginTripListScreen({
   const [emailInput, setEmailInput] = useState('amu.demo@friplan.example');
   const [showEmailForm, setShowEmailForm] = useState(false);
 
-  const activeTrips = trips.filter((t) => t.status === 'active');
-  const lockedTrips = trips.filter((t) => t.status === 'locked');
+  const activeTrips = trips.filter((t) => !t.isHistory);
+  const lockedTrips = trips.filter((t) => t.isHistory);
 
   const { user, signOut, busy, error } = useAuth();
   if (isRealMode && !user) {
@@ -321,8 +321,8 @@ export function LoginTripListScreen({
           </div>
           <p className="text-xs text-[#6E5D57] w-full sm:w-auto">
             {role === 'organizer'
-              ? '可编辑行程明细、锁定历史记录'
-              : '可添加/发起投票、协作备忘，无法锁定或改他人日程'}
+              ? '可编辑行程明细、结束旅程'
+              : '可添加/发起投票、协作备忘，无法结束旅程或改他人日程'}
           </p>
         </div>}
 
@@ -370,7 +370,7 @@ export function LoginTripListScreen({
             id="locked-trips-heading"
             className="font-serif text-lg font-bold text-[#3B2E2A]"
           >
-            历史已锁定归档
+            历史旅程
           </h2>
           <span className="text-xs text-[#6E5D57] font-mono tabular-nums">
             共 {lockedTrips.length} 枚归档票根
@@ -379,7 +379,7 @@ export function LoginTripListScreen({
 
         {lockedTrips.length === 0 ? (
           <div className="notebook-card rounded-2xl p-6 text-center text-sm text-[#6E5D57]">
-            暂无已锁定的历史旅程，发起人可在行程右上角「分享与更多」菜单中将结束的行程归档锁定。
+            暂无历史旅程。发起人可在旅程文件夹中结束旅程。
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -456,7 +456,7 @@ function TripListCard({
   trip: Trip;
   onSelect: () => void;
 }) {
-  const isLocked = trip.status === 'locked';
+  const isLocked = trip.isHistory;
   const ticketMeta = getTicketCountryMeta(trip.destination);
   const dateRange = formatTicketDateRange(trip.startDate, trip.endDate);
 

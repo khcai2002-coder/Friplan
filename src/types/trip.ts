@@ -165,6 +165,10 @@ export interface Trip {
   daysCount: number;
   countdownLabel: string;
   status: TripStatus;
+  isHistory: boolean;
+  endedAt?: number;
+  deleting?: boolean;
+  departed: Pick<Member, 'id' | 'name' | 'avatarBg'>[];
   coverImage: string;
   albumUrl: string;
   albumLabel: string;

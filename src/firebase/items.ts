@@ -5,8 +5,10 @@ import { itemDocToItem, itemFields, itemToDocData, type StopInput } from './item
 
 const items = (tripId: string) => collection(db(), 'trips', tripId, 'items');
 
-export function subscribeItems(tripId: string, receive: (items: ItineraryItem[]) => void, fail: () => void) {
-  return onSnapshot(items(tripId), snapshot => receive(snapshot.docs.map(itemDocToItem)), fail);
+export function subscribeItems(tripId: string, receive: (items: ItineraryItem[], synced: boolean) => void, fail: (code: string) => void) {
+  return onSnapshot(items(tripId), { includeMetadataChanges: true }, snapshot => {
+    receive(snapshot.docs.map(itemDocToItem), !snapshot.metadata.fromCache && !snapshot.metadata.hasPendingWrites);
+  }, error => fail(error.code));
 }
 
 export async function saveItem(tripId: string, item: StopInput, uid: string, previousDay?: number) {

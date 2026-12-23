@@ -1,5 +1,5 @@
 import { buildPublicShare } from './publicShare.ts';
-import { canDeleteMemo, orderedMemoRows, pendingTodos } from './todos.ts';
+import { orderedMemoRows, pendingTodos } from './todos.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -8,7 +8,7 @@ import {
   applyPollVote,
   buildGoogleMapsDirectionsUrl,
   calculateTripDaysInclusive,
-  canAddOrVote,
+  canAddOrVote, canDeleteMemo, canTickMemo, removeDemoMember, stopAdderLabel,
   canEditStop,
   canEditTimelineItem,
   canLockTrip,
@@ -52,6 +52,7 @@ const sampleTrip: Trip = {
   endDate: '2027-01-05',
   daysCount: 4,
   countdownLabel: '还有 12 天出发',
+  isHistory: false, departed: [],
   status: 'active',
   coverImage: '/cover.jpg',
   albumUrl: 'https://photos.example.com/private-album',
@@ -226,7 +227,7 @@ test('buildPublicShare strips album links, memos, invite codes, and member email
   assert.equal(serialized.includes('给家人买手信清单'), false);
   assert.equal(serialized.includes('FRI-LISBON-88'), false);
   assert.equal(pure.items.length, 2);
-  assert.equal(pure.budgetSummary.length, 2);
+  assert.equal('budgetSummary' in pure, false);
 });
 
 test('trip permissions depend on role and lock status', () => {
@@ -769,6 +770,36 @@ test('only the stop adder gets a badge for pending confirmation and confirming r
   assert.equal(badge('u1', false), 0);
   assert.equal(badge('u2', false), 1);
   assert.equal(badge('u2', true), 0);
+});
+
+test('demo removal preserves attribution, public tasks and organizer confirmation rights', () => {
+  const [organizer, friend, other] = sampleTrip.members;
+  const stop = { ...sampleTrip.items[0], addedBy: friend.id, confirmed: false };
+  const memo = { ...sampleTrip.memos[0], createdBy: friend.id, doneBy: [] };
+  const personal = { ...sampleTrip.memos[1], ownerId: friend.id };
+  const trip = removeDemoMember({ ...sampleTrip, items: [stop], memos: [memo, personal] }, friend);
+  assert.deepEqual(trip.memos, [memo]);
+  assert.equal(trip.items[0].addedBy, friend.id);
+  assert.equal(stopAdderLabel(stop, trip), friend.name + ' 已离开');
+  assert.equal(canDeleteMemo(memo, organizer.id, trip), true);
+  assert.equal(canDeleteMemo(memo, other.id, trip), false);
+  const [task] = pendingTodos(trip.items, trip.members);
+  assert.equal(canTickMemo(trip, task, organizer.id), true);
+  assert.equal(canTickMemo(trip, task, other.id), false);
+  assert.equal(countMyOpenTasks(trip, organizer.id, [], [task]), 1);
+  assert.equal(canTickMemo(trip, { ...task, doneBy: [friend.id] }, organizer.id), false);
+});
+
+test('date-based history blocks voting, pinning, memo actions and task badges', () => {
+  const trip = { ...sampleTrip, isHistory: true };
+  const memo = { ...trip.memos[0], createdBy: 'u1', doneBy: [] };
+  assert.equal(canDeleteMemo(memo, 'u1', trip), false);
+  assert.equal(canTickMemo(trip, memo, 'u1'), false);
+  assert.equal(canDeleteMemo(trip.memos[1], 'u1', trip), false);
+  assert.equal(countMyOpenTasks(trip, 'u1', trip.polls, [memo]), 0);
+  assert.equal(dayPrimaryChanges(trip, trip.items[0], 'u1'), null);
+  assert.equal(nextCompletion(trip, trip.items[0].id), null);
+  assert.equal(applyPollVote(trip, trip.polls[0].id, 'u1', 'yes', trip.polls[0].createdAt).trip, trip);
 });
 
 test('only the author can delete an unchecked public memo, even when the viewer organizes the trip', () => {
