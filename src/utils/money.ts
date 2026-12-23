@@ -1,3 +1,5 @@
+import { isShelved } from './shelf.ts';
+
 /** Parse the original digits before converting to a number. Blank means free. */
 export function parseCents(value: string | number): number | null {
   const text = String(value).trim();
@@ -8,13 +10,14 @@ export function parseCents(value: string | number): number | null {
   return Number.isSafeInteger(cents) ? cents : null;
 }
 
-export function groupCosts<T extends { costAmount: number; cancelled?: boolean }, K extends string>(
+export function groupCosts<T extends { costAmount: number; day?: number; cancelled?: boolean; shelved?: boolean }, K extends string>(
   items: T[],
-  keyFor: (item: T) => K
+  keyFor: (item: T) => K,
+  daysCount?: number
 ) {
   const groups = new Map<K, { cents: number; items: T[] }>();
   for (const item of items) {
-    if (item.cancelled) continue;
+    if (isShelved({ daysCount }, item)) continue;
     const cents = parseCents(item.costAmount);
     const key = keyFor(item);
     if (!key || !cents) continue;

@@ -232,7 +232,7 @@ export function MemoDrawer(actions: DrawerProps) {
   if (selectedPoll) {
     const { id, status, changes } = selectedPoll;
     const stop = status === 'adopted' && changes?.length ? trip.items.find(item => item.fromPollId === id) : undefined;
-    const changeLabel = stop?.cancelled ? '已取消' : stop?.changed ? '已修改' : undefined;
+    const changeLabel = stop?.changed ? '已修改' : undefined;
     return shell.render(
       <VotePage key={id} poll={{ ...selectedPoll, ...stop, id, changeLabel }} trip={trip} currentMember={currentMember}
         onBackToPlanner={onBackToPlanner} onClose={onClose} onVote={onVote} onAddComment={onAddComment}

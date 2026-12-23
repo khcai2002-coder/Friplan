@@ -1,7 +1,9 @@
-import { addDoc, collection, deleteDoc, deleteField, doc, onSnapshot, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore';
-import type { ItineraryItem } from '../types/trip';
+import { addDoc, collection, deleteField, doc, onSnapshot, serverTimestamp, updateDoc, writeBatch } from 'firebase/firestore';
+import type { ItineraryItem, Trip } from '../types/trip';
+import { buildRestoredItemFields, type RestoreEdits, type StopEntry } from '../utils/shelf';
+import { createOnce } from './shelfWrite';
 import { db } from './db';
-import { itemDocToItem, itemFields, itemToDocData, type StopInput } from './itemData';
+import { dayMoveFields, itemDocToItem, itemFields, itemToDocData, type StopInput } from './itemData';
 
 const items = (tripId: string) => collection(db(), 'trips', tripId, 'items');
 
@@ -23,7 +25,23 @@ export async function saveItem(tripId: string, item: StopInput, uid: string, pre
   }
 }
 
-export const deleteItem = (tripId: string, id: string) => deleteDoc(doc(items(tripId), id));
+export const shelveItem = (tripId: string, id: string) => updateDoc(doc(items(tripId), id), { shelved: true });
+
+export function restoreItem(trip: Trip, entry: StopEntry, edits: RestoreEdits, uid: string) {
+  if (entry.item.fromPollId) throw new Error('Expected ordinary stop');
+  const item = buildRestoredItemFields(entry, edits, uid, trip.daysCount);
+  const { day, time, title, description, costName, costAmount, currency, category, pending, pendingNote } = itemFields(item);
+  return updateDoc(doc(items(trip.id), item.id), {
+    ...dayMoveFields(day, entry.item.day), time, title, description, costName, costAmount, currency,
+    category, pending, pendingNote: pendingNote ?? deleteField(), addedBy: uid, shelved: false,
+  });
+}
+
+export function restorePollStop(trip: Trip, entry: StopEntry, edits: RestoreEdits, uid: string) {
+  if (!entry.item.fromPollId) throw new Error('Expected adopted stop');
+  const item = buildRestoredItemFields(entry, edits, uid, trip.daysCount);
+  return createOnce(doc(items(trip.id), item.id), { ...itemToDocData(item, uid), createdAt: serverTimestamp() });
+}
 
 export function setDayPrimary(tripId: string, changes: { id: string; isDayPrimary: boolean }[]) {
   const stops = items(tripId);

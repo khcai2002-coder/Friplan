@@ -1,8 +1,10 @@
-# Manual preview deploy to GitHub Pages. Run from main with the branch to preview (default m-01).
+# GitHub Pages previews run on every push to an m-* branch and by hand (default m-01).
 # The preview is public (the repo is public). Mock data unless the repo Variables VITE_FIREBASE_* are set.
 name: Pages preview
 
 on:
+  push:
+    branches: ['m-*']
   workflow_dispatch:
     inputs:
       ref:
@@ -25,8 +27,9 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ inputs.ref || github.ref_name }}
           persist-credentials: false
+      - run: echo "VITE_BUILD_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
       - uses: actions/setup-node@v5
         with:
           node-version: "22"

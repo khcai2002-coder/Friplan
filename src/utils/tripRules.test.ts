@@ -330,12 +330,12 @@ test('aggregateReceiptByCategory computes category rows, total, per-person estim
   assert.ok(receipt.usagePercent > 0 && receipt.usagePercent <= 100);
 });
 
-test('cancelled stops remain in the planner but leave routes, pins, primary, money, progress and tasks', () => {
+test('cancelled stops leave the planner, routes, pins, primary, money, progress and tasks', () => {
   const stop = sampleTrip.items[1];
   const cancelled = { ...sampleTrip.items[0], cancelled: true, isDayPrimary: true, confirmed: false };
   const items = [cancelled, stop];
   const trip = { ...sampleTrip, items };
-  assert.deepEqual(getPlannerDays(items, 1), [items]);
+  assert.deepEqual(getPlannerDays(items, 1), [[stop]]);
   for (const page of ['all', 1] as const) {
     assert.deepEqual(getMapDisplayItems(items, page), [stop]);
     assert.deepEqual(getReceiptPage(items, page, 2), getReceiptPage([stop], page, 2));
@@ -393,7 +393,7 @@ test('planner interleaves active polls, even after voting, without using them as
     polls: [poll, { ...poll, id: 'adopted', status: 'adopted' as const }, { ...poll, id: 'later', day: 2 }],
   };
   const rows = plannerRows(trip, 1);
-  assert.deepEqual(rows, [cancelled, poll, pending, adopted]);
+  assert.deepEqual(rows, [poll, pending, adopted]);
   assert.equal(dayPrimary(rows), pending);
   assert.equal(dayPrimary(plannerRows(trip, 2)), undefined);
   assert.deepEqual(plannerRows(trip, 3), []);

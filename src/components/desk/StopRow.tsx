@@ -14,7 +14,7 @@ export function stopAdder(trip: Trip, item: ItineraryItem | PollProposal) {
   return { id, member, name: stopAdderLabel({ addedBy: id, createdBy: poll ? item.proposerName : item.createdBy }, trip) };
 }
 
-export function Avatar({ member, name = member?.name || '旅伴' }: { member?: Member; name?: string }) {
+export function Avatar({ member, name = member?.name || '旅伴' }: { member?: Pick<Member, 'name' | 'avatarBg'>; name?: string }) {
   return <span role="img" aria-label={name} title={name} style={{ backgroundColor: member?.avatarBg }}
     className="grid size-7 shrink-0 place-items-center rounded-full bg-neutral-500 text-xs text-white">
     {Array.from(name)[0]}
@@ -39,14 +39,13 @@ function Notes({ text, notebook }: { text: string; notebook?: boolean }) {
   );
 }
 
-export function NotebookEntry({ item, member, name, status, actions, onFocus, cancelled }: {
+export function NotebookEntry({ item, member, name, status, actions, onFocus }: {
   item: ItineraryItem | PollProposal;
   member?: Member;
   name: string;
   status?: ReactNode;
   actions?: ReactNode;
   onFocus?: () => void;
-  cancelled?: boolean;
 }) {
   const place = <>
     <span className="grid h-(--rule-step) shrink-0 place-items-center"><MapPin size={20} strokeWidth={1.6} /></span>
@@ -66,7 +65,7 @@ export function NotebookEntry({ item, member, name, status, actions, onFocus, ca
       </div>
       {onFocus
         ? <button type="button" title={item.location} onClick={onFocus} className="flex max-w-full cursor-pointer gap-2 text-left">{place}</button>
-        : <h3 title={item.location} className={`flex gap-2 ${cancelled ? 'line-through' : ''}`}>{place}</h3>}
+        : <h3 title={item.location} className="flex gap-2">{place}</h3>}
       <p className="flex items-end gap-2">
         <span className="min-w-0">添加人：{name}</span>
         <span className="grid h-(--rule-step) shrink-0 place-items-center"><Avatar member={member} name={name} /></span>
@@ -91,14 +90,11 @@ export function StopRow({ trip, item, memberId, primary, notebook, onFocus, onOp
   onDeleteItem, onSetDayPrimaryItem, onCancelProposal }: StopRowProps) {
   const poll = 'proposerId' in item;
   const pending = !poll && !item.fromPollId && item.confirmed === false;
-  const cancelled = !poll && item.cancelled;
   const canPin = !poll && !item.fromPollId && tripEditable(trip);
   const { member: adder, name } = stopAdder(trip, item);
   const editable = !poll && (item.fromPollId ? canChangeAdoptedStop(trip, item, memberId)
     : canManageItem(trip, item, memberId));
-  const status = cancelled ? (
-    <span className={notebook ? 'text-neutral-500' : 'text-sm text-neutral-500'}>已取消</span>
-  ) : poll || pending ? (
+  const status = poll || pending ? (
     <button type="button" className={notebook ? 'cursor-pointer' : 'min-h-11 cursor-pointer'}
       onClick={() => onOpenMemo({ kind: poll ? 'poll' : 'pending', id: item.id })}>
       <span className={`whitespace-nowrap rounded-full px-2 ${notebook ? '' : 'py-1 text-sm font-medium'} ${poll ? 'bg-blue-100 text-blue-900' : 'bg-amber-100 text-amber-900'}`}>
@@ -106,7 +102,7 @@ export function StopRow({ trip, item, memberId, primary, notebook, onFocus, onOp
       </span>
     </button>
   ) : null;
-  const actions = !poll && !cancelled && (
+  const actions = !poll && (
     <div className="ml-auto flex shrink-0">
       {!pending && (!item.fromPollId || primary) && (
         <button type="button" aria-pressed={primary} aria-label="设为当天地图主位置"
@@ -126,7 +122,7 @@ export function StopRow({ trip, item, memberId, primary, notebook, onFocus, onOp
   );
   if (notebook) {
     return <NotebookEntry item={item} member={adder} name={name} status={status} actions={actions}
-      onFocus={!poll && !cancelled ? onFocus : undefined} cancelled={cancelled} />;
+      onFocus={!poll ? onFocus : undefined} />;
   }
 
   const place = <>
@@ -142,9 +138,9 @@ export function StopRow({ trip, item, memberId, primary, notebook, onFocus, onOp
         {status}
         {actions}
       </div>
-      {onFocus && !poll && !cancelled
+      {onFocus && !poll
         ? <button type="button" title={item.location} onClick={onFocus} className={placeClass + ' cursor-pointer'}>{place}</button>
-        : <div title={item.location} className={placeClass + (cancelled ? ' line-through' : '')}>{place}</div>}
+        : <div title={item.location} className={placeClass}>{place}</div>}
       <p className="flex items-center gap-2 py-1 text-sm text-neutral-600">
         <Avatar member={adder} name={name} />
         <span className="min-w-0 flex-1">添加人：{name}</span>
@@ -172,8 +168,8 @@ export function DeleteButton({ title, onDelete, variant, cancelProposal }: {
       onCancel={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}
       className="m-auto w-72 rounded-xl bg-sand p-4 text-sm text-espresso shadow-xl backdrop:bg-black/40">
       <p className="[overflow-wrap:anywhere]">{cancelProposal
-        ? `确定取消「${title}」？取消后将保留行程记录，但不再计入路线和预算。`
-        : `确定删除「${title}」？`}</p>
+        ? `确定取消「${title}」？将放入「搁置的计划」，之后可以恢复。`
+        : memo ? `确定删除「${title}」？` : `确定删除「${title}」？将放入「搁置的计划」，之后可以恢复。`}</p>
       <div className="mt-3 flex justify-end gap-3">
         <button type="button" className="min-h-11 px-3 cursor-pointer" onClick={() => dialog.current?.close()}>取消</button>
         <button type="button" className="min-h-11 rounded-lg bg-terracotta-dark px-3 text-white cursor-pointer"

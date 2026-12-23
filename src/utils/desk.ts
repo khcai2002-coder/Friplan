@@ -40,9 +40,8 @@ export function plannerDayLabel(startDate: string, day: number) {
   return Number.isNaN(date.getTime()) ? `DAY ${day}` : `DAY ${day} · ${date.getUTCMonth() + 1}月${date.getUTCDate()}日`;
 }
 
-export function deskSelection(daysCount: number, stops: { day: number }[], selected: number | 'all') {
-  // A shortened trip can still have stops beyond its new end date.
-  const count = Math.max(1, daysCount, ...stops.map(stop => stop.day));
+export function deskSelection(daysCount: number, _stops: { day: number }[], selected: number | 'all') {
+  const count = Math.max(1, daysCount);
   const availableDays = Array.from({ length: count }, (_, index) => index + 1);
   const day = selected !== 'all' && availableDays.includes(selected) ? selected : 'all';
   return { availableDays, day } as const;
