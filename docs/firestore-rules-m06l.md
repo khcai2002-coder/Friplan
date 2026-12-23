@@ -89,11 +89,15 @@ All writes below need current membership on an active trip. History and deletion
 | Set boolean `shelved` on an ordinary stop | Adder or organizer for a departed adder may shelve it. |
 | Clear or remove `shelved: true`, or move an out-of-range stop back into the trip | Any member may restore it on day 1 through daysCount. The caller becomes addedBy. Location, lat, lng, createdAt and restoredFrom stay fixed, including for the original adder. |
 | Change only completed or only isDayPrimary | Allowed for members. |
+| Save a restored stop without changes or star it again | The adder can save an unchanged edit. Any member can set `isDayPrimary` to true, even when already true. |
+| Create `items/restored-P` without `restoredFrom` or `polls/revive-P` without `revivedFrom` | Denied. Both IDs are reserved for writes with a valid source. |
 | Create an ordinary stop from poll P | The source poll must exist in this trip. Require item ID `restored-P`, restoredFrom `poll-P`, valid day and caller as addedBy. |
 | Revive poll P | The source poll must exist in this trip. Require ID `revive-P`, revivedFrom `P`, caller as proposer and server creation time. Only the successful creator casts the initial yes vote. |
-| Retry a fixed-ID creation | Poll updates are denied. Item updates preserve the original creation time and source. A repeated creation with a fresh server timestamp or identical fields is denied. |
+| Change location, latitude or longitude when reviving P | Denied. All three must match the original poll document. |
+| Reschedule a revival on a 31-day trip | Days 0 and 99 are denied. Day 31 with a new title and time is allowed. Details and cost may also change. |
+| Retry a fixed-ID creation | Poll updates are denied. Item updates that change `createdAt` or `restoredFrom` are denied. |
 
-The client derives failed votes, cancellations and out-of-range days. Rules check source existence and IDs for new documents. They do not replay votes or edit history to verify eligibility or the copied place.
+The client derives failed votes, cancellations and out-of-range days. Rules check source existence and IDs for new documents and require a day from 1 through `daysCount`. They compare a revival's place with the source poll. They do not replay votes or edit history to verify eligibility or the latest place of an adopted stop.
 
 ## Interruption checks
 

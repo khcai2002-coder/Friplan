@@ -1035,7 +1035,8 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           sections={sections} toast={toast}
           onRestore={entry => setItemModalState({
             open: true, mode: 'edit', restore: entry,
-            editingItem: entry.group === 'voteFailed' ? buildAdoptedItem(entry.poll) : entry.item,
+            // A revival uses the original proposal, even if the adopted stop was edited.
+            editingItem: entry.group === 'voteFailed' ? buildAdoptedItem({ ...entry.poll, changes: [] }) : entry.item,
           })}
           itemForm={showItemForm ? {
             restoreGroup: restore?.group,

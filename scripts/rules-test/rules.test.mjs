@@ -386,6 +386,36 @@ const revived = (uid, source = 'pollM1') => ({
   createdAt: ts(), revivedFrom: source,
 });
 
+test('ordinary stops and polls cannot claim the fixed IDs without a source', async () => {
+  await seed();
+  const s = db('m2');
+  const { revivedFrom, ...poll } = revived('m2');
+  await assertFails(setDoc(doc(s, 'trips/T/items/restored-pollM1'), item('m2')));
+  await assertFails(setDoc(doc(s, 'trips/T/polls/revive-pollM1'), poll));
+  await assertSucceeds(setDoc(doc(s, 'trips/T/polls/ordinary'), poll));
+});
+
+test('restored stop: unchanged edits and repeated stars are allowed', async () => {
+  await seed();
+  const adder = doc(db('m2'), 'trips/T/items/restored-pollM1');
+  const peer = doc(db('m1'), adder.path);
+  const stop = restored('m2');
+  await assertSucceeds(setDoc(adder, stop));
+  await assertSucceeds(updateDoc(adder, { title: stop.title }));
+  await assertSucceeds(updateDoc(peer, { isDayPrimary: true }));
+  await assertSucceeds(updateDoc(peer, { isDayPrimary: true }));
+});
+
+test('revival: keep the source place and reschedule only within the trip', async () => {
+  await seed();
+  const ref = doc(db('m2'), 'trips/T/polls/revive-pollM1');
+  const poll = revived('m2');
+  for (const patch of [{ location: 'Elsewhere' }, { lat: 2 }, { lng: 2 }, { day: 0 }, { day: 99 }]) {
+    await assertFails(setDoc(ref, { ...poll, ...patch }));
+  }
+  await assertSucceeds(setDoc(ref, { ...poll, title: 'New title', time: '15:00', day: 31 }));
+});
+
 for (const [collectionId, prefix, fields] of [['items', 'restored-', restored], ['polls', 'revive-', revived]]) {
   test(collectionId + ': fixed ID, existing poll and own attribution required, no duplicate create', async () => {
     await seed();

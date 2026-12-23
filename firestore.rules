@@ -183,7 +183,6 @@ service cloud.firestore {
           let restoring = !after.get('shelved', false)
             && (shelved || (outside && changed.hasAny(['day'])));
           return !changed.hasAny(['createdAt', 'restoredFrom'])
-            && (!('restoredFrom' in before) || changed.size() > 0)
             && (restoring
               ? (after.addedBy == request.auth.uid && validRestoreDay(after.day)
                 && !changed.hasAny(['location', 'lat', 'lng']))
@@ -193,8 +192,9 @@ service cloud.firestore {
 
         allow read: if isMember(tripId);
         allow create: if activeMember() && request.resource.data.addedBy == request.auth.uid
-          && validItem() && (!('restoredFrom' in request.resource.data)
-            || (validRestoreDay(request.resource.data.day) && validRestoreSource(request.resource.data.restoredFrom)));
+          && validItem() && ('restoredFrom' in request.resource.data
+            ? validRestoreDay(request.resource.data.day) && validRestoreSource(request.resource.data.restoredFrom)
+            : !itemId.matches('^restored-[^/]+$'));
         allow update: if activeMember() && validItem()
           && validItemUpdate(request.resource.data.diff(resource.data).affectedKeys());
         allow delete: if organizerDeleting(tripId);
@@ -280,9 +280,16 @@ service cloud.firestore {
             && p.lat is number && p.lng is number && p.category is string;
         }
 
+        function samePlace(p, original) {
+          return p.location == original.location && p.lat == original.lat && p.lng == original.lng;
+        }
+
         function validRevival(source) {
+          let p = request.resource.data;
           return source is string && source.matches('^[^/]+$') && pollId == 'revive-' + source
-            && exists(/databases/$(database)/documents/trips/$(tripId)/polls/$(source));
+            && p.day >= 1 && p.day <= tripData(tripId).daysCount
+            && exists(/databases/$(database)/documents/trips/$(tripId)/polls/$(source))
+            && samePlace(p, get(/databases/$(database)/documents/trips/$(tripId)/polls/$(source)).data);
         }
 
         function validPoll() {
@@ -291,7 +298,7 @@ service cloud.firestore {
             'day', 'time', 'title', 'location', 'description', 'costName', 'costAmount', 'currency',
             'lat', 'lng', 'category', 'proposerUid', 'proposerName', 'memberCount', 'createdAt', 'revivedFrom'
           ])
-            && validProposal(p) && (!('revivedFrom' in p) || validRevival(p.revivedFrom))
+            && validProposal(p) && ('revivedFrom' in p ? validRevival(p.revivedFrom) : !pollId.matches('^revive-[^/]+$'))
             && p.proposerUid == request.auth.uid && p.proposerName is string
             && p.memberCount is int && p.memberCount >= 1 && p.createdAt == request.time;
         }
