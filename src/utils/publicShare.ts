@@ -8,7 +8,7 @@ export function buildPublicShare(trip: Trip, items = trip.items) {
     startDate: trip.startDate,
     endDate: trip.endDate,
     daysCount: trip.daysCount,
-    items: routeStops(items).map(({ day, time, title, location, category }) => ({
+    items: routeStops(items, trip.daysCount).map(({ day, time, title, location, category }) => ({
       day, time, title, location, category,
     })),
   };

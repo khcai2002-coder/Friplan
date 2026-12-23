@@ -7,10 +7,12 @@ export function itemDocToItem(snapshot: Pick<QueryDocumentSnapshot, 'id' | 'data
   const {
     day = 1, time = '', title = '', location = '', description = '', costName = '', costAmount = 0,
     currency = 'EUR', lat = 0, lng = 0, category = '其他', completed = false,
-    pending = false, pendingNote, addedBy = '', isDayPrimary = false, createdAt,
+    pending = false, pendingNote, addedBy = '', isDayPrimary = false, createdAt, shelved, restoredFrom,
   } = snapshot.data({ serverTimestamps: 'estimate' });
   return {
     id: snapshot.id, day, time, title, location, description, costName, costAmount, currency,
+    ...(shelved !== undefined && { shelved }),
+    ...(restoredFrom !== undefined && { restoredFrom }),
     ...(createdAt && { createdAt: createdAt.toMillis() }),
     ...(pending && pendingNote ? { pendingNote } : {}),
     lat, lng, category, completed, isDayPrimary, confirmed: !pending, addedBy, createdBy: '',
@@ -32,5 +34,9 @@ export function itemFields(item: StopInput, previousDay?: number) {
 }
 
 export function itemToDocData(item: StopInput, addedBy: string) {
-  return { ...itemFields(item), completed: item.completed ?? false, isDayPrimary: item.isDayPrimary ?? false, addedBy };
+  return {
+    ...itemFields(item), completed: item.completed ?? false, isDayPrimary: item.isDayPrimary ?? false, addedBy,
+    ...(item.shelved !== undefined && { shelved: item.shelved }),
+    ...(item.restoredFrom !== undefined && { restoredFrom: item.restoredFrom }),
+  };
 }

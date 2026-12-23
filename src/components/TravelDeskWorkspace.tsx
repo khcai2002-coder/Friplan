@@ -1,3 +1,5 @@
+import type { ShelfEntry } from '../utils/shelf';
+import type { ShelfSections } from '../utils/shelfUi';
 import { useEffect, useMemo, useState, type ComponentProps } from 'react';
 import type {
   ItineraryIconKey,
@@ -49,6 +51,9 @@ export interface PollProposalPayload {
 }
 
 interface TravelDeskWorkspaceProps {
+  sections: ShelfSections;
+  onRestore: (entry: ShelfEntry) => void;
+  toast: string | null;
   trip: Trip;
   itemForm?: Omit<ComponentProps<typeof AddOrEditItemModal>, 'trip' | 'currentMember' | 'onBackToPlanner' | 'onCloseNotebook'>;
   mapDayFilter: number | 'all';
@@ -120,7 +125,7 @@ export function EmptyTravelDesk({ empty, failed, onCreate }: {
 
 export function TravelDeskWorkspace({
   trip,
-  itemForm,
+  itemForm, sections, onRestore, toast,
   mapDayFilter: requestedDay,
   setMapDayFilter,
   role,
@@ -145,6 +150,9 @@ export function TravelDeskWorkspace({
   onAddMemo,
   onDeleteMemo,
 }: TravelDeskWorkspaceProps) {
+  const [shelfOpen, setShelfOpen] = useState(false);
+  const shelf = { sections, open: shelfOpen && sections.length > 0, setOpen: setShelfOpen };
+  useEffect(() => { if (!sections.length) setShelfOpen(false); }, [sections.length]);
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
   const [activeDrawer, setActiveDrawer] = useState<DeskDrawerType>(null);
   const [memoTarget, setMemoTarget] = useState<MemoTarget>();
@@ -166,6 +174,7 @@ export function TravelDeskWorkspace({
   const [isKeyboardViewportOpen, setIsKeyboardViewportOpen] = useState(false);
 
   useEffect(() => {
+    setShelfOpen(false);
     setMapDayFilter('all');
     setSelectedItemId(null);
   }, [trip.id, trip.destination, setMapDayFilter]);
@@ -265,6 +274,7 @@ export function TravelDeskWorkspace({
   const hideMobileCards = isMobileInputFocused || isKeyboardViewportOpen;
 
   const handleChangeMapDayFilter = (nextDay: number | 'all') => {
+    setShelfOpen(false);
     setMapDayFilter(nextDay);
     setSelectedItemId(null);
   };
@@ -285,6 +295,7 @@ export function TravelDeskWorkspace({
   };
 
   const handleFocusItemFromPlannerOrReceipt = (itemId: string, day: number) => {
+    setShelfOpen(false);
     setMapDayFilter(day);
     setSelectedItemId(itemId);
   };
@@ -330,6 +341,7 @@ export function TravelDeskWorkspace({
           />
         </div>
         <DeskObjects
+          shelf={shelf}
           trip={trip}
           onToggleMemo={onToggleMemo}
           mapDayFilter={mapDayFilter}
@@ -349,6 +361,7 @@ export function TravelDeskWorkspace({
 
       {/* Hide the drawer during edits, retaining its day and leaving map edits on the map. */}
       <DeskModuleDrawers
+        shelf={shelf} onRestore={onRestore} toast={toast}
         availableDays={availableDays}
         activeDrawer={itemForm ? null : activeDrawer}
         trip={trip}
@@ -382,8 +395,12 @@ export function TravelDeskWorkspace({
       />
       {itemForm && (
         <AddOrEditItemModal {...itemForm} trip={trip} currentMember={currentMember}
+          onSaveDirect={payload => {
+            if (itemForm.restoreGroup) handleChangeMapDayFilter(payload.day);
+            itemForm.onSaveDirect(payload);
+          }}
           onBackToPlanner={activeDrawer === 'planner'
-            ? (day) => handleBackToPlanner(mapDayFilter === 'all' ? 'all' : day)
+            ? (day) => !itemForm.restoreGroup && handleBackToPlanner(mapDayFilter === 'all' ? 'all' : day)
             : undefined}
           onCloseNotebook={handleCloseDrawer} />
       )}

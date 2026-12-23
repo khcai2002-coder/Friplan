@@ -1,3 +1,5 @@
+import type { ShelfEntry } from '../utils/shelf';
+import { restoreDay, restoreLabel } from '../utils/shelfUi';
 import { isAlbumUrl } from '../firebase/tripData';
 import { LocationPicker, MapSearch, type PendingSearchPlace } from './desk/LiveMap';
 import { stopFields } from '../search/providers';
@@ -387,7 +389,7 @@ export function AddOrEditItemModal({
   mode,
   trip,
   currentMember,
-  initialItem,
+  initialItem, restoreGroup,
   initialDay = 1,
   initialPlace,
   onClose,
@@ -401,6 +403,7 @@ export function AddOrEditItemModal({
   trip: Trip;
   currentMember: Member;
   initialItem?: ItineraryItem | null;
+  restoreGroup?: ShelfEntry['group'];
   initialDay?: number;
   initialPlace?: PendingSearchPlace;
   onClose: () => void;
@@ -424,13 +427,14 @@ export function AddOrEditItemModal({
   }) => void;
 }) {
   const { destination } = trip;
-  const openingDay = initialItem?.day ?? initialDay;
+  const openingDay = restoreGroup ? restoreDay(initialItem?.day ?? 1, trip.daysCount) : initialItem?.day ?? initialDay;
   const daysCount = Math.max(trip.daysCount, openingDay);
   const firstStop = trip.items.find(item => !item.cancelled);
-  const adder = initialItem ? stopAdder(trip, initialItem) : { member: currentMember, name: '我' };
+  const adder = initialItem && !restoreGroup ? stopAdder(trip, initialItem) : { member: currentMember, name: '我' };
   const dialog = React.useRef<HTMLDialogElement>(null);
   const [title, setTitle] = useState(initialItem?.title ?? initialPlace?.name ?? '');
-  const [day, setDay] = useState(openingDay);
+  const [selectedDay, setDay] = useState(openingDay);
+  const day = restoreGroup ? restoreDay(selectedDay, daysCount) : selectedDay;
   const [time, setTime] = useState(initialItem?.time ?? '');
   const [location, setLocation] = useState(initialItem?.location ?? (initialPlace?.address || initialPlace?.name || ''));
   const [category, setCategory] = useState<ItineraryItem['category']>(
@@ -518,7 +522,7 @@ export function AddOrEditItemModal({
       title: title.trim(),
       day,
       time,
-      location: location.trim(),
+      location: restoreGroup ? location : location.trim(),
       description: description.trim(),
       costName: costName.trim(),
       costAmount: cents / 100,
@@ -567,7 +571,15 @@ export function AddOrEditItemModal({
               {!time && <span className="pointer-events-none absolute left-9 text-neutral-500 group-focus-within:hidden">选择时间</span>}
             </label>
           </div>
-          <div className="flex items-start gap-2">
+          {restoreGroup ? <>
+            <label className="flex items-center gap-2">
+              <MapPin size={23} className="shrink-0" />
+              <input aria-label="地点" readOnly value={location} className={field} />
+              <span className="shrink-0 text-sm text-neutral-600">地点已锁定</span>
+            </label>
+            <input aria-label="计划名称" placeholder="计划名称" required value={title} onChange={e => setTitle(e.target.value)}
+              className={field + ' border-b border-black/20'} />
+          </> : <div className="flex items-start gap-2">
             <MapPin size={23} strokeWidth={1.6} className="mt-2.5 shrink-0" />
             <div className="min-w-0 flex-1">
               <MapSearch field={{ value: location, onChange: value => {
@@ -586,7 +598,7 @@ export function AddOrEditItemModal({
               className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl border border-espresso/30 hover:bg-black/5">
               <MapPin size={22} strokeWidth={1.6} />
             </button>
-          </div>
+          </div>}
           <CategoryPicker selected={selectedKey}
             onSelect={value => { manualCategory.current = true; setCategory(value); }} />
           <p className="flex items-center gap-2 [overflow-wrap:anywhere]">
@@ -604,7 +616,7 @@ export function AddOrEditItemModal({
               onChange={e => setCostName(e.target.value)}
               className={field + ' border-b border-black/20 focus:border-espresso outline-none'} />
           </div>
-          {!initialItem?.fromPollId && (
+          {restoreGroup !== 'voteFailed' && (restoreGroup || !initialItem?.fromPollId) && (
             <div className="flex items-center gap-3">
               <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-2">
                 待确认
@@ -620,13 +632,14 @@ export function AddOrEditItemModal({
         </div>
         <footer className="shrink-0 px-6 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-8">
           {error && <p role="alert" className="mb-2 text-sm text-red-800">{error}</p>}
+          {restoreGroup === 'voteFailed' && <p className="mb-2 text-sm">重新发起 24 小时投票，只有投票通过后，计划才会回到行程。</p>}
           {!confirmed && mode === 'add' && <p className="mb-2 text-xs text-neutral-600">待确认仅适用于直接加入行程</p>}
           <div className="flex gap-3 font-semibold">
             {actions.map(action => (
               <button key={action} type="submit" value={action}
                 className={`min-h-12 flex-1 cursor-pointer rounded-xl border border-espresso ${action === 'poll'
                   ? 'order-last' : 'bg-espresso text-white'}`}>
-                {mode === 'edit' ? '保存' : action === 'poll' ? '24 小时投票' : '加入行程'}
+                {restoreGroup ? restoreLabel(restoreGroup) : mode === 'edit' ? '保存' : action === 'poll' ? '24 小时投票' : '加入行程'}
               </button>
             ))}
           </div>

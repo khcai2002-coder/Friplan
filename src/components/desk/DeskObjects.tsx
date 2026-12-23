@@ -2,7 +2,7 @@ import { Fragment, useRef } from 'react';
 import { Paperclip, Plane, Plus, Square } from 'lucide-react';
 import type { Member, MemoItem, Trip } from '../../types/trip';
 import { bottomCards, plannerDayLabel } from '../../utils/desk';
-import { usePlannerNavigation } from './PlannerNavigation';
+import { usePlannerNavigation, type PlannerShelf } from './PlannerNavigation';
 import {
   formatCurrencyAmount, getReceiptPage, myOpenTaskRows, plannerRows, receiptLabel, taskBadgeText,
 } from '../../utils/tripRules';
@@ -10,6 +10,7 @@ import { generateBarcodeBars, getTicketCountryMeta } from '../../utils/tripTicke
 import type { DeskDrawerType } from './DeskModuleDrawers';
 
 interface DeskObjectsProps {
+  shelf: PlannerShelf;
   onToggleMemo: (memo: MemoItem) => void;
   trip: Trip;
   mapDayFilter: number | 'all';
@@ -110,9 +111,9 @@ function tripDetails({ trip, mapDayFilter, currentMember, onToggleMemo }: DeskOb
   };
 }
 
-function PlannerCard({ trip, desktop, availableDays, mapDayFilter, activeDrawer, onChangeDay, onOpen }: DeskObjectsProps) {
+function PlannerCard({ shelf, trip, desktop, availableDays, mapDayFilter, activeDrawer, onChangeDay, onOpen }: DeskObjectsProps) {
   const all = mapDayFilter === 'all';
-  const { gestures, arrow, days } = usePlannerNavigation(mapDayFilter, availableDays, onChangeDay);
+  const { gestures, arrow, days } = usePlannerNavigation(mapDayFilter, availableDays, onChangeDay, shelf);
   return (
     <div {...gestures} id="desk-card-planner"
       className={`${card} ${bottomCards.planner.position} ${bottomCards.planner.paper} max-lg:p-0 ${activeDrawer === 'planner' ? 'opacity-0' : ''}`}>
@@ -120,9 +121,12 @@ function PlannerCard({ trip, desktop, availableDays, mapDayFilter, activeDrawer,
         data-testid={desktop ? 'desk-object-planner' : 'mobile-edge-planner'}
         className="flex min-h-0 min-w-0 flex-1 flex-col cursor-pointer max-lg:pl-4 max-lg:pr-2 max-lg:pb-1">
         <span className={`${heading} lg:px-10`}>
-          <span className="truncate">日程<span className="hidden lg:inline"> · {all ? '全部' : `Day ${mapDayFilter}`}</span></span>
+          {shelf.open ? '搁置的计划' : <span className="truncate">日程<span className="hidden lg:inline"> · {all ? '全部' : `Day ${mapDayFilter}`}</span></span>}
         </span>
-        <span key={mapDayFilter} className={`${preview} planner-ruled-lines text-left`}>
+        <span key={shelf.open ? 'shelf' : mapDayFilter} className={`${preview} planner-ruled-lines text-left`}>
+          {shelf.open && shelf.sections.map(({ heading, entries }) => (
+            <span key={heading} className="block truncate">{heading}（{entries.length}）</span>
+          ))}
           {days.map(day => {
             const rows = plannerRows(trip, day);
             return (
@@ -131,7 +135,7 @@ function PlannerCard({ trip, desktop, availableDays, mapDayFilter, activeDrawer,
                 {!rows.length && <span className="block">--:-- 待添加</span>}
                 {rows.map(stop => (
                   <span key={('proposerId' in stop ? 'poll:' : 'stop:') + stop.id} title={stop.title}
-                    className={`block truncate ${'cancelled' in stop && stop.cancelled ? 'line-through' : ''}`}>
+                    className="block truncate">
                     <time>{stop.time || '--:--'}</time> {stop.title}
                   </span>
                 ))}

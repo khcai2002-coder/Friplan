@@ -2,7 +2,7 @@ import type { QueryDocumentSnapshot } from 'firebase/firestore';
 import type { Member, Poll, PollChange, PollChangeInput, PollComment, PollVote, ProposalFields } from '../types/trip';
 
 type Snapshot = Pick<QueryDocumentSnapshot, 'id' | 'data'>;
-export type PollInput = ProposalFields;
+export type PollInput = ProposalFields & Pick<Poll, 'revivedFrom'>;
 export type Author = Pick<Member, 'id' | 'name'>;
 
 function millis(value: unknown): number {
@@ -20,8 +20,9 @@ function readProposal(data: ReturnType<Snapshot['data']>): ProposalFields {
 
 export function pollDocToPoll(snapshot: Snapshot): Poll {
   const data = snapshot.data({ serverTimestamps: 'estimate' });
-  const { proposerUid = '', proposerName = '', memberCount = 1, createdAt } = data;
+  const { proposerUid = '', proposerName = '', memberCount = 1, createdAt, revivedFrom } = data;
   return {
+    ...(revivedFrom !== undefined && { revivedFrom }),
     id: snapshot.id, ...readProposal(data), proposerId: proposerUid, proposerName, memberCount, createdAt: millis(createdAt),
   };
 }
@@ -29,6 +30,7 @@ export function pollDocToPoll(snapshot: Snapshot): Poll {
 export function pollToDocData(input: PollInput, proposer: Author, members: readonly Member[]) {
   return {
     ...readProposal(input),
+    ...(input.revivedFrom !== undefined && { revivedFrom: input.revivedFrom }),
     proposerUid: proposer.id, proposerName: proposer.name, memberCount: members.length,
   };
 }
