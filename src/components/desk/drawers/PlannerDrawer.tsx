@@ -105,13 +105,15 @@ export function PlannerDrawer(props: DrawerProps) {
           );
         })}
       </div>
-      {hint && <p className="desk-gesture-hint">{hint}</p>}
-      {!locked && !shelved && (
-        <button type="button" aria-label="新增行程" onClick={() => onOpenAddItem()}
-          className="absolute right-5 bottom-5 grid size-14 cursor-pointer place-items-center rounded-full bg-espresso text-white shadow-lg hover:bg-espresso-muted">
-          <Plus size={30} strokeWidth={1.7} />
-        </button>
-      )}
+      <footer className="relative shrink-0">
+        {!locked && !shelved && (
+          <button type="button" aria-label="新增行程" onClick={() => onOpenAddItem()}
+            className="absolute right-5 bottom-full mb-3 grid size-14 cursor-pointer place-items-center rounded-full bg-espresso text-white shadow-lg hover:bg-espresso-muted">
+            <Plus size={30} strokeWidth={1.7} />
+          </button>
+        )}
+        {hint && <p className="desk-gesture-hint">{hint}</p>}
+      </footer>
     </div>
   );
 }

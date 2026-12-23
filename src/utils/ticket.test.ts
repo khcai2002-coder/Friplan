@@ -6,7 +6,7 @@ import type { Member, Trip } from '../types/trip';
 import { buildAdoptedItem, presentPoll } from './polls.ts';
 import {
   canAddCompanion, canDeleteFromTicket, canEditTicketMeta, canRemoveFromTicket, companionKey,
-  datesShrinkImpact, dayCountOf, historyOrder, pastCompanions, pickTripAfterHistory, pickTripAfterRemoval,
+  datesShrinkImpact, dayCountOf, historyOrder, outsideTapAction, pastCompanions, pickTripAfterHistory, pickTripAfterRemoval,
   pickDeskTrip, ticketMember, ticketModel, ticketOrder,
 } from './ticket.ts';
 import { removeDemoMember } from './tripRules.ts';
@@ -85,6 +85,24 @@ test('browsing either stack keeps the desk choice, including an explicitly opene
   assert.equal(pickDeskTrip(trips, 'b', past.id), past);
   assert.equal(pickDeskTrip(trips, 'b', early.id, { ...normal, frontId: trip.id }), trip);
   assert.equal(pickDeskTrip(trips, 'b', early.id), early);
+});
+
+test('outside taps enter a browsed ticket in either stack and close after switching back', () => {
+  for (const [deskId, frontId] of [[trip.id, 'early'], [ended.id, past.id], [trip.id, ended.id]]) {
+    const stack = { deskId, frontId, editing: false };
+    assert.equal(outsideTapAction(stack), 'close');
+    assert.equal(outsideTapAction({ ...stack, browsedId: frontId }), 'enter');
+    assert.equal(outsideTapAction({ ...stack, frontId: deskId, browsedId: deskId }), 'close');
+    assert.equal(outsideTapAction({ ...stack, browsedId: 'removed' }), 'close');
+  }
+});
+
+test('outside taps close blank tickets and leave both edit and create forms alone', () => {
+  const stack = { deskId: null, browsedId: ended.id, editing: false };
+  assert.equal(outsideTapAction(stack), 'close');
+  assert.equal(outsideTapAction({ ...stack, frontId: ended.id }), 'enter');
+  assert.equal(outsideTapAction({ ...stack, editing: true }), 'none');
+  assert.equal(outsideTapAction({ ...stack, frontId: ended.id, editing: true }), 'none');
 });
 
 test('empty stacks preserve the desk and a missing choice can only fall back to unfinished membership', () => {

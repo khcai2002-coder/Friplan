@@ -145,6 +145,15 @@
   width: 68.1%;
   padding: 0 calc(var(--u) * 12px) 0 calc(var(--u) * 16px);
 }
+.tk-main .desk-gesture-hint {
+  position: absolute;
+  z-index: 2;
+  bottom: calc(var(--u) * 13px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  font-size: min(12px, calc(var(--u) * 11.25px));
+}
 .tk-stub {
   position: absolute;
   inset: 0 0 0 auto;
@@ -272,8 +281,9 @@
   font-size: 14px;
   pointer-events: none;
 }
-.tk-tools { display: flex; justify-content: center; gap: 4px; width: min(96%, 620px); pointer-events: auto; }
+.tk-tools { display: flex; justify-content: center; gap: 4px; width: min(96%, 620px); }
 .tk-tools > * {
+  pointer-events: auto;
   min-height: 44px;
   min-width: 44px;
   max-width: 30%;

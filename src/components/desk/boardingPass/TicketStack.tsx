@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 
 import { Plus, X } from 'lucide-react';
 import { ticketHint } from '../../../utils/gestureHints';
 import { isRealMode } from '../../../firebase/config';
-import { historyOrder, ticketModel, ticketOrder } from '../../../utils/ticket';
+import { historyOrder, outsideTapAction, ticketModel, ticketOrder } from '../../../utils/ticket';
 import { paperHeight, ticketLayout, ticketOffset } from '../../../utils/ticketLayout';
 import { editable } from '../../../utils/tripRules';
 import type { BoardingProps, TicketActions } from '../drawers/BoardingPassDrawer';
@@ -51,7 +51,6 @@ export function TicketStack(props: BoardingProps) {
   const aw = available?.width ?? 0;
   const overlay = useRef<HTMLDialogElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
-  const cancelEdit = useRef<() => void>(null);
   const [size, setSize] = useState({ width: window.innerWidth, height: window.innerHeight });
   const [formHeight, setFormHeight] = useState(0);
   const [editing, setEditing] = useState<string | null>(mode.create ? 'new' : null);
@@ -97,13 +96,22 @@ export function TicketStack(props: BoardingProps) {
   }, [front?.id, me.id, editing, live?.trip.deleting, live?.trip.isHistory]);
 
   function close() {
-    if (editing) return cancelEdit.current?.();
-    if (deleting) return;
+    if (deleting || editing || history || mode.frontId) return onClose();
     const node = overlay.current!;
-    if (history || mode.frontId || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return onClose();
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return onClose();
     if (node.inert) return;
     node.inert = true;
     node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' }).onfinish = onClose;
+  }
+
+  function tapOutside() {
+    if (deleting || dialog) return;
+    const action = outsideTapAction({
+      deskId: props.deskId, frontId: live?.trip.id, editing: !!editing,
+      browsedId: mode.afterRemoval ? undefined : mode.frontId,
+    });
+    if (action === 'enter') onChoose(front.id);
+    if (action === 'close') close();
   }
 
   function go(step: number) {
@@ -158,7 +166,7 @@ export function TicketStack(props: BoardingProps) {
     try {
       await live.onDeleteTrip(front.id);
       setSlid(false);
-      if (next) onBrowse(next.id);
+      if (next && overlay.current?.open) onBrowse(next.id, true);
       onToast('旅程已删除');
     } catch {
       onToast('删除未完成，请重试');
@@ -168,7 +176,7 @@ export function TicketStack(props: BoardingProps) {
   }
 
   const editStyle = { height: h, transform: `translateY(${top}px)`, zIndex: 30 };
-  const form = editing && <TicketForm {...props} ref={cancelEdit} actions={editing === 'new' ? undefined : live}
+  const form = editing && <TicketForm {...props} actions={editing === 'new' ? undefined : live}
     width={layout.w} onHeight={setFormHeight} onFinish={() => { setEditing(null); closeButton.current?.focus(); }} />;
   const hint = ticketHint(n, history, available);
   return <dialog ref={overlay} className={'tk-ui tk-overlay' + (editing ? ' tk-edit' : '')}
@@ -176,7 +184,7 @@ export function TicketStack(props: BoardingProps) {
     onCancel={e => { e.preventDefault(); close(); }}
     onPointerDown={begin} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
     onClickCapture={e => { if (moved.current && e.detail) e.stopPropagation(); }}
-    onClick={e => { if (e.target === e.currentTarget && !editing) close(); }}
+    onClick={e => { if (e.target === e.currentTarget) tapOutside(); }}
     onWheel={e => {
       if (blocked || (e.target as Element).closest('.tk-dialog')) return;
       const now = Date.now();
@@ -212,10 +220,10 @@ export function TicketStack(props: BoardingProps) {
           }}>
           {edit ? form : <>
             <TicketCard trip={trip} memberId={me.id} unit={layout.u} controls={controls}
-              back={!!depth} stamp={trip.id === stampId} />
+              back={!!depth} stamp={trip.id === stampId} hint={controls && !blocked ? hint : undefined} />
             {depth > 0 && <button type="button" className="tk-hit"
-              aria-label={`进入旅程：${label.title}`}
-              onClick={() => onChoose(trip.id)} />}
+              aria-label={`切换到旅程：${label.title}`}
+              onClick={() => go(depth)} />}
           </>}
         </div>;
       })}
@@ -238,8 +246,7 @@ export function TicketStack(props: BoardingProps) {
         <span aria-live="polite" aria-atomic="true">第 {index + 1} 张，共 {n} 张</span>
         <button type="button" tabIndex={-1} disabled={blocked} onClick={() => go(-1)}>下一张</button>
       </div>}
-      {loading ? <span>正在读取行程…</span> : n ? !blocked && live && <span>{hint}</span>
-        : history && <span>暂无历史旅程</span>}
+      {loading ? <span>正在读取行程…</span> : !n && history && <span>暂无历史旅程</span>}
       <Secondary actions={live} organizer={!!model?.isOrganizer} onClose={() => onChoose(front.id)} />
       <small>版本 {__BUILD_SHA__}</small>
     </div>}

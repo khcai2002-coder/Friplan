@@ -1,4 +1,4 @@
-import { useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Check, Save } from 'lucide-react';
 import { isRealMode } from '../../../firebase/config';
 import type { Member } from '../../../types/trip';
@@ -35,37 +35,30 @@ function CompanionPicker({ people, onClose, onAdd }: {
 }
 
 type FormProps = Pick<BoardingProps, 'trips' | 'currentMember' | 'creating' | 'onCreateTrip' | 'onAddCompanions' | 'actions' | 'onToast'> & {
-  ref: Ref<() => void>;
   onFinish: () => void;
   onHeight: (height: number) => void;
   width: number;
 };
 
-export function TicketForm({ ref, currentMember: me, trips, creating, actions, onCreateTrip,
+export function TicketForm({ currentMember: me, trips, creating, actions, onCreateTrip,
   onAddCompanions, onFinish, onHeight, width, onToast }: FormProps) {
   const trip = actions?.trip;
   const editable = !trip || canEditTicketMeta(trip, me.role);
   const form = useRef<HTMLFormElement>(null);
   const titleBox = useRef<HTMLTextAreaElement>(null);
-  const [initial] = useState(() => ({
+  const [draft, setDraft] = useState(() => ({
     title: trip?.title ?? '', startDate: trip?.startDate ?? '', endDate: trip?.endDate ?? '',
     destination: splitDestination(trip?.destination ?? ''),
   }));
-  const [draft, setDraft] = useState(initial);
   const { title, destination, startDate, endDate } = draft;
   const [removed, setRemoved] = useState<Member[]>([]);
   const [added, setAdded] = useState<PastCompanion[]>([]);
-  const [dialog, setDialog] = useState<'discard' | 'leave' | 'picker' | number>();
+  const [dialog, setDialog] = useState<'leave' | 'picker' | number>();
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const busy = saving || creating;
   const close = () => setDialog(undefined);
   const members = (trip?.members ?? [me]).filter(m => !removed.some(person => person.id === m.id));
-  const dirty = !trip || !!removed.length || !!added.length || JSON.stringify(initial) !== JSON.stringify(draft);
-  const cancel = () => {
-    if (!busy) dirty ? setDialog('discard') : onFinish();
-  };
-  useImperativeHandle(ref, () => cancel);
 
   useLayoutEffect(() => {
     const box = titleBox.current!;
@@ -206,8 +199,6 @@ export function TicketForm({ ref, currentMember: me, trips, creating, actions, o
     {dialog === 'picker' && <CompanionPicker onClose={close} onAdd={people => setAdded([...added, ...people])}
       people={pastCompanions(trips, trip ?? { id: '', members: [me], departed: [] }, me)
         .filter(p => !added.some(a => a.key === p.key))} />}
-    {dialog === 'discard' && <TicketDialog title="放弃修改？" cancel="继续编辑" confirm="放弃"
-      danger onClose={close} onConfirm={onFinish}>刚才的修改还没有保存。</TicketDialog>}
     {dialog === 'leave' && <TicketDialog title={`退出「${title}」？`} confirm="退出" danger onClose={close} onConfirm={leave}>
       你添加的行程、公开待办和费用会保留，私人备忘会删除。之后要由旅伴重新加你进来。
     </TicketDialog>}

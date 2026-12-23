@@ -7,6 +7,7 @@ import { TicketStack } from '../boardingPass/TicketStack';
 export type BoardingMode = {
   history: boolean;
   frontId?: string;
+  afterRemoval?: boolean;
   stampId?: string;
   create?: boolean;
 };
@@ -24,6 +25,7 @@ export interface TicketActions {
 export interface BoardingProps {
   activeDrawer: 'boarding';
   mode: BoardingMode;
+  deskId: string | null;
   trips: Trip[];
   currentMember: Member;
   actions?: TicketActions;
@@ -31,7 +33,7 @@ export interface BoardingProps {
   openingId: string;
   toast: string | null;
   onToast: (message: string) => void;
-  onBrowse: (id: string) => void;
+  onBrowse: (id: string, afterRemoval?: boolean) => void;
   onChoose: (id: string) => void;
   onCreateTrip: (input: Omit<TripMetaUpdatePayload, 'members'>) => Promise<string | undefined>;
   onAddCompanions: (people: PastCompanion[], tripId?: string) => void;

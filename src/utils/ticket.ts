@@ -65,6 +65,15 @@ export function historyOrder(trips: Trip[], memberId: string) {
   return trips.filter(t => finished(t) && ticketMember(t, memberId)).sort(newestReturn);
 }
 
+// A stack can open on another trip by default, or fall back after a removal.
+// Only a ticket explicitly brought forward by the user can change the desk.
+export function outsideTapAction({ deskId, frontId, browsedId, editing }: {
+  deskId: string | null; frontId?: string; browsedId?: string; editing: boolean;
+}) {
+  if (editing) return 'none';
+  return frontId && frontId === browsedId && frontId !== deskId ? 'enter' : 'close';
+}
+
 // The front ticket needs live data for its tools. Browsing never replaces the desk ID.
 export function pickDeskTrip(
   trips: Trip[], memberId: string, deskId: string | null, stack?: { history: boolean; frontId?: string },

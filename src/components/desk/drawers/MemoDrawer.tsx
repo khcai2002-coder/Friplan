@@ -266,9 +266,9 @@ export function MemoDrawer(actions: DrawerProps) {
         </ul>
         <div className="memo-rules flex-1" />
       </div>
-      <p className="desk-gesture-hint">{hint}</p>
       {editable(trip) && <MemoInput key={`input-${scope}`} actions={actions} scope={scope} draft={drafts[scope]}
         update={draft => setDrafts(prev => ({ ...prev, [scope]: draft }))} />}
+      <p className="desk-gesture-hint">{hint}</p>
     </section>
   );
 }
