@@ -485,9 +485,9 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   const logout = () => setScreen('P1');
   const overlays = (actions?: TicketActions) => <React.Fragment key="overlays">
     {boarding && screen === 'P2' && <DeskModuleDrawers key="boarding" activeDrawer="boarding"
-      mode={boarding} trips={trips} actions={actions} currentMember={me} creating={creating}
+      mode={boarding} deskId={activeTripId} trips={trips} actions={actions} currentMember={me} creating={creating}
       openingId={openingId} toast={toast || pollError || null} onToast={showToast} onAddCompanions={handleAddCompanions}
-      onBrowse={frontId => setBoarding(current => current && { ...current, frontId })}
+      onBrowse={(frontId, afterRemoval) => setBoarding(current => current && { ...current, frontId, afterRemoval })}
       onChoose={id => { setActiveTripId(id); setBoarding(undefined); }}
       onCreateTrip={handleCreateTrip} onClose={() => setBoarding(undefined)} onStampFinish={clearStamp} />}
     {/* Accessible Non-Blocking Toast Banner */}

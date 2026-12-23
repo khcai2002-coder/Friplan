@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AlarmClock, Pencil, Check, ChevronDown, Users, X } from 'lucide-react';
 import { VotePage, pollStatusLabel } from './VotePage';
+import { memoHint } from '../../../utils/gestureHints';
 import { formatReminder, isReminderOverdue, reminderTimestamp } from '../../../utils/reminder';
 import { canDeleteMemo, canManageMemo, canTickMemo, editable, stopAdderLabel } from '../../../utils/tripRules';
 import { isMemoSubmitKey, orderedMemoRows, type MemoRow } from '../../../utils/todos';
@@ -241,6 +242,7 @@ export function MemoDrawer(actions: DrawerProps) {
   }
 
   const rows = orderedMemoRows(trip, currentMember.id, scope);
+  const hint = memoHint(rows.some(({ memo }) => canDeleteMemo(memo, currentMember.id, trip)));
   return shell.render(
     <section data-private={scope === 'private'}
       className={`${shell.originAnim} memo-sticky-paper relative flex h-[92dvh] min-w-0 w-full max-w-lg flex-col rounded-sm px-4 text-neutral-900 sm:px-6`}>
@@ -264,9 +266,9 @@ export function MemoDrawer(actions: DrawerProps) {
         </ul>
         <div className="memo-rules flex-1" />
       </div>
-      {editable(trip) && <p className="shrink-0 py-2 text-sm text-neutral-600">← 左滑删除</p>}
       {editable(trip) && <MemoInput key={`input-${scope}`} actions={actions} scope={scope} draft={drafts[scope]}
         update={draft => setDrafts(prev => ({ ...prev, [scope]: draft }))} />}
+      <p className="desk-gesture-hint">{hint}</p>
     </section>
   );
 }

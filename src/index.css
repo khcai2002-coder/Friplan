@@ -169,6 +169,15 @@
   filter: drop-shadow(0 3px 3px rgba(73, 56, 44, 0.18));
 }
 
+.desk-gesture-hint {
+  flex: none;
+  color: var(--soft, var(--color-espresso-muted));
+  font: 12px/1.5 var(--font-sans);
+  text-align: center;
+}
+
+.desk-panel .desk-gesture-hint { padding: 6px 12px 10px; }
+
 /* Warm butter-cream sticky memo pad with subtle curled bottom-right corner */
 .memo-sticky-paper {
   --sheet: #fff5b9;

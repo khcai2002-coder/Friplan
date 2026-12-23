@@ -42,8 +42,8 @@ type Controls = {
   people: () => void;
 };
 
-export function TicketCard({ trip, memberId, unit, back, stamp, controls }: {
-  trip: Trip; memberId: string; unit: number; back?: boolean; stamp?: boolean; controls?: Controls;
+export function TicketCard({ trip, memberId, unit, back, stamp, controls, hint }: {
+  trip: Trip; memberId: string; unit: number; back?: boolean; stamp?: boolean; controls?: Controls; hint?: string;
 }) {
   const model = ticketModel(trip, memberId);
   const { country, city, title, organizer, avatars, more } = model;
@@ -103,6 +103,7 @@ export function TicketCard({ trip, memberId, unit, back, stamp, controls }: {
           </svg></span>{model.days} 天</span>
           <span><b>{model.dateEnd}</b>返回</span>
         </span>
+        {hint && <span className="desk-gesture-hint">{hint}</span>}
       </span>
       <span className="tk-stub tk-fade">
         <span className="tk-ttl">{title}</span>

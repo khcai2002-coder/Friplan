@@ -1,6 +1,7 @@
 import { AlarmClock, Image, MapPin, Pencil, Plus, Trash2 } from 'lucide-react';
 import { plannerDayLabel } from '../../../utils/desk';
-import { dayPrimary, editable, plannerRows, stopAdderLabel } from '../../../utils/tripRules';
+import { canTickMemo, dayPrimary, editable, plannerRows, stopAdderLabel } from '../../../utils/tripRules';
+import { plannerHint } from '../../../utils/gestureHints';
 import type { DrawerProps } from '../DeskModuleDrawers';
 import { usePlannerNavigation } from '../PlannerNavigation';
 import { Avatar, StopRow } from '../StopRow';
@@ -45,6 +46,14 @@ export function PlannerDrawer(props: DrawerProps) {
 
   const locked = !editable(trip);
   const shelved = props.shelf.open;
+  const pages = days.map(day => ({ day, rows: plannerRows(trip, day) }));
+  const visible = pages.flatMap(page => page.rows);
+  const canConfirm = !locked && visible.some(item => !('proposerId' in item) && !item.fromPollId &&
+    item.confirmed === false && trip.memos.some(memo => memo.derived && memo.sourceItemId === item.id &&
+      memo.createdBy === item.addedBy && canTickMemo(trip, memo, currentMember.id)));
+  const canVote = !locked && trip.members.some(member => member.id === currentMember.id) &&
+    visible.some(item => 'proposerId' in item && !item.votesPending);
+  const hint = plannerHint(availableDays.length, canConfirm, canVote);
   const dayLabel = (day: number) => plannerDayLabel(trip.startDate, day).replace('·', '•');
   return shell.render(
     <div {...gestures} className={`${shell.originAnim} planner-notebook relative flex h-[90dvh] w-full min-w-0 max-w-lg touch-pan-y flex-col`}>
@@ -60,8 +69,7 @@ export function PlannerDrawer(props: DrawerProps) {
       </header>
       <div key={shelved ? 'shelf' : mapDayFilter} className="planner-page space-y-(--rule-step) touch-pan-y pb-[calc(3*var(--rule-step))]">
         {shelved && <ShelfPage {...props} />}
-        {days.map(day => {
-          const rows = plannerRows(trip, day);
+        {pages.map(({ day, rows }) => {
           const primary = dayPrimary(rows);
           return (
             <section key={day}>
@@ -97,12 +105,15 @@ export function PlannerDrawer(props: DrawerProps) {
           );
         })}
       </div>
-      {!locked && !shelved && (
-        <button type="button" aria-label="新增行程" onClick={() => onOpenAddItem()}
-          className="absolute right-5 bottom-5 grid size-14 cursor-pointer place-items-center rounded-full bg-espresso text-white shadow-lg hover:bg-espresso-muted">
-          <Plus size={30} strokeWidth={1.7} />
-        </button>
-      )}
+      <footer className="relative shrink-0">
+        {!locked && !shelved && (
+          <button type="button" aria-label="新增行程" onClick={() => onOpenAddItem()}
+            className="absolute right-5 bottom-full mb-3 grid size-14 cursor-pointer place-items-center rounded-full bg-espresso text-white shadow-lg hover:bg-espresso-muted">
+            <Plus size={30} strokeWidth={1.7} />
+          </button>
+        )}
+        {hint && <p className="desk-gesture-hint">{hint}</p>}
+      </footer>
     </div>
   );
 }
