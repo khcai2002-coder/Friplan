@@ -1,1 +1,1 @@
-@C:/ai-dev/ai-dev-hq/AGENTS.md
+@../ai-dev-hq/AGENTS.md
