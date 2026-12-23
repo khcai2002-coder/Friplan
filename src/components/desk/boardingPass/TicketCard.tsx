@@ -33,6 +33,7 @@ export function ticketActions(trip: Trip, memberId: string) {
 }
 
 type Controls = {
+  choose: () => void;
   x: number;
   open: boolean;
   toggle: () => void;
@@ -88,6 +89,8 @@ export function TicketCard({ trip, memberId, unit, back, stamp, controls }: {
         if (controls?.open && !(event.target as Element).closest('button')) controls.toggle();
       }}>
       <TicketPaper />
+      {controls && !controls.open && <button type="button" className="tk-hit"
+        aria-label={`进入旅程：${title}`} onClick={controls.choose} />}
       <span className="tk-main">
         <span className="tk-head" ref={head}><b>{country}</b><span>{city}</span></span>
         {controls && actions && actions.width > 0 && <button type="button" className="tk-icon tk-more"

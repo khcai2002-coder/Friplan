@@ -12,6 +12,22 @@ interface PureSharePreviewProps {
   onBack: () => void;
 }
 
+export function SharedItinerary({ tripId, onBack }: { tripId: string; onBack: () => void }) {
+  const [share, setShare] = React.useState<PublicShare | null>();
+  React.useEffect(() => {
+    let current = true;
+    import('../firebase/trips').then(({ getPublicShare }) => getPublicShare(tripId))
+      .then(data => { if (current) setShare(data); })
+      .catch(() => { if (current) setShare(null); });
+    return () => { current = false; };
+  }, [tripId]);
+  if (share) return <PureSharePreview data={share} onBack={onBack} />;
+  return <main className="p-8 text-center">
+    <p role="status">{share === undefined ? '正在读取行程…' : '无法读取分享的行程'}</p>
+    <button type="button" className="min-h-11 underline" onClick={onBack}>返回 Friplan</button>
+  </main>;
+}
+
 export function PureSharePreview({ data, onBack }: PureSharePreviewProps) {
   const days = Array.from({ length: data.daysCount }, (_, idx) => idx + 1);
 

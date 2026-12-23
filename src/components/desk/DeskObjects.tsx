@@ -39,7 +39,7 @@ function tripDetails({ trip, mapDayFilter, currentMember, onToggleMemo }: DeskOb
       <>
         <Paperclip aria-hidden className="absolute -top-3 left-1 lg:-top-2 lg:left-2 size-5 lg:size-7 -rotate-45" />
         {openTasks > 0 && (
-          <span className="absolute z-10 top-1.5 left-14 lg:left-auto lg:-top-2 lg:-right-1 min-w-5 rounded-full bg-red-700 px-1 text-xs leading-5 font-bold text-white">
+          <span className="absolute z-10 -top-1.5 sm:top-1.5 left-14 lg:left-auto lg:-top-2 lg:-right-1 min-w-5 rounded-full bg-red-700 px-1 text-xs leading-5 font-bold text-white">
             <span aria-hidden>{taskBadgeText(openTasks)}</span>
             <span className="sr-only">{openTasks} 件待办</span>
           </span>

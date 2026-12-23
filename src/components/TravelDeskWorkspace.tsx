@@ -69,6 +69,7 @@ interface TravelDeskWorkspaceProps {
   onRequestLockTrip: () => void;
   onEditMemo: (memo: MemoItem, text: string) => void;
   onShare: () => void;
+  onCopyPureShareLink: () => Promise<string | undefined>;
   onOpenAddItem: (day: number, place?: PendingSearchPlace) => void;
   onEditItem: (item: ItineraryItem) => void;
   onCancelProposal: (item: ItineraryItem) => void;
@@ -131,7 +132,7 @@ export function TravelDeskWorkspace({
   onDemoLogout,
   onToggleRole,
   onCopyInviteLink,
-  onRequestLockTrip, trips, onEditMemo, onShare,
+  onRequestLockTrip, trips, onEditMemo, onShare, onCopyPureShareLink,
   onOpenAddItem,
   onEditItem,
   onCancelProposal,
@@ -299,10 +300,11 @@ export function TravelDeskWorkspace({
         trip={trip}
         role={role}
         currentMember={currentMember}
-        onBoarding={() => onBoarding(false)} onHistory={() => onBoarding(true, true)}
+        onBoarding={() => onBoarding(false)} onHistory={() => onBoarding(!trip.isHistory, true)}
         onDemoLogout={onDemoLogout}
         onCopyInviteLink={onCopyInviteLink}
         onOpenPureSharePreview={onShare}
+        onCopyPureShareLink={onCopyPureShareLink}
         trips={trips} onRequestLockTrip={onRequestLockTrip}
         onToggleRole={onToggleRole}
       />

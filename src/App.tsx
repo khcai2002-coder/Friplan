@@ -3,12 +3,12 @@ import { isTripAccessLost } from './firebase/tripData';
 import { dayMoveFields, type StopInput } from './firebase/itemData';
 import { changeToDocData } from './firebase/pollData';
 import type { PendingSearchPlace } from './components/desk/LiveMap';
-import { buildPublicShare } from './utils/publicShare';
+import { buildPublicShare, canShareItinerary, parseShareHash } from './utils/publicShare';
 import { visibleItems, type ShelfEntry } from './utils/shelf';
 import { shelfSections } from './utils/shelfUi';
 import * as demoShelf from './data/demoShelf';
 import { addDemoCompanions, deleteDemoTrip, endDemoTrip } from './data/demoTrips';
-import { canDeleteFromTicket, historyOrder, pickTripAfterHistory, pickTripAfterRemoval, ticketMember, ticketOrder, type PastCompanion } from './utils/ticket';
+import { canDeleteFromTicket, historyOrder, pickDeskTrip, pickTripAfterHistory, pickTripAfterRemoval, ticketMember, ticketOrder, type PastCompanion } from './utils/ticket';
 import React, { useEffect, useState } from 'react';
 import type {
   ItineraryItem,
@@ -47,7 +47,7 @@ import {
   type PollProposalPayload,
   type TripMetaUpdatePayload,
 } from './components/TravelDeskWorkspace';
-import { PureSharePreview } from './components/PureSharePreview';
+import { PureSharePreview, SharedItinerary } from './components/PureSharePreview';
 import {
   AlbumNoticeModal,
   LockConfirmModal,
@@ -248,8 +248,8 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   }, [toast]);
 
   // A create/join can finish before its membership listener publishes the trip.
-  const selectedTrip = trips.find(t => t.id === (openingId || activeTripId))
-    ?? (isRealMode || activeTripId === null ? undefined : ticketOrder(trips, viewerId)[0]);
+  const selectedTrip = openingId ? trips.find(t => t.id === openingId)
+    : pickDeskTrip(trips, viewerId, activeTripId, boarding);
   useEffect(() => {
     if (!openingId || !selectedTrip) return;
     setActiveTripId(openingId);
@@ -284,17 +284,19 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   const deskItems = React.useMemo(() => activeTrip ? visibleItems(activeTrip) : [], [activeTrip]);
   const currentMember = activeTrip && ticketMember(activeTrip, viewerId);
   const role = currentMember?.role;
-  const screen = isRealMode && uid && (!currentMember || requestedScreen === 'P1') ? 'P2' : requestedScreen;
+  const previewDenied = requestedScreen === 'PURE_SHARE' &&
+    (!activeTrip || !role || !canShareItinerary(activeTrip, role));
+  const screen = previewDenied || (isRealMode && uid && (!currentMember || requestedScreen === 'P1')) ? 'P2' : requestedScreen;
   const canManageTrip = screen === 'P2' && activeTrip && role && canEndTrip(role, activeTrip);
 
   const [syncedItemsId, setSyncedItemsId] = useState('');
   const openTripId = isRealMode && activeTrip && currentMember && !hash.startsWith('#/join') ? activeTrip.id : '';
   useEffect(() => {
-    if (!uid || !openTripId) return;
+    if (!uid || !openTripId || boarding || activeTrip?.isHistory) return;
     try {
       window.localStorage.setItem(`friplan_last_trip:${uid}`, openTripId);
     } catch { /* Use membership timestamps when storage is unavailable. */ }
-  }, [uid, openTripId]);
+  }, [uid, openTripId, boarding, activeTrip?.isHistory]);
   useEffect(() => {
     if (!data || !openTripId || !uid) return;
     function replaceItems(items: ItineraryItem[], synced: boolean) {
@@ -379,29 +381,12 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   };
 
   const openBoarding = (history: boolean, fromFolder = false) => {
-    const list = (history ? historyOrder : ticketOrder)(trips, viewerId);
-    const front = (!fromFolder && list.find(t => t.id === activeTrip?.id)) || list[0];
-    if (front && front.id !== activeTrip?.id) handleSelectTrip(front.id);
-    setBoarding({
-      history, create: !history && !list.length,
-      returnTripId: history && !activeTrip?.isHistory ? activeTrip?.id : undefined,
-      stampedOutsideId: history && !fromFolder ? activeTrip?.id : undefined,
-    });
+    setBoarding({ history, create: !history && !fromFolder && !ticketOrder(trips, viewerId).length });
   };
 
   const clearStamp = React.useCallback(() => {
     setBoarding(current => current?.stampId ? { ...current, stampId: undefined } : current);
   }, []);
-
-  const closeBoarding = () => {
-    if (boarding?.history) {
-      const next = pickTripAfterHistory(trips, boarding.returnTripId, viewerId)
-        ?? trips.find(t => t.id === boarding.stampedOutsideId);
-      setOpeningId('');
-      setActiveTripId(next?.id ?? null);
-    }
-    setBoarding(undefined);
-  };
 
   const me: Member = currentMember ?? (user
     ? { id: user.uid, name: user.displayName || '发起人', role: 'organizer', avatarBg: '#C85A32', mockEmail: '' }
@@ -480,6 +465,12 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     return newTrip.id;
   };
 
+  const shareId = parseShareHash(hash);
+  if (shareId) return <SharedItinerary key={shareId} tripId={shareId} onBack={() => {
+    history.replaceState(history.state, '', location.pathname + location.search);
+    setHash('');
+  }} />;
+
   if (data && user && hash.startsWith('#/join')) {
     return <data.JoinTripScreen key={hash} token={parseJoinHash(hash)} user={user} trips={trips}
       onClose={tripId => {
@@ -496,8 +487,9 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     {boarding && screen === 'P2' && <DeskModuleDrawers key="boarding" activeDrawer="boarding"
       mode={boarding} trips={trips} actions={actions} currentMember={me} creating={creating}
       openingId={openingId} toast={toast || pollError || null} onToast={showToast} onAddCompanions={handleAddCompanions}
-      onOpenTrip={handleSelectTrip} onCreateTrip={handleCreateTrip} onClose={closeBoarding}
-      onOpenSecondary={() => setBoarding(undefined)} onStampFinish={clearStamp} />}
+      onBrowse={frontId => setBoarding(current => current && { ...current, frontId })}
+      onChoose={id => { setActiveTripId(id); setBoarding(undefined); }}
+      onCreateTrip={handleCreateTrip} onClose={() => setBoarding(undefined)} onStampFinish={clearStamp} />}
     {/* Accessible Non-Blocking Toast Banner */}
     {!boarding && (toast || pollError) && (
       <div
@@ -922,9 +914,9 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
 
   const selectAfterRemoval = (tripId: string) => {
     setOpeningId(current => current === tripId ? '' : current);
-    // activeTrip is the selection at request time. A snapshot may already have changed the desk.
+    // A browsed ticket can be removed without removing the underlying desk.
     const latest = latestDesk.current;
-    setActiveTripId(current => activeTrip.id === tripId || current === tripId
+    setActiveTripId(current => current === tripId
       ? pickTripAfterRemoval(latest.trips, tripId, viewerId, current, !!latest.boarding?.history)
       : current);
   };
@@ -960,17 +952,26 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     selectAfterRemoval(activeTrip.id);
   };
 
-  const handleShare = () => {
-    if (data && isRealMode && activeTrip.isHistory && role === 'organizer') {
+  const copyPureShareLink = async () => {
+    if (!canShareItinerary(activeTrip, role)) return;
+    let link = `https://friplan.example/share/pure/${activeTrip.id}`;
+    if (isRealMode) {
+      if (!data || !activeTrip.isHistory || role !== 'organizer') return;
       // Don't overwrite a published trip with a partial first snapshot.
       if (syncedItemsId !== activeTrip.id || activeTrip.pollSync !== 'synced') {
-        return showToast('行程尚未同步完成，请稍后重试');
+        showToast('行程尚未同步完成，请稍后重试');
+        return;
       }
-      data.publishShare(activeTrip, activeTrip.items)
-        .then(() => showToast('已生成只读行程链接'))
-        .catch(() => showToast('生成只读行程链接失败，请重试'));
+      try {
+        await data.publishShare(activeTrip, activeTrip.items);
+      } catch {
+        showToast('生成只读行程链接失败，请重试');
+        return;
+      }
+      link = new URL(import.meta.env.BASE_URL, location.href).href + '#/share/' + activeTrip.id;
     }
-    setScreen('PURE_SHARE');
+    await copyTextSafely(link, '已复制纯行程链接', '复制失败，请长按链接手动复制');
+    return link;
   };
 
   const handleConfirmLockTrip = async () => {
@@ -1013,7 +1014,8 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           boarding={!!boarding}
           onBoarding={openBoarding}
           onEditMemo={handleEditMemo}
-          onShare={handleShare}
+          onShare={() => setScreen('PURE_SHARE')}
+          onCopyPureShareLink={copyPureShareLink}
           trip={{
             ...activeTrip,
             items: deskItems,
@@ -1102,11 +1104,6 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
         stopsReady: !isRealMode || (syncedItemsId === activeTrip.id && activeTrip.pollSync === 'synced'),
         onDeleteTrip: handleDeleteTrip,
         onOpenAlbumNotice: () => setShowAlbumNotice(true),
-        onOpenPureSharePreview: () => setScreen('PURE_SHARE'),
-        onCopyPureShareLink: () => copyTextSafely(
-          `https://friplan.example/share/pure/${activeTrip.id}`,
-          '已生成并复制纯行程只读分享链接（不含隐私数据）'
-        ),
         onUpdateTripMeta: handleUpdateTripMeta,
       })}
     </div>

@@ -7,7 +7,7 @@ import { buildAdoptedItem, presentPoll } from './polls.ts';
 import {
   canAddCompanion, canDeleteFromTicket, canEditTicketMeta, canRemoveFromTicket, companionKey,
   datesShrinkImpact, dayCountOf, historyOrder, pastCompanions, pickTripAfterHistory, pickTripAfterRemoval,
-  ticketMember, ticketModel, ticketOrder,
+  pickDeskTrip, ticketMember, ticketModel, ticketOrder,
 } from './ticket.ts';
 import { removeDemoMember } from './tripRules.ts';
 
@@ -60,7 +60,7 @@ test('member tickets sort by start and title with stable ties, history by newest
   assert.equal(trips[0], past);
 });
 
-test('history restores the previous unfinished trip or the first available member ticket', () => {
+test('initial selection ignores finished trips, including a remembered history ticket', () => {
   const early = { ...trip, id: 'early', startDate: '2099-03-01' };
   const missing = { ...early, id: 'missing', members: [organizer] };
   assert.equal(pickTripAfterHistory([early, trip], trip.id, 'b'), trip);
@@ -69,6 +69,34 @@ test('history restores the previous unfinished trip or the first available membe
   assert.equal(pickTripAfterHistory([past, ended], undefined, 'b'), undefined);
   assert.equal(pickTripAfterHistory([missing, trip], missing.id, 'b'), trip);
   assert.equal(pickTripAfterHistory([trip, early], undefined, 'b'), early);
+});
+
+test('browsing either stack keeps the desk choice, including an explicitly opened finished trip', () => {
+  const early = { ...trip, id: 'early', startDate: '2099-03-01' };
+  const trips = [early, trip, past, ended];
+  const history = { history: true };
+  const normal = { history: false };
+  assert.equal(pickDeskTrip(trips, 'b', trip.id, history), ended);
+  assert.equal(pickDeskTrip(trips, 'b', trip.id, { ...history, frontId: past.id }), past);
+  assert.equal(pickDeskTrip(trips, 'b', trip.id), trip);
+  assert.equal(pickDeskTrip(trips, 'b', past.id, history), past);
+  assert.equal(pickDeskTrip(trips, 'b', past.id, { ...history, frontId: ended.id }), ended);
+  assert.equal(pickDeskTrip(trips, 'b', past.id, normal), early);
+  assert.equal(pickDeskTrip(trips, 'b', past.id), past);
+  assert.equal(pickDeskTrip(trips, 'b', early.id, { ...normal, frontId: trip.id }), trip);
+  assert.equal(pickDeskTrip(trips, 'b', early.id), early);
+});
+
+test('empty stacks preserve the desk and a missing choice can only fall back to unfinished membership', () => {
+  const missing = { ...ended, id: 'missing', members: [organizer] };
+  assert.equal(pickDeskTrip([ended], 'b', null, { history: true }), ended);
+  assert.equal(pickDeskTrip([ended], 'b', null), undefined);
+  assert.equal(pickDeskTrip([ended], 'b', ended.id, { history: false }), ended);
+  assert.equal(pickDeskTrip([trip], 'b', trip.id, { history: true }), trip);
+  assert.equal(pickDeskTrip([ended, missing, trip], 'b', missing.id), trip);
+  assert.equal(pickDeskTrip([ended, missing], 'b', missing.id), undefined);
+  assert.equal(pickTripAfterRemoval([past, ended, trip], ended.id, 'b', ended.id, true), trip.id);
+  assert.equal(pickTripAfterRemoval([past, ended], ended.id, 'b', ended.id, true), null);
 });
 
 test('removal selects the first remaining unfinished member ticket or leaves an empty desk', () => {

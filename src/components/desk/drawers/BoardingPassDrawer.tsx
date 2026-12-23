@@ -6,8 +6,7 @@ import { TicketStack } from '../boardingPass/TicketStack';
 
 export type BoardingMode = {
   history: boolean;
-  returnTripId?: string;
-  stampedOutsideId?: string;
+  frontId?: string;
   stampId?: string;
   create?: boolean;
 };
@@ -19,8 +18,6 @@ export interface TicketActions {
   onMemberAction: (action: Member | 'leave') => Promise<void>;
   stopsReady: boolean;
   onDeleteTrip: (tripId: string) => Promise<void>;
-  onOpenPureSharePreview: () => void;
-  onCopyPureShareLink: () => void;
   onUpdateTripMeta: (patch: TripMetaUpdatePayload) => Promise<boolean>;
 }
 
@@ -34,11 +31,11 @@ export interface BoardingProps {
   openingId: string;
   toast: string | null;
   onToast: (message: string) => void;
-  onOpenTrip: (id: string) => void;
+  onBrowse: (id: string) => void;
+  onChoose: (id: string) => void;
   onCreateTrip: (input: Omit<TripMetaUpdatePayload, 'members'>) => Promise<string | undefined>;
   onAddCompanions: (people: PastCompanion[], tripId?: string) => void;
   onClose: () => void;
-  onOpenSecondary: () => void;
   onStampFinish: () => void;
 }
 

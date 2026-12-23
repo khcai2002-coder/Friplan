@@ -258,6 +258,17 @@
   }
 }
 
+@media (width < 640px) {
+  #desk-card-memo {
+    width: 160px;
+    max-width: none;
+    height: 180px;
+    transform: translate(calc(100% - 82px), 53px) rotate(-32deg);
+  }
+  #desk-card-memo .desk-preview { display: none; }
+  #desk-card-memo .desk-heading { padding-left: 3px; }
+}
+
 @media (width >= 64rem) {
   #desk-card-receipt { height: min(25rem, 64%); }
   #desk-card-memo { height: min(18rem, 40%); }

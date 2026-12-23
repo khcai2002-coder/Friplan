@@ -65,6 +65,18 @@ export function historyOrder(trips: Trip[], memberId: string) {
   return trips.filter(t => finished(t) && ticketMember(t, memberId)).sort(newestReturn);
 }
 
+// The front ticket needs live data for its tools. Browsing never replaces the desk ID.
+export function pickDeskTrip(
+  trips: Trip[], memberId: string, deskId: string | null, stack?: { history: boolean; frontId?: string },
+) {
+  if (stack) {
+    const list = (stack.history ? historyOrder : ticketOrder)(trips, memberId);
+    if (list.length) return list.find(t => t.id === (stack.frontId ?? deskId)) ?? list[0];
+  }
+  return trips.find(t => t.id === deskId && ticketMember(t, memberId))
+    ?? (deskId === null ? undefined : ticketOrder(trips, memberId)[0]);
+}
+
 export function canEditTicketMeta(trip: Trip, role: UserRole) {
   return role === 'organizer' && editable(trip) && !isHistoryTrip(trip);
 }

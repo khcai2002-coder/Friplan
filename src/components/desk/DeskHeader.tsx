@@ -1,6 +1,7 @@
 import React from 'react';
 import { TicketDialog } from './boardingPass/TicketDialog';
-import { historyOrder } from '../../utils/ticket';
+import { historyOrder, ticketOrder } from '../../utils/ticket';
+import { canShareItinerary } from '../../utils/publicShare';
 import { canEndTrip } from '../../utils/tripRules';
 import { Folder, Settings } from 'lucide-react';
 import { useAuth } from '../../firebase/AuthProvider';
@@ -25,6 +26,7 @@ interface TripHeaderProps {
   onToggleRole: () => void;
   onCopyInviteLink: (link: string) => Promise<boolean>;
   onOpenPureSharePreview: () => void;
+  onCopyPureShareLink: () => Promise<string | undefined>;
 }
 
 function VintageCompassLogo({ className = 'w-9 h-9' }: { className?: string }) {
@@ -72,7 +74,7 @@ const panel = 'fixed inset-auto top-14 right-2 sm:right-5 m-0 max-w-[calc(100vw-
 
 export function DeskHeader({
   trip, trips, historyCount, onHistory, onRequestLockTrip, role, currentMember, onBoarding, onToggleRole,
-  onDemoLogout, onCopyInviteLink, onOpenPureSharePreview,
+  onDemoLogout, onCopyInviteLink, onOpenPureSharePreview, onCopyPureShareLink,
 }: HeaderActions & (TripHeaderProps | { [K in keyof TripHeaderProps]?: never })) {
   const [online, setOnline] = React.useState(0);
   React.useEffect(() => {
@@ -112,7 +114,9 @@ export function DeskHeader({
   const sync = isRealMode ? trip?.pollSync ?? 'syncing' : 'synced';
   const active = trip && !trip.isHistory && !trip.deleting;
   const [expanded, setExpanded] = React.useState(false);
-  const finishedCount = trips ? historyOrder(trips, currentMember.id).length : historyCount;
+  const folderCount = trips ? (trip.isHistory ? ticketOrder : historyOrder)(trips, currentMember.id).length : historyCount;
+  const [shareLink, setShareLink] = React.useState<string>();
+  const [publishing, setPublishing] = React.useState(false);
   return (
     <header className="relative z-30 flex items-center gap-1 sm:gap-3 min-h-15 shrink-0 px-2 sm:px-5 bg-[#FAF5E8] border-b border-espresso/20 text-espresso">
       <button type="button" onClick={onBoarding} data-testid="header-brand-back"
@@ -131,7 +135,7 @@ export function DeskHeader({
         </button>
         {expanded && <TicketDialog title="旅程文件夹" cancel="关闭" onClose={() => setExpanded(false)}>
           <button type="button" className="tk-row" onClick={() => { setExpanded(false); onHistory(); }}>
-            历史旅程<em>{finishedCount} 趟</em>
+            {trip?.isHistory ? '未完成旅程' : '历史旅程'}<em>{folderCount} 趟</em>
           </button>
           {trip && canEndTrip(role, trip) && <button type="button" className="tk-row"
             onClick={() => { setExpanded(false); onRequestLockTrip(); }}>
@@ -139,16 +143,30 @@ export function DeskHeader({
           </button>}
         </TicketDialog>}
       </>}
-      {trip && <button type="button" disabled={trip.deleting} popoverTarget={active ? 'desk-share' : undefined}
-        onClick={active ? undefined : onOpenPureSharePreview}
-        className="min-h-11 shrink-0 rounded-xl bg-terracotta-dark text-white px-3 sm:px-5 text-sm font-bold cursor-pointer">
-        Share
-      </button>}
-      {active && <div id="desk-share" popover="auto" className={`${panel} w-80`}>
-        {role === 'organizer' && trip.inviteCode
-          ? <InviteLinkPanel trip={trip} role={role} testId="header-copy-invite" onCopyInviteLink={onCopyInviteLink} />
-          : <p className="p-4">请联系行程发起人获取邀请链接。</p>}
-      </div>}
+      {trip && canShareItinerary(trip, role) && <>
+        <button type="button" popoverTarget="desk-share"
+          className="min-h-11 shrink-0 rounded-xl bg-terracotta-dark text-white px-3 sm:px-5 text-sm font-bold cursor-pointer">
+          Share
+        </button>
+        <div id="desk-share" popover="auto" className={`${panel} w-80 divide-y divide-kraft`}>
+          {active && (role === 'organizer' && trip.inviteCode
+            ? <InviteLinkPanel trip={trip} role={role} testId="header-copy-invite" onCopyInviteLink={onCopyInviteLink} />
+            : <p className="p-4">请联系行程发起人获取邀请链接。</p>)}
+          <button type="button" className="block w-full min-h-11 px-4 text-left cursor-pointer" onClick={onOpenPureSharePreview}>
+            纯行程只读预览
+          </button>
+          {(!isRealMode || trip.isHistory) && <button type="button"
+            className="block w-full min-h-11 px-4 text-left enabled:cursor-pointer"
+            disabled={publishing} onClick={async () => {
+              setPublishing(true);
+              try { setShareLink(await onCopyPureShareLink()); }
+              finally { setPublishing(false); }
+            }}>
+            {publishing ? '正在生成链接…' : '复制纯行程链接'}{!isRealMode && '（示例）'}
+          </button>}
+          {shareLink && <p className="p-3 break-all select-all">{shareLink}</p>}
+        </div>
+      </>}
       <button ref={settings} type="button" aria-label="设置" popoverTarget="desk-settings"
         className="size-11 shrink-0 grid place-items-center cursor-pointer rounded-xl hover:bg-cream-deep">
         <Settings size={21} />
