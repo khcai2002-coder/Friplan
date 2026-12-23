@@ -48,6 +48,11 @@ export function ticketOrder(trips: Trip[], memberId: string) {
     .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.title.localeCompare(b.title, 'zh-CN'));
 }
 
+export function pickTripAfterHistory(trips: Trip[], returnTripId: string | undefined, memberId: string) {
+  const available = ticketOrder(trips, memberId);
+  return available.find(t => t.id === returnTripId) ?? available[0];
+}
+
 export function historyOrder(trips: Trip[], memberId: string) {
   return trips.filter(t => finished(t) && ticketMember(t, memberId)).sort(newestReturn);
 }

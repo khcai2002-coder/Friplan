@@ -97,13 +97,15 @@ function useDesktop() {
   return desktop;
 }
 
-export function EmptyTravelDesk({ empty, failed, onCreate, boarding, onDemoLogout }: {
+export function EmptyTravelDesk({ empty, failed, onCreate, boarding, onDemoLogout, historyCount, onHistory }: {
+  historyCount: number; onHistory: () => void;
   boarding: boolean; onDemoLogout: () => void; empty: boolean; failed: boolean; onCreate: () => void;
 }) {
   const desktop = useDesktop();
   return (
     <div className="h-[100dvh] overflow-hidden flex flex-col bg-cream">
-      <DeskHeader onBoarding={empty ? onCreate : undefined} onDemoLogout={onDemoLogout} />
+      <DeskHeader historyCount={historyCount} onHistory={empty && historyCount ? onHistory : undefined}
+        onBoarding={empty ? onCreate : undefined} onDemoLogout={onDemoLogout} />
       <main aria-label="旅行规划桌面" className="relative flex-1 grid place-items-center">
         {empty ? <>
           <EmptyMap signedIn />

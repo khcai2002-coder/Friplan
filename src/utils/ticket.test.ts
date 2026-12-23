@@ -6,7 +6,7 @@ import type { Member, Trip } from '../types/trip';
 import { buildAdoptedItem, presentPoll } from './polls.ts';
 import {
   canAddCompanion, canDeleteFromTicket, canEditTicketMeta, canRemoveFromTicket, companionKey,
-  datesShrinkImpact, dayCountOf, historyOrder, pastCompanions, ticketMember, ticketModel, ticketOrder,
+  datesShrinkImpact, dayCountOf, historyOrder, pastCompanions, pickTripAfterHistory, ticketMember, ticketModel, ticketOrder,
 } from './ticket.ts';
 import { removeDemoMember } from './tripRules.ts';
 
@@ -57,6 +57,17 @@ test('member tickets sort by start and title with stable ties, history by newest
   assert.deepEqual(ticketOrder(trips, 'b'), [early, twin, alpha, trip]);
   assert.deepEqual(historyOrder(trips, 'b'), [ended, past]);
   assert.equal(trips[0], past);
+});
+
+test('history restores the previous unfinished trip or the first available member ticket', () => {
+  const early = { ...trip, id: 'early', startDate: '2099-03-01' };
+  const missing = { ...early, id: 'missing', members: [organizer] };
+  assert.equal(pickTripAfterHistory([early, trip], trip.id, 'b'), trip);
+  assert.equal(pickTripAfterHistory([trip, ended, early], ended.id, 'b'), early);
+  assert.equal(pickTripAfterHistory([trip, early], 'deleted', 'b'), early);
+  assert.equal(pickTripAfterHistory([past, ended], undefined, 'b'), undefined);
+  assert.equal(pickTripAfterHistory([missing, trip], missing.id, 'b'), trip);
+  assert.equal(pickTripAfterHistory([trip, early], undefined, 'b'), early);
 });
 
 test('only organizers edit or delete, friends can leave, either can add on active trips', () => {

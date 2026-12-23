@@ -11,12 +11,13 @@ import type { Member, Trip, UserRole } from '../../types/trip';
 
 interface HeaderActions {
   onBoarding?: () => void;
+  onHistory?: () => void;
+  historyCount?: number;
   onDemoLogout: () => void;
 }
 
 interface TripHeaderProps {
   trips: Trip[];
-  onHistory: () => void;
   onRequestLockTrip: () => void;
   trip: Trip;
   role: UserRole;
@@ -70,7 +71,7 @@ function VintageCompassLogo({ className = 'w-9 h-9' }: { className?: string }) {
 const panel = 'fixed inset-auto top-14 right-2 sm:right-5 m-0 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-4rem)] overflow-auto rounded-xl bg-sand text-espresso text-sm shadow-xl border border-kraft';
 
 export function DeskHeader({
-  trip, trips, onHistory, onRequestLockTrip, role, currentMember, onBoarding, onToggleRole,
+  trip, trips, historyCount, onHistory, onRequestLockTrip, role, currentMember, onBoarding, onToggleRole,
   onDemoLogout, onCopyInviteLink, onOpenPureSharePreview,
 }: HeaderActions & (TripHeaderProps | { [K in keyof TripHeaderProps]?: never })) {
   const [online, setOnline] = React.useState(0);
@@ -111,7 +112,7 @@ export function DeskHeader({
   const sync = isRealMode ? trip?.pollSync ?? 'syncing' : 'synced';
   const active = trip && !trip.isHistory && !trip.deleting;
   const [expanded, setExpanded] = React.useState(false);
-  const history = trips ? historyOrder(trips, currentMember.id) : [];
+  const finishedCount = trips ? historyOrder(trips, currentMember.id).length : historyCount;
   return (
     <header className="relative z-30 flex items-center gap-1 sm:gap-3 min-h-15 shrink-0 px-2 sm:px-5 bg-[#FAF5E8] border-b border-espresso/20 text-espresso">
       <button type="button" onClick={onBoarding} data-testid="header-brand-back"
@@ -123,16 +124,16 @@ export function DeskHeader({
       <span role="status" className="ml-auto min-w-0 text-right text-[11px] sm:text-sm text-[#405c3c]">
         {!connected ? 'offline' : trip ? `${count} online · ${sync}` : ''}
       </span>
-      {trip && <>
+      {onHistory && <>
         <button type="button" aria-label="旅程文件夹" aria-haspopup="dialog" onClick={() => setExpanded(true)}
           className="size-11 shrink-0 grid place-items-center cursor-pointer rounded-xl hover:bg-cream-deep">
           <Folder size={21} />
         </button>
         {expanded && <TicketDialog title="旅程文件夹" cancel="关闭" onClose={() => setExpanded(false)}>
           <button type="button" className="tk-row" onClick={() => { setExpanded(false); onHistory(); }}>
-            历史旅程<em>{history.length} 趟</em>
+            历史旅程<em>{finishedCount} 趟</em>
           </button>
-          {canEndTrip(role, trip) && <button type="button" className="tk-row"
+          {trip && canEndTrip(role, trip) && <button type="button" className="tk-row"
             onClick={() => { setExpanded(false); onRequestLockTrip(); }}>
             <span className="shrink-0 font-bold text-terracotta-dark">结束旅程</span><em>{trip.title}</em>
           </button>}

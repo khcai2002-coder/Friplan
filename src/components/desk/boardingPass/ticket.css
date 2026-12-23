@@ -99,8 +99,9 @@
   width: 100%;
   height: var(--hf);
   transform-origin: 50% 0;
-  transition: transform .38s cubic-bezier(.3,.8,.3,1), opacity .3s, height .3s;
+  transition: transform .38s cubic-bezier(.3,.8,.3,1), opacity .3s;
 }
+.tk-edit .tk-ticket { transition-property: transform, opacity, height; }
 .tk-card { position: absolute; inset: 0; transition: transform .28s cubic-bezier(.3,.8,.3,1); }
 .tk-drag, .tk-drag .tk-card { transition: none; }
 .tk-paper {

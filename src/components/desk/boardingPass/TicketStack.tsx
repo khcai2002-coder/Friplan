@@ -37,7 +37,14 @@ type Swipe = { id: number; x: number; y: number; front: boolean; axis?: 'x' | 'y
 
 export function TicketStack(props: BoardingProps) {
   const { mode, trips, currentMember: me, openingId, actions, onOpenTrip, onClose, onToast, toast } = props;
-  const { history } = mode;
+  const { history, stampId } = mode;
+  const { onStampFinish } = props;
+  useEffect(() => {
+    if (!stampId) return;
+    const timer = window.setTimeout(onStampFinish, 1500);
+    return () => window.clearTimeout(timer);
+  }, [stampId, onStampFinish]);
+
   const list = (history ? historyOrder : ticketOrder)(trips, me.id);
   const n = list.length;
   const index = Math.max(0, list.findIndex(t => t.id === (openingId || actions?.trip.id)));
@@ -64,7 +71,7 @@ export function TicketStack(props: BoardingProps) {
     ? ticketLayout(size.width, size.height, n, history, 96) : natural;
   const compact = n > 1 && size.height - layout.controlsY < 126;
   const controlsTop = n ? layout.controlsY : size.height * .45 + layout.addHeight + 8;
-  const h = paperHeight(layout.w, formHeight || layout.hf);
+  const h = editing && formHeight ? paperHeight(layout.w, formHeight) : layout.hf;
   const top = Math.max(64, (size.height - h) / 2);
   const loading = !!openingId && !actions;
   const blocked = !!editing || !!dialog || deleting || loading;
@@ -102,7 +109,8 @@ export function TicketStack(props: BoardingProps) {
     if (editing) return cancelEdit.current?.();
     if (deleting) return;
     const node = overlay.current!;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return onClose();
+    // Fading history out would reveal the finished desk before the selection is restored.
+    if (history || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return onClose();
     if (node.inert) return;
     node.inert = true;
     node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' }).onfinish = onClose;
@@ -211,13 +219,13 @@ export function TicketStack(props: BoardingProps) {
         return <div key={trip.id} inert={hidden || deleting || loading}
           className={'tk-ticket ' + (depth ? 'tk-back' : 'tk-front') + (!depth && drag ? ' tk-drag' : '')}
           style={edit ? editStyle : {
-            zIndex: 20 - depth, opacity: hidden ? 0 : 1,
+            height: layout.hf, zIndex: 20 - depth, opacity: hidden ? 0 : 1,
             transform: `translateY(${y + (depth ? 0 : drag?.y ?? 0)}px) scale(${scale})`,
             ...{ '--s': layout.s + 'px' },
           }}>
           {edit ? form : <>
             <TicketCard trip={trip} memberId={me.id} unit={layout.u} controls={controls}
-              back={!!depth} stamp={trip.id === mode.stampId} />
+              back={!!depth} stamp={trip.id === stampId} />
             {depth > 0 && <button type="button" className="tk-hit"
               aria-label={`切换到${label.country} ${label.city}`}
               onClick={() => pick(trip.id)} />}
@@ -245,7 +253,7 @@ export function TicketStack(props: BoardingProps) {
       </div>}
       {loading ? <span>正在读取行程…</span> : n ? <span>{n > 1 && '上下滑切换 · '}{hint}</span>
         : history && <span>暂无历史旅程</span>}
-      <Secondary actions={live} organizer={!!model?.isOrganizer} onClose={onClose} />
+      <Secondary actions={live} organizer={!!model?.isOrganizer} onClose={props.onOpenSecondary} />
       <small>版本 {__BUILD_SHA__}</small>
     </div>}
     {toast && <div role="status" className="tk-toast">{toast}</div>}

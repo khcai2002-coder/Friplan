@@ -4,7 +4,13 @@ import type { TripMetaUpdatePayload } from '../../TravelDeskWorkspace';
 import type { DrawerProps } from '../DeskModuleDrawers';
 import { TicketStack } from '../boardingPass/TicketStack';
 
-export type BoardingMode = { history: boolean; stampId?: string; create?: boolean };
+export type BoardingMode = {
+  history: boolean;
+  returnTripId?: string;
+  stampedOutsideId?: string;
+  stampId?: string;
+  create?: boolean;
+};
 
 export interface TicketActions {
   trip: Trip;
@@ -32,6 +38,8 @@ export interface BoardingProps {
   onCreateTrip: (input: Omit<TripMetaUpdatePayload, 'members'>) => Promise<string | undefined>;
   onAddCompanions: (people: PastCompanion[], tripId?: string) => void;
   onClose: () => void;
+  onOpenSecondary: () => void;
+  onStampFinish: () => void;
 }
 
 export default function BoardingPassDrawer(props: DrawerProps<BoardingProps>) {

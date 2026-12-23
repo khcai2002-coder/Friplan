@@ -8,7 +8,7 @@ import { visibleItems, type ShelfEntry } from './utils/shelf';
 import { shelfSections } from './utils/shelfUi';
 import * as demoShelf from './data/demoShelf';
 import { addDemoCompanions, deleteDemoTrip, endDemoTrip } from './data/demoTrips';
-import { canDeleteFromTicket, historyOrder, ticketMember, ticketOrder, type PastCompanion } from './utils/ticket';
+import { canDeleteFromTicket, historyOrder, pickTripAfterHistory, ticketMember, ticketOrder, type PastCompanion } from './utils/ticket';
 import React, { useEffect, useState } from 'react';
 import type {
   ItineraryItem,
@@ -143,7 +143,8 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     const isHistory = trip.isHistory || isHistoryTrip(trip, new Date(pollClock));
     return isHistory ? { ...trip, isHistory, countdownLabel: '旅程已结束' } : trip;
   }), [storedTrips, pollClock, viewerId]);
-  const [activeTripId, setActiveTripId] = useState(isRealMode ? '' : INITIAL_TRIPS[0].id);
+  // null keeps an intentionally empty desk stable across history-only snapshots.
+  const [activeTripId, setActiveTripId] = useState<string | null>(isRealMode ? '' : INITIAL_TRIPS[0].id);
   const [openingId, setOpeningId] = useState('');
   const [tripLoad, setTripLoad] = useState<'loading' | 'ready' | 'error'>('loading');
   const [requestedScreen, setScreen] = useState<ScreenId>(autostart || uid ? 'P2' : 'P1');
@@ -193,7 +194,9 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     } catch { /* Storage is optional. */ }
     return data.subscribeMyTrips(uid, (incoming, activity) => {
       setTripLoad('ready');
-      setActiveTripId(current => pickInitialTripId(incoming, current || remembered, activity));
+      setActiveTripId(current => current === null
+        ? pickTripAfterHistory(incoming, undefined, uid)?.id ?? null
+        : pickInitialTripId(incoming, current || remembered, activity));
       setTrips(previous => {
         // Preserve the separate stop snapshot and local desk state.
         const local = new Map(previous.map(trip => [trip.id, trip]));
@@ -237,7 +240,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   }, [toast]);
 
   // A create/join can finish before its membership listener publishes the trip.
-  const selectedTrip = trips.find(t => t.id === (openingId || activeTripId)) ?? (isRealMode ? undefined : trips[0]);
+  const selectedTrip = trips.find(t => t.id === (openingId || activeTripId)) ?? (isRealMode || activeTripId === null ? undefined : trips[0]);
   useEffect(() => {
     if (!openingId || !selectedTrip) return;
     setActiveTripId(openingId);
@@ -370,7 +373,25 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     const list = (history ? historyOrder : ticketOrder)(trips, viewerId);
     const front = (!fromFolder && list.find(t => t.id === activeTrip?.id)) || list[0];
     if (front && front.id !== activeTrip?.id) handleSelectTrip(front.id);
-    setBoarding({ history, create: !history && !trips.length });
+    setBoarding({
+      history, create: !history && !list.length,
+      returnTripId: history && !activeTrip?.isHistory ? activeTrip?.id : undefined,
+      stampedOutsideId: history && !fromFolder ? activeTrip?.id : undefined,
+    });
+  };
+
+  const clearStamp = React.useCallback(() => {
+    setBoarding(current => current?.stampId ? { ...current, stampId: undefined } : current);
+  }, []);
+
+  const closeBoarding = () => {
+    if (boarding?.history) {
+      const next = pickTripAfterHistory(trips, boarding.returnTripId, viewerId)
+        ?? trips.find(t => t.id === boarding.stampedOutsideId);
+      setOpeningId('');
+      setActiveTripId(next?.id ?? null);
+    }
+    setBoarding(undefined);
   };
 
   const me: Member = currentMember ?? (user
@@ -466,7 +487,8 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     {boarding && screen === 'P2' && <DeskModuleDrawers key="boarding" activeDrawer="boarding"
       mode={boarding} trips={trips} actions={actions} currentMember={me} creating={creating}
       openingId={openingId} toast={toast || pollError || null} onToast={showToast} onAddCompanions={handleAddCompanions}
-      onOpenTrip={handleSelectTrip} onCreateTrip={handleCreateTrip} onClose={() => setBoarding(undefined)} />}
+      onOpenTrip={handleSelectTrip} onCreateTrip={handleCreateTrip} onClose={closeBoarding}
+      onOpenSecondary={() => setBoarding(undefined)} onStampFinish={clearStamp} />}
     {/* Accessible Non-Blocking Toast Banner */}
     {!boarding && (toast || pollError) && (
       <div
@@ -491,7 +513,8 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     return (
       <div className="desk-workspace text-[#3B2E2A]">
         <EmptyTravelDesk
-          empty={shouldShowEmptyDesk(!isRealMode || tripLoad === 'ready', trips.length, openingId)}
+          empty={shouldShowEmptyDesk(!isRealMode || tripLoad === 'ready', activeTripId === null ? 0 : trips.length, openingId)}
+          historyCount={historyOrder(trips, viewerId).length} onHistory={() => openBoarding(true, true)}
           failed={tripLoad === 'error'}
           onCreate={() => openBoarding(false)} boarding={!!boarding} onDemoLogout={logout}
         />
