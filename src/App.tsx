@@ -4,6 +4,7 @@ import { dayMoveFields } from './firebase/itemData';
 import { changeToDocData } from './firebase/pollData';
 import type { PendingSearchPlace } from './components/desk/LiveMap';
 import { buildPublicShare } from './utils/publicShare';
+import { visibleItems } from './utils/shelf';
 import React, { useEffect, useState } from 'react';
 import type {
   ItineraryItem,
@@ -263,6 +264,8 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     const items = sortItineraryItems(mergeAdoptedItems(selectedTrip.items, polls));
     return isRealMode ? { ...selectedTrip, polls, items, pollSync } : { ...selectedTrip, polls, items };
   }, [selectedTrip, snapshot, pollClock, pollError]);
+  // Keep the full trip for local writes, including votes that replace the trip.
+  const deskItems = React.useMemo(() => activeTrip ? visibleItems(activeTrip) : [], [activeTrip]);
   const currentMember = isRealMode
     ? activeTrip?.members.find(m => m.id === uid)
     : activeTrip?.members.find(m => m.role === demoRole) ?? activeTrip?.members[0];
@@ -542,7 +545,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     );
   }
 
-  const editingItem = activeTrip.items.find(item => item.id === itemModalState.editingItem?.id);
+  const editingItem = deskItems.find(item => item.id === itemModalState.editingItem?.id);
   const canEditItem = !!editingItem && (editingItem.fromPollId
     ? canChangeAdoptedStop(activeTrip, editingItem, currentMember.id)
     : canManageItem(activeTrip, editingItem, currentMember.id));
@@ -691,14 +694,14 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     if (!target || target.fromPollId || !canManageItem(activeTrip, target, currentMember.id)) return;
     if (isRealMode) {
       if (!data) return;
-      data.deleteItem(activeTrip.id, itemId)
+      data.shelveItem(activeTrip.id, itemId)
         .then(() => showToast('已删除景点'))
         .catch(() => showToast('删除景点失败，请稍后重试'));
       return;
     }
     updateActiveTrip((trip) => ({
       ...trip,
-      items: trip.items.filter(item => item.id !== itemId),
+      items: trip.items.map(item => item.id === itemId ? { ...item, shelved: true } : item),
     }));
     showToast('已删除景点');
   };
@@ -720,7 +723,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     updateActiveTrip((trip) => ({
       ...trip,
       items: trip.items.map((it) =>
-        it.day === day ? { ...it, isDayPrimary: it.id === itemId } : it
+        changes.some(change => change.id === it.id) ? { ...it, isDayPrimary: it.id === itemId } : it
       ),
     }));
     showToast(success);
@@ -795,7 +798,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   const handleToggleMemo = (memo: MemoItem) => {
     if (!canTickMemo(activeTrip, memo, currentMember.id)) return;
     if (memo.derived && memo.createdBy) {
-      const stop = pendingConfirmation(memo, selectedTrip.items, memo.createdBy, activeTrip.status);
+      const stop = pendingConfirmation(memo, deskItems, memo.createdBy, activeTrip.status);
       if (stop) handleSaveDirectItem(stop);
       return;
     }
@@ -984,7 +987,8 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           onShare={handleShare}
           trip={{
             ...activeTrip,
-            memos: [...deskMemos, ...pendingTodos(activeTrip.items, activeTrip.members)],
+            items: deskItems,
+            memos: [...deskMemos, ...pendingTodos(deskItems, activeTrip.members)],
           }}
           itemForm={showItemForm ? {
             mode: itemModalState.mode,

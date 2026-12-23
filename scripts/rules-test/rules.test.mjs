@@ -70,7 +70,7 @@ test('active: member reads trip, items; non-member and signed-out cannot', async
   await assertFails(getDoc(doc(db(null), 'trips/T')));
 });
 
-test('active: member creates own stop, edits/deletes only own, ticks and stars others', async () => {
+test('active: member creates own stop, edits/shelves only own, ticks and stars others', async () => {
   await seed();
   await assertSucceeds(setDoc(doc(db('m1'), 'trips/T/items/new'), item('m1', { createdAt: new Date() })));
   await assertFails(setDoc(doc(db('m1'), 'trips/T/items/new2'), item('m2', { createdAt: new Date() })));
@@ -79,7 +79,9 @@ test('active: member creates own stop, edits/deletes only own, ticks and stars o
   await assertSucceeds(updateDoc(doc(db('m1'), 'trips/T/items/byM2'), { isDayPrimary: true }));
   await assertFails(deleteDoc(doc(db('m1'), 'trips/T/items/byM2')));
   await assertSucceeds(updateDoc(doc(db('m1'), 'trips/T/items/byM1'), { title: 'mine' }));
-  await assertSucceeds(deleteDoc(doc(db('m1'), 'trips/T/items/byM1')));
+  await assertFails(deleteDoc(doc(db('m1'), 'trips/T/items/byM1')));
+  await assertFails(updateDoc(doc(db('m1'), 'trips/T/items/byM2'), { shelved: true }));
+  await assertSucceeds(updateDoc(doc(db('m1'), 'trips/T/items/byM1'), { shelved: true }));
 });
 
 test('active: organizer cannot edit/delete a CURRENT member stop', async () => {
@@ -164,7 +166,9 @@ test('leave: a member leaves (batch), organizer cannot leave or be removed', asy
 test('departed content: organizer manages it, other members do not', async () => {
   await seed();
   await assertSucceeds(updateDoc(doc(db('org'), 'trips/T/items/byGone'), { title: 'fixed', completed: true }));
-  await assertSucceeds(deleteDoc(doc(db('org'), 'trips/T/items/byGone')));
+  await assertFails(deleteDoc(doc(db('org'), 'trips/T/items/byGone')));
+  await assertFails(updateDoc(doc(db('org'), 'trips/T/items/byM1'), { shelved: true }));
+  await assertSucceeds(updateDoc(doc(db('org'), 'trips/T/items/byGone'), { shelved: true }));
   await seed();
   await assertFails(updateDoc(doc(db('m1'), 'trips/T/items/byGone'), { title: 'x' }));
   await assertFails(deleteDoc(doc(db('m1'), 'trips/T/items/byGone')));
@@ -342,4 +346,77 @@ test('stale pointer: reading a missing trip is allowed (returns not-found), exis
   const snap = await assertSucceeds(getDoc(doc(db('out'), 'trips/NOPE')));
   if (snap.exists()) throw new Error('should not exist');
   await assertFails(getDoc(doc(db('out'), 'trips/T')));
+});
+
+// ---------- shelved plans ----------
+test('restore: only back into the trip, as self, with the original place and metadata', async () => {
+  await seed();
+  const path = 'trips/T/items/byM1';
+  const owner = doc(db('m1'), path);
+  const peer = doc(db('m2'), path);
+  await assertSucceeds(updateDoc(owner, { shelved: true }));
+  const restore = { day: 2, shelved: false, addedBy: 'm2', title: 'Replanned' };
+  for (const patch of [
+    { location: 'Elsewhere' }, { lat: 2 }, { lng: 2 }, { createdAt: ts() },
+    { restoredFrom: 'poll-pollM1' }, { addedBy: 'm1' }, { shelved: true }, { day: 0 }, { day: 32 },
+  ]) await assertFails(updateDoc(peer, { ...restore, ...patch }));
+  await assertFails(updateDoc(owner, { shelved: false, lat: 3 }));
+  await assertFails(updateDoc(doc(db('out'), path), { ...restore, addedBy: 'out' }));
+  await assertSucceeds(updateDoc(peer, restore));
+  await assertFails(updateDoc(owner, { title: 'Old owner' }));
+  await assertSucceeds(updateDoc(peer, { title: 'New owner' }));
+});
+
+test('restore: a member can move another adder’s out-of-range stop to a valid day', async () => {
+  await seed();
+  const path = 'trips/T/items/byM1';
+  await assertSucceeds(updateDoc(doc(db('org'), 'trips/T'), { daysCount: 1 }));
+  await assertSucceeds(updateDoc(doc(db('m1'), path), { day: 2 }));
+  const peer = doc(db('m2'), path);
+  await assertFails(updateDoc(peer, { addedBy: 'm2' }));
+  await assertFails(updateDoc(peer, { addedBy: 'm2', day: 1, lng: 3 }));
+  await assertFails(updateDoc(peer, { day: 1 }));
+  await assertSucceeds(updateDoc(peer, { addedBy: 'm2', day: 1 }));
+});
+
+const restored = (uid, source = 'pollM1') => item(uid, { restoredFrom: 'poll-' + source, createdAt: ts() });
+const revived = (uid, source = 'pollM1') => ({
+  day: 1, time: '10:00', title: 'P', location: 'L', description: '', costName: '', costAmount: 0, currency: 'EUR',
+  lat: 1, lng: 1, category: 'other', proposerUid: uid, proposerName: uid, memberCount: 3,
+  createdAt: ts(), revivedFrom: source,
+});
+
+for (const [collectionId, prefix, fields] of [['items', 'restored-', restored], ['polls', 'revive-', revived]]) {
+  test(collectionId + ': fixed ID, existing poll and own attribution required, no duplicate create', async () => {
+    await seed();
+    const s = db('m2');
+    const base = 'trips/T/' + collectionId + '/';
+    const ref = doc(s, base + prefix + 'pollM1');
+    await assertFails(setDoc(doc(s, base + 'wrong'), fields('m2')));
+    await assertFails(setDoc(doc(s, base + prefix + 'missing'), fields('m2', 'missing')));
+    await assertFails(setDoc(ref, fields('m1')));
+    await assertSucceeds(setDoc(ref, fields('m2')));
+    await assertFails(setDoc(ref, fields('m2')));
+    await assertFails(setDoc(doc(db('m1'), ref.path), fields('m1')));
+    if (collectionId === 'items') {
+      await assertFails(updateDoc(ref, { restoredFrom: 'poll-pollGone' }));
+      await assertSucceeds(updateDoc(ref, { shelved: true }));
+    }
+    const org = db('org');
+    await assertSucceeds(updateDoc(doc(org, 'trips/T'), { deleting: true }));
+    await assertSucceeds(deleteDoc(doc(org, ref.path)));
+  });
+}
+
+test('locked, past and deleting trips refuse shelving, restoration and revival', async () => {
+  for (const state of [{ status: 'locked' }, { endDate: '2020-01-02' }, { deleting: true }]) {
+    await seed(state);
+    await env.withSecurityRulesDisabled(ctx =>
+      updateDoc(doc(ctx.firestore(), 'trips/T/items/byM1'), { shelved: true }));
+    const org = db('org');
+    await assertFails(updateDoc(doc(org, 'trips/T/items/byOrg'), { shelved: true }));
+    await assertFails(updateDoc(doc(org, 'trips/T/items/byM1'), { shelved: false, addedBy: 'org' }));
+    await assertFails(setDoc(doc(org, 'trips/T/items/restored-pollM1'), restored('org')));
+    await assertFails(setDoc(doc(org, 'trips/T/polls/revive-pollM1'), revived('org')));
+  }
 });

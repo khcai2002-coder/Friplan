@@ -58,9 +58,9 @@ test('receipt and notebook anchor to opposite bottom corners on both layouts', (
   assert.match(bottomCards.planner.paper, /\bplanner-notebook\b/);
 });
 
-test('the shared selection includes empty days and stops beyond the trip dates', () => {
+test('the shared selection includes empty days but ends at the trip dates', () => {
   assert.deepEqual(deskSelection(3, [], 'all'), { availableDays: [1, 2, 3], day: 'all' });
-  assert.deepEqual(deskSelection(1, [{ day: 3 }], 3), { availableDays: [1, 2, 3], day: 3 });
+  assert.deepEqual(deskSelection(1, [{ day: 3 }], 3), { availableDays: [1], day: 'all' });
   assert.equal(deskSelection(3, [], 2).day, 2);
 });
 

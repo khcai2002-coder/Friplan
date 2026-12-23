@@ -65,6 +65,8 @@ export interface ItineraryItem {
   isDayPrimary?: boolean;
   createdBy: string;
   addedBy?: string;
+  shelved?: boolean;
+  restoredFrom?: string;
   fromPollId?: string;
   changed?: boolean;
   cancelled?: boolean;
@@ -103,9 +105,10 @@ export interface Poll {
   icon?: ItineraryIconKey;
   proposerId: string;
   proposerName: string;
+  revivedFrom?: string;
 }
 
-export type ProposalFields = Omit<Poll, 'id' | 'createdAt' | 'memberCount' | 'proposerId' | 'proposerName' | 'icon'>;
+export type ProposalFields = Omit<Poll, 'id' | 'createdAt' | 'memberCount' | 'proposerId' | 'proposerName' | 'icon' | 'revivedFrom'>;
 export type PollChangeInput = { kind: 'cancel' } | ({ kind: 'edit' } & ProposalFields);
 export type PollChange = PollChangeInput & {
   id: string;

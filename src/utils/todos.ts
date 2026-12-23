@@ -1,3 +1,4 @@
+import { isShelved } from './shelf.ts';
 import type { ItineraryItem, Member, MemoItem, PollProposal, Trip, TripStatus } from '../types/trip';
 
 export function ownerIds(memo: MemoItem, members: Member[]): string[] {
@@ -103,7 +104,7 @@ export function orderedMemoRows(trip: Pick<Trip, 'memos' | 'members' | 'polls'>,
 }
 
 type Stop = Pick<ItineraryItem, 'id' | 'title' | 'confirmed' | 'wasPending' | 'addedBy' | 'createdBy' | 'createdAt'
-  | 'pendingNote' | 'day' | 'time' | 'location' | 'cancelled'>;
+  | 'pendingNote' | 'day' | 'time' | 'location' | 'cancelled' | 'shelved'>;
 
 // Firestore stores only the current flag. Preserve confirmations observed on this trip.
 export function rememberPendingStops(previous: ItineraryItem[], items: ItineraryItem[]) {
@@ -114,12 +115,12 @@ export function rememberPendingStops(previous: ItineraryItem[], items: Itinerary
 export function pendingConfirmation<T extends Stop>(memo: MemoItem, items: T[], uid: string, status: TripStatus) {
   if (!memo.derived || !canTick(memo, uid, status)) return;
   const stop = items.find(item => item.id === memo.sourceItemId);
-  if (!stop || stop.addedBy !== uid || stop.cancelled || stop.confirmed !== false) return;
+  if (!stop || stop.addedBy !== uid || stop.cancelled || stop.shelved || stop.confirmed !== false) return;
   return { ...stop, confirmed: true, pendingNote: undefined, wasPending: true };
 }
 
-export function pendingTodos(items: Stop[], members: Member[] = []): MemoItem[] {
-  return items.filter(item => !item.cancelled && (item.confirmed === false || item.wasPending)).map(item => {
+export function pendingTodos(items: Stop[], members: Member[] = [], daysCount?: number): MemoItem[] {
+  return items.filter(item => !isShelved({ daysCount }, item) && (item.confirmed === false || item.wasPending)).map(item => {
     // Older demo stops stored the adder's display name.
     const creator = item.addedBy ?? members.find(m => m.name === item.createdBy)?.id ?? item.createdBy;
     return {

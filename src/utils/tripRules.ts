@@ -2,6 +2,7 @@ import { canTick, isMemoTickedByMember, memoProgress, orderedMemoRows } from './
 import { buildAdoptedItem, evaluatePoll, presentPoll } from './polls.ts';
 export { getMajorityThreshold } from './polls.ts';
 import { groupCosts, splitPerPerson } from './money.ts';
+import { isShelved, visibleItems } from './shelf.ts';
 import { validateTripDates } from './tripDates.ts';
 import { canManageAuthor, editable, type Roster, type TripState } from './tripAccess.ts';
 export { editable } from './tripAccess.ts';
@@ -76,8 +77,8 @@ export function sortItineraryItems<T extends Pick<ItineraryItem, 'day' | 'time'>
   });
 }
 
-export function routeStops(items: ItineraryItem[]) {
-  return sortItineraryItems(items.filter(item => !item.cancelled));
+export function routeStops(items: ItineraryItem[], daysCount?: number) {
+  return sortItineraryItems(visibleItems({ items, daysCount }));
 }
 
 export function receiptLabel(item: Pick<ItineraryItem, 'costName' | 'title'>) {
@@ -316,27 +317,27 @@ export interface TimelineProgress {
   nextStopDay: number | null;
 }
 
-export function dayPrimaryChanges(trip: Pick<Trip, 'items' | 'status' | 'members'> & Partial<TripState>, target: ItineraryItem, uid: string) {
+export function dayPrimaryChanges(trip: Pick<Trip, 'items' | 'status' | 'members'> & Partial<TripState> & { daysCount?: number }, target: ItineraryItem, uid: string) {
   if (!editable(trip) || !trip.members.some(member => member.id === uid)) return null;
-  if (target.cancelled || target.fromPollId || target.confirmed === false) return null;
-  const affected = trip.items.filter(item =>
-    !item.cancelled && item.day === target.day && (item.id === target.id || item.isDayPrimary)
+  if (isShelved(trip, target) || target.fromPollId || target.confirmed === false) return null;
+  const affected = visibleItems(trip).filter(item =>
+    item.day === target.day && (item.id === target.id || item.isDayPrimary)
   );
   return affected.map(item => ({ id: item.id, isDayPrimary: item.id === target.id }));
 }
 
-export function nextCompletion(trip: Pick<Trip, 'status' | 'items'> & Partial<TripState>, itemId: string) {
+export function nextCompletion(trip: Pick<Trip, 'status' | 'items'> & Partial<TripState> & { daysCount?: number }, itemId: string) {
   if (!editable(trip)) return null;
   const item = trip.items.find(it => it.id === itemId);
-  return item && !item.cancelled ? { target: item, nextDone: !item.completed } : null;
+  return item && !isShelved(trip, item) ? { target: item, nextDone: !item.completed } : null;
 }
 
 export function selectNextStop(items: ItineraryItem[]) {
   return routeStops(items).find(item => !item.completed) ?? null;
 }
 
-export function getTimelineProgress(items: ItineraryItem[]): TimelineProgress {
-  items = items.filter(item => !item.cancelled);
+export function getTimelineProgress(items: ItineraryItem[], daysCount?: number): TimelineProgress {
+  items = visibleItems({ items, daysCount });
   const totalCount = items.length;
   const completedCount = items.filter(item => item.completed).length;
   const nextStop = selectNextStop(items);
@@ -487,23 +488,24 @@ export function taskBadgeText(count: number): string {
   return count === 0 ? '' : count > 9 ? '9+' : String(count);
 }
 
-export function plannerRows(trip: Pick<Trip, 'items' | 'polls'>, day: number) {
+export function plannerRows(trip: Pick<Trip, 'items' | 'polls'> & { daysCount?: number }, day: number) {
+  if (day > (trip.daysCount ?? Infinity)) return [];
   return sortItineraryItems([
-    ...trip.items.filter(item => item.day === day),
+    ...visibleItems(trip).filter(item => item.day === day),
     ...trip.polls.filter(poll => poll.day === day && poll.status === 'active'),
   ]);
 }
 
 /** The planner, map detail and overview all receive one day's chronological rows. */
 export function dayPrimary(rows: (ItineraryItem | PollProposal)[]): ItineraryItem | undefined {
-  const stops = rows.filter((row): row is ItineraryItem => !('proposerId' in row) && !row.cancelled);
+  const stops = rows.filter((row): row is ItineraryItem => !('proposerId' in row) && !row.cancelled && !row.shelved);
   return stops.find(stop => stop.isDayPrimary) ?? stops[0];
 }
 
 /** Include every stop, even when another stop represents its day on the map. */
 export function getPlannerDays(items: ItineraryItem[], daysCount: number) {
-  const ordered = sortItineraryItems(items);
-  const length = Math.max(1, daysCount, ordered.at(-1)?.day ?? 0);
+  const ordered = routeStops(items, daysCount);
+  const length = Math.max(1, daysCount);
   const days = Array.from({ length }, () => [] as ItineraryItem[]);
   for (const item of ordered) days[item.day - 1]?.push(item);
   return days;
@@ -516,9 +518,10 @@ export function getPlannerDays(items: ItineraryItem[], daysCount: number) {
  */
 export function getMapDisplayItems(
   items: ItineraryItem[],
-  dayFilter: number | 'all'
+  dayFilter: number | 'all',
+  daysCount?: number
 ): ItineraryItem[] {
-  const ordered = routeStops(items);
+  const ordered = routeStops(items, daysCount);
   if (dayFilter !== 'all') {
     return ordered.filter((it) => it.day === dayFilter);
   }

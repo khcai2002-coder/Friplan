@@ -58,10 +58,11 @@ Departure records require exactly displayName (string up to 40 characters), avat
 | --- | --- | --- | --- |
 | Create or refresh own presence with server time | Member | — | — |
 | Create a valid stop as self | Member | — | — |
-| Edit stop fields, costs or pending confirmation | Adder or organizer for departed adder | — | — |
+| Edit stop fields, costs, pending confirmation or shelve a stop | Adder or organizer for departed adder | — | — |
 | Change only completed or only isDayPrimary | Member | — | — |
-| Change addedBy or createdAt | — | — | — |
-| Delete stop | Adder or organizer for departed adder | — | Organizer |
+| Change addedBy | Restoring member only (see below) | — | — |
+| Change createdAt or restoredFrom | — | — | — |
+| Delete stop | — | — | Organizer |
 | Create valid public memo as self | Member | — | — |
 | Edit public memo text only | Author or organizer for departed author | — | — |
 | Delete public memo | Author or organizer for departed author | — | Organizer |
@@ -78,6 +79,21 @@ Departure records require exactly displayName (string up to 40 characters), avat
 | Access another person's private items, including as organizer | — | — | — |
 
 After the trip disappears, only the private item's owner can get, list or delete it. Current members, including the organizer, cannot delete private items during history or deletion. A departure record still allows its owner to finish cleanup. No client can clean another person's private data or pointer.
+
+## Shelved plans (m-06q)
+
+All writes below need current membership on an active trip. History and deletion block them. The organizer can still hard-delete stops and polls during trip cleanup.
+
+| Case | Expected result |
+| --- | --- |
+| Set boolean `shelved` on an ordinary stop | Adder or organizer for a departed adder may shelve it. |
+| Clear or remove `shelved: true`, or move an out-of-range stop back into the trip | Any member may restore it on day 1 through daysCount. The caller becomes addedBy. Location, lat, lng, createdAt and restoredFrom stay fixed, including for the original adder. |
+| Change only completed or only isDayPrimary | Allowed for members. |
+| Create an ordinary stop from poll P | The source poll must exist in this trip. Require item ID `restored-P`, restoredFrom `poll-P`, valid day and caller as addedBy. |
+| Revive poll P | The source poll must exist in this trip. Require ID `revive-P`, revivedFrom `P`, caller as proposer and server creation time. Only the successful creator casts the initial yes vote. |
+| Retry a fixed-ID creation | Poll updates are denied. Item updates preserve the original creation time and source. A repeated creation with a fresh server timestamp or identical fields is denied. |
+
+The client derives failed votes, cancellations and out-of-range days. Rules check source existence and IDs for new documents. They do not replay votes or edit history to verify eligibility or the copied place.
 
 ## Interruption checks
 

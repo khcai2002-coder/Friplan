@@ -1,5 +1,7 @@
 import { addDoc, collection, doc, onSnapshot, orderBy, query, serverTimestamp, setDoc } from 'firebase/firestore';
-import type { Member, PollChangeInput, PollVote } from '../types/trip';
+import type { Member, Poll, PollChangeInput, PollVote, Trip } from '../types/trip';
+import { buildRevivedPoll } from '../utils/shelf';
+import { createOnce } from './shelfWrite';
 import { listenForPolls } from './pollSync';
 import { db } from './db';
 import {
@@ -24,6 +26,15 @@ export async function createPoll(tripId: string, input: PollInput, proposer: Aut
     ...pollToDocData(input, proposer, members), createdAt: serverTimestamp(),
   });
   return ref.id;
+}
+
+export async function revivePoll(trip: Trip, poll: Poll, author: Author) {
+  const revived = buildRevivedPoll(poll, author.id, author.name);
+  const created = await createOnce(doc(polls(trip.id), revived.id), {
+    ...pollToDocData(revived, author, trip.members), createdAt: serverTimestamp(),
+  });
+  if (created) await castVote(trip.id, revived.id, author.id, 'yes');
+  return created;
 }
 
 export function castVote(tripId: string, pollId: string, uid: string, choice: PollVote['choice']) {
