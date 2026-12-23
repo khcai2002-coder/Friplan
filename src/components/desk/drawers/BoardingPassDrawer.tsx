@@ -462,6 +462,7 @@ export function BoardingPassDrawer({
           </span>}
         </div>
       </div>
+      <p className="py-1 text-center text-[10px] text-[#8A7462]">版本 {__BUILD_SHA__}</p>
     </div>
   );
 }
