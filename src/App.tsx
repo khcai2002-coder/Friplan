@@ -8,7 +8,7 @@ import { visibleItems, type ShelfEntry } from './utils/shelf';
 import { shelfSections } from './utils/shelfUi';
 import * as demoShelf from './data/demoShelf';
 import { addDemoCompanions, deleteDemoTrip, endDemoTrip } from './data/demoTrips';
-import { canDeleteFromTicket, datesShrinkImpact, ticketMember, type PastCompanion } from './utils/ticket';
+import { canDeleteFromTicket, historyOrder, ticketMember, ticketOrder, type PastCompanion } from './utils/ticket';
 import React, { useEffect, useState } from 'react';
 import type {
   ItineraryItem,
@@ -20,7 +20,6 @@ import type {
   MemoItem,
   MemoOwners,
   Trip,
-  UserRole,
 } from './types/trip';
 import {
   COVER_IMAGES,
@@ -34,6 +33,8 @@ import {
   sortItineraryItems,
 } from './utils/tripRules';
 import { mockCityCenter } from './data/mockPlaces';
+import { DeskModuleDrawers } from './components/desk/DeskModuleDrawers';
+import type { BoardingMode, TicketActions } from './components/desk/drawers/BoardingPassDrawer';
 import { LoginTripListScreen } from './components/LoginTripListScreen';
 import { parseJoinHash } from './utils/invite';
 import { pickInitialTripId, shouldShowEmptyDesk } from './utils/desk';
@@ -43,15 +44,12 @@ import { canReadMemo, isMemoTickedByMember, pendingConfirmation, pendingTodos, r
 import {
   EmptyTravelDesk,
   TravelDeskWorkspace,
-  type ConfirmDateImpact,
   type PollProposalPayload,
   type TripMetaUpdatePayload,
 } from './components/TravelDeskWorkspace';
 import { PureSharePreview } from './components/PureSharePreview';
 import {
   AlbumNoticeModal,
-  CreateTripModal,
-  InviteJoinModal,
   LockConfirmModal,
 } from './components/Modals';
 
@@ -136,18 +134,19 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('autostart') === '1';
 
-  const [isLoggedIn, setIsLoggedIn] = useState<boolean>(autostart);
-  const [demoRole, setRole] = useState<UserRole>('organizer');
+  const [demoMe, setDemoMe] = useState(INITIAL_TRIPS[0].members[0]);
+  const viewerId = uid ?? demoMe.id;
+  const [boarding, setBoarding] = useState<BoardingMode>();
   const [storedTrips, setTrips] = useState<Trip[]>(loadInitialTrips);
   const [pollClock, setPollClock] = useState(Date.now);
-  const trips = React.useMemo(() => storedTrips.map(trip => {
+  const trips = React.useMemo(() => storedTrips.filter(t => ticketMember(t, viewerId)).map(trip => {
     const isHistory = trip.isHistory || isHistoryTrip(trip, new Date(pollClock));
     return isHistory ? { ...trip, isHistory, countdownLabel: '旅程已结束' } : trip;
-  }), [storedTrips, pollClock]);
+  }), [storedTrips, pollClock, viewerId]);
   const [activeTripId, setActiveTripId] = useState(isRealMode ? '' : INITIAL_TRIPS[0].id);
   const [openingId, setOpeningId] = useState('');
   const [tripLoad, setTripLoad] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [requestedScreen, setScreen] = useState<ScreenId | 'TRIPS'>(autostart || uid ? 'P2' : 'P1');
+  const [requestedScreen, setScreen] = useState<ScreenId>(autostart || uid ? 'P2' : 'P1');
   const [hash, setHash] = useState(() => isRealMode ? location.hash : '');
 
   useEffect(() => {
@@ -160,9 +159,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   const [mapDayFilter, setMapDayFilter] = useState<number | 'all'>('all');
 
   // Modals
-  const [showCreateTrip, setShowCreateTrip] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [showInviteJoin, setShowInviteJoin] = useState(false);
   const [showAlbumNotice, setShowAlbumNotice] = useState(false);
   const [showLockConfirm, setShowLockConfirm] = useState(false);
   const [itemModalState, setItemModalState] = useState<{
@@ -273,15 +270,13 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   // Keep the full trip for local writes, including votes that replace the trip.
   const sections = React.useMemo(() => activeTrip ? shelfSections(activeTrip) : [], [activeTrip]);
   const deskItems = React.useMemo(() => activeTrip ? visibleItems(activeTrip) : [], [activeTrip]);
-  const currentMember = isRealMode
-    ? activeTrip?.members.find(m => m.id === uid)
-    : activeTrip?.members.find(m => m.role === demoRole) ?? activeTrip?.members[0];
-  const role = currentMember?.role ?? demoRole;
+  const currentMember = activeTrip && ticketMember(activeTrip, viewerId);
+  const role = currentMember?.role;
   const screen = isRealMode && uid && (!currentMember || requestedScreen === 'P1') ? 'P2' : requestedScreen;
-  const canManageTrip = screen === 'P2' && activeTrip && canEndTrip(role, activeTrip);
+  const canManageTrip = screen === 'P2' && activeTrip && role && canEndTrip(role, activeTrip);
 
   const [syncedItemsId, setSyncedItemsId] = useState('');
-  const openTripId = isRealMode && activeTrip && currentMember && screen !== 'TRIPS' && !hash.startsWith('#/join') ? activeTrip.id : '';
+  const openTripId = isRealMode && activeTrip && currentMember && !hash.startsWith('#/join') ? activeTrip.id : '';
   useEffect(() => {
     if (!uid || !openTripId) return;
     try {
@@ -356,7 +351,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   };
 
   const handleLogin = (method: 'google' | 'email') => {
-    setIsLoggedIn(true);
+    setScreen('P2');
     showToast(
       method === 'google'
         ? '已使用演示 Google 账号登录 Friplan 旅伴纪'
@@ -366,34 +361,44 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
 
   const handleSelectTrip = (tripId: string) => {
     if (isRealMode) {
-      setShowCreateTrip(false);
       setOpeningId(tripId);
     } else setActiveTripId(tripId);
     setScreen('P2');
   };
 
-  const handleCreateTrip = async (input: {
-    title: string;
-    destination: string;
-    startDate: string;
-    endDate: string;
-    daysCount: number;
-  }) => {
+  const openBoarding = (history: boolean, fromFolder = false) => {
+    const list = (history ? historyOrder : ticketOrder)(trips, viewerId);
+    const front = (!fromFolder && list.find(t => t.id === activeTrip?.id)) || list[0];
+    if (front && front.id !== activeTrip?.id) handleSelectTrip(front.id);
+    setBoarding({ history, create: !history && !trips.length });
+  };
+
+  const me: Member = currentMember ?? (user
+    ? { id: user.uid, name: user.displayName || '发起人', role: 'organizer', avatarBg: '#C85A32', mockEmail: '' }
+    : demoMe);
+
+  const handleAddCompanions = (people: PastCompanion[], tripId = activeTrip?.id) => {
+    if (isRealMode || !tripId) return;
+    setTrips(previous => previous.map(t => t.id === tripId ? addDemoCompanions(t, people) : t));
+  };
+
+  const handleCreateTrip = async (input: Omit<TripMetaUpdatePayload, 'members'>) => {
     if (isRealMode) {
       if (!data || !user || creating) return;
       setCreating(true);
       try {
         const id = await data.createTrip(user, input);
         handleSelectTrip(id);
-        showToast(`已创建新行程「${input.title}」`);
+        setBoarding({ history: isHistoryTrip({ ...input, status: 'active' }) });
+        showToast('新旅程已添加');
+        return id;
       } catch {
         showToast('创建行程失败，请稍后重试');
+        return;
       } finally {
         setCreating(false);
       }
-      return;
     }
-    setRole('organizer');
     const center = mockCityCenter(input.destination);
     const newTrip: Trip = {
       id: `trip-${Date.now()}`,
@@ -409,29 +414,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       albumUrl: 'https://drive.example.com/friplan/new-trip-album',
       albumLabel: `${input.title} · 团队网盘相册（外链）`,
       inviteCode: `FRI-${Math.floor(1000 + Math.random() * 9000)}`,
-      members: [
-        {
-          id: 'm-xiaolin',
-          name: '小林',
-          role: 'organizer',
-          avatarBg: '#C85A32',
-          mockEmail: 'xiaolin.demo@friplan.example',
-        },
-        {
-          id: 'm-amu',
-          name: '阿木',
-          role: 'friend',
-          avatarBg: '#D98A3C',
-          mockEmail: 'amu.demo@friplan.example',
-        },
-        {
-          id: 'm-xiaoting',
-          name: '晓婷',
-          role: 'friend',
-          avatarBg: '#5A7D66',
-          mockEmail: 'xiaoting.demo@friplan.example',
-        },
-      ],
+      members: [{ ...me, role: 'organizer' }],
       items: center ? [
         {
           id: `item-init-${Date.now()}`,
@@ -444,8 +427,8 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           currency: 'CNY',
           ...center,
           category: '餐饮',
-          addedBy: 'm-xiaolin',
-          createdBy: '小林',
+          addedBy: me.id,
+          createdBy: me.name,
         },
       ] : [],
       polls: [],
@@ -455,16 +438,16 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           text: '确认机票与住宿入住时间',
           scope: 'public',
           doneBy: [],
-          ownerMode: 'all', ownerIds: [], createdBy: 'm-xiaolin',
+          ownerMode: 'all', ownerIds: [], createdBy: me.id,
         },
       ],
     };
 
-    setTrips((prev) => [newTrip, ...prev]);
-    setActiveTripId(newTrip.id);
-    setShowCreateTrip(false);
-    setScreen('P2');
-    showToast(`已创建新行程「${newTrip.title}」`);
+    setTrips(prev => [newTrip, ...prev]);
+    handleSelectTrip(newTrip.id);
+    setBoarding({ history: isHistoryTrip(newTrip) });
+    showToast('新旅程已添加');
+    return newTrip.id;
   };
 
   if (data && user && hash.startsWith('#/join')) {
@@ -478,30 +461,14 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     />;
   }
 
-  const overlays = <>
-    {showCreateTrip && (
-      <CreateTripModal
-        creating={creating}
-        onClose={() => setShowCreateTrip(false)}
-        onCreate={handleCreateTrip}
-      />
-    )}
-
-    {!isRealMode && showInviteJoin && (
-      <InviteJoinModal
-        onClose={() => setShowInviteJoin(false)}
-        onConfirmJoin={() => {
-          setRole('friend');
-          setActiveTripId(INITIAL_TRIPS[0].id);
-          setShowInviteJoin(false);
-          setScreen('P2');
-          showToast('已通过熟人邀请加入「葡萄牙里斯本之旅」（同行朋友身份）');
-        }}
-      />
-    )}
-
+  const logout = () => setScreen('P1');
+  const overlays = (actions?: TicketActions) => <React.Fragment key="overlays">
+    {boarding && screen === 'P2' && <DeskModuleDrawers key="boarding" activeDrawer="boarding"
+      mode={boarding} trips={trips} actions={actions} currentMember={me} creating={creating}
+      openingId={openingId} toast={toast || pollError || null} onToast={showToast} onAddCompanions={handleAddCompanions}
+      onOpenTrip={handleSelectTrip} onCreateTrip={handleCreateTrip} onClose={() => setBoarding(undefined)} />}
     {/* Accessible Non-Blocking Toast Banner */}
-    {(toast || pollError) && (
+    {!boarding && (toast || pollError) && (
       <div
         role="status"
         aria-live="polite"
@@ -511,32 +478,13 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
         {pollError && <div>{pollError}</div>}
       </div>
     )}
-  </>;
+  </React.Fragment>;
 
-  if (screen === 'P1' || screen === 'TRIPS') {
-    return (
-      <div className="min-h-screen text-[#3B2E2A]">
-        <LoginTripListScreen
-          isLoggedIn={isLoggedIn}
-          role={role}
-          trips={trips}
-          onLogin={handleLogin}
-          onLogout={() => setIsLoggedIn(false)}
-          onChangeRole={(nextRole) => {
-            setRole(nextRole);
-            showToast(
-              nextRole === 'organizer'
-                ? '已切换体验身份：发起人（小林）'
-                : '已切换体验身份：同行朋友（阿木）'
-            );
-          }}
-          onSelectTrip={handleSelectTrip}
-          onOpenCreateTrip={() => setShowCreateTrip(true)}
-          onOpenInviteJoin={() => setShowInviteJoin(true)}
-        />
-        {overlays}
-      </div>
-    );
+  if (screen === 'P1') {
+    return <div className="min-h-screen text-[#3B2E2A]">
+      <LoginTripListScreen onLogin={handleLogin} />
+      {overlays()}
+    </div>;
   }
 
   if (!selectedTrip || !activeTrip || !currentMember || !role) {
@@ -545,9 +493,9 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
         <EmptyTravelDesk
           empty={shouldShowEmptyDesk(!isRealMode || tripLoad === 'ready', trips.length, openingId)}
           failed={tripLoad === 'error'}
-          onCreate={() => setShowCreateTrip(true)}
+          onCreate={() => openBoarding(false)} boarding={!!boarding} onDemoLogout={logout}
         />
-        {overlays}
+        {overlays()}
       </div>
     );
   }
@@ -560,21 +508,17 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   const showItemForm = screen === 'P2' && itemModalState.open &&
     (restore || itemModalState.mode === 'add' ? editable(activeTrip) : canEditItem);
 
-  const handleUpdateTripMeta = async (patch: TripMetaUpdatePayload, confirmImpact?: ConfirmDateImpact) => {
-    if (!canManageTrip) return;
-    if (confirmImpact) {
-      const impact = datesShrinkImpact(activeTrip, patch.startDate, patch.endDate);
-      if (impact.moved && !confirmImpact(impact)) return;
-    }
+  const handleUpdateTripMeta = async (patch: TripMetaUpdatePayload) => {
+    if (!canManageTrip) return false;
     if (isRealMode) {
-      if (!data) return;
+      if (!data) return false;
       try {
         await data.updateTripFields(activeTrip, patch);
-        showToast('已更新旅行资料');
+        return true;
       } catch {
         showToast('更新行程失败，请稍后重试');
+        return false;
       }
-      return;
     }
     updateActiveTrip((trip) => {
       if (!editable(trip)) return trip;
@@ -588,7 +532,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
         daysCount: Math.max(1, patch.daysCount),
       };
     });
-    showToast(`已更新旅行资料并同步「${patch.destination}」手绘地图`);
+    return true;
   };
 
   const handlePollChange = (item: ItineraryItem, input: PollChangeInput) => {
@@ -944,10 +888,6 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     }));
   };
 
-  const handleAddCompanions = (people: PastCompanion[]) => {
-    if (!isRealMode) updateActiveTrip(trip => addDemoCompanions(trip, people));
-  };
-
   const removeLocalTrip = (tripId: string) => {
     setTrips(previous => deleteDemoTrip(previous, tripId));
     setActiveTripId(current => current === tripId ? trips.find(t => t.id !== current)?.id ?? '' : current);
@@ -955,23 +895,17 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
 
   const handleDeleteTrip = async (tripId: string) => {
     const trip = trips.find(t => t.id === tripId);
-    if (!trip) return;
+    if (!trip) throw new Error('找不到旅程');
     const actor = ticketMember(trip, currentMember.id);
-    if (!actor || !canDeleteFromTicket(trip, actor.role)) return;
+    if (!actor || !canDeleteFromTicket(trip, actor.role)) throw new Error('无法删除旅程');
     if (isRealMode) {
-      if (!data || !uid) return;
-      try {
-        await data.deleteTrip(trip, uid);
-      } catch (error) {
-        showToast('删除未完成，请重试');
-        throw error;
-      }
+      if (!data || !uid) throw new Error('无法删除旅程');
+      await data.deleteTrip(trip, uid);
     }
     removeLocalTrip(tripId);
   };
 
-  const handleMemberAction = async (action: Member | 'delete' | 'leave') => {
-    if (action === 'delete') return handleDeleteTrip(activeTrip.id);
+  const handleMemberAction = async (action: Member | 'leave') => {
     if (typeof action !== 'string') {
       if (role !== 'organizer' || !canRemoveMember(currentMember, activeTrip, action)) return;
       if (isRealMode) await data?.removeMember(activeTrip, action);
@@ -982,8 +916,11 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     if (isRealMode) {
       if (!data || !uid) return;
       await data.leaveTrip(uid, activeTrip, currentMember.name, currentMember.avatarBg);
+      removeLocalTrip(activeTrip.id);
+    } else {
+      updateActiveTrip(trip => removeDemoMember(trip, currentMember));
+      setActiveTripId(trips.find(t => t.id !== activeTrip.id)?.id ?? '');
     }
-    removeLocalTrip(activeTrip.id);
   };
 
   const handleShare = () => {
@@ -1001,33 +938,26 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
 
   const handleConfirmLockTrip = async () => {
     if (!canManageTrip) return;
+    setShowLockConfirm(false);
     if (isRealMode) {
       if (!data) return;
-      setShowLockConfirm(false);
       try {
         await data.endTrip(activeTrip.id);
-        showToast('旅程已结束，已保存为只读历史记录');
       } catch {
-        showToast('结束旅程失败，请稍后重试');
+        return showToast('结束旅程失败，请稍后重试');
       }
-      return;
     }
+    // Reflect a confirmed end even if the membership listener hasn't published it yet.
     updateActiveTrip(endDemoTrip);
-    setShowLockConfirm(false);
-    showToast('旅程已结束，已保存为只读历史记录，所有编辑与投票已关闭');
+    handleSelectTrip(activeTrip.id);
+    setBoarding({ history: true, stampId: activeTrip.id });
   };
 
   const handleToggleRole = () => {
-    if (!activeTrip.members.some(m => m.role !== role)) return showToast('暂无其他身份可切换');
-    const next: UserRole = role === 'organizer' ? 'friend' : 'organizer';
-    setRole(next);
-    const nextMember =
-      next === 'organizer'
-        ? activeTrip.members.find((m) => m.role === 'organizer') ?? activeTrip.members[0]
-        : activeTrip.members.find((m) => m.role === 'friend') ?? activeTrip.members[0];
-    showToast(
-      `已切换身份：${next === 'organizer' ? '发起人' : '同行朋友'}（${nextMember.name}）`
-    );
+    const next = activeTrip.members.find(m => m.role !== role);
+    if (!next) return showToast('暂无其他身份可切换');
+    setDemoMe(next);
+    showToast(`已切换身份：${next.role === 'organizer' ? '发起人' : '同行朋友'}（${next.name}）`);
   };
 
   return (
@@ -1043,10 +973,8 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
         <TravelDeskWorkspace
           key={activeTrip.id}
           trips={trips}
-          onOpenTrip={handleSelectTrip}
-          onMemberAction={handleMemberAction}
-          onAddCompanions={handleAddCompanions}
-          onDeleteTrip={handleDeleteTrip}
+          boarding={!!boarding}
+          onBoarding={openBoarding}
           onEditMemo={handleEditMemo}
           onShare={handleShare}
           trip={{
@@ -1078,23 +1006,10 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           } : undefined}
           role={role}
           currentMember={currentMember}
-          onBackToTrips={() => setScreen(isRealMode ? 'TRIPS' : 'P1')}
-          onDemoLogout={() => {
-            setIsLoggedIn(false);
-            setScreen('P1');
-          }}
+          onDemoLogout={logout}
           onToggleRole={handleToggleRole}
           onCopyInviteLink={link => copyTextSafely(link, null, '复制失败，请长按邀请链接手动复制')}
-          onOpenAlbumNotice={() => setShowAlbumNotice(true)}
           onRequestLockTrip={() => setShowLockConfirm(true)}
-          onOpenPureSharePreview={() => setScreen('PURE_SHARE')}
-          onCopyPureShareLink={() =>
-            copyTextSafely(
-              `https://friplan.example/share/pure/${activeTrip.id}`,
-              '已生成并复制纯行程只读分享链接（不含隐私数据）'
-            )
-          }
-          onUpdateTripMeta={handleUpdateTripMeta}
           onOpenAddItem={(initialDay, initialPlace) =>
             setItemModalState({
               initialDay,
@@ -1143,7 +1058,20 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
         />
       )}
 
-      {overlays}
+      {overlays({
+        trip: activeTrip,
+        onToggleRole: handleToggleRole,
+        onMemberAction: handleMemberAction,
+        stopsReady: !isRealMode || (syncedItemsId === activeTrip.id && activeTrip.pollSync === 'synced'),
+        onDeleteTrip: handleDeleteTrip,
+        onOpenAlbumNotice: () => setShowAlbumNotice(true),
+        onOpenPureSharePreview: () => setScreen('PURE_SHARE'),
+        onCopyPureShareLink: () => copyTextSafely(
+          `https://friplan.example/share/pure/${activeTrip.id}`,
+          '已生成并复制纯行程只读分享链接（不含隐私数据）'
+        ),
+        onUpdateTripMeta: handleUpdateTripMeta,
+      })}
     </div>
   );
 }

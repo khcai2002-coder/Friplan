@@ -79,7 +79,7 @@ export function datesShrinkImpact(trip: Trip, newStart: string, newEnd: string) 
 
 export type PastCompanion = Pick<Member, 'name' | 'avatarBg'> & { key: string; tripLabels: string[] };
 
-export function pastCompanions(allTrips: Trip[], current: Trip, me: Member): PastCompanion[] {
+export function pastCompanions(allTrips: Trip[], current: Pick<Trip, 'id' | 'members' | 'departed'>, me: Member): PastCompanion[] {
   const myKey = companionKey(me);
   const excluded = new Set([me, ...current.members, ...current.departed].map(companionKey));
   const shared = allTrips.filter(t => t.id !== current.id && t.members.some(m => companionKey(m) === myKey));

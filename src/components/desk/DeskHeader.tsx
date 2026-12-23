@@ -1,4 +1,6 @@
 import React from 'react';
+import { TicketDialog } from './boardingPass/TicketDialog';
+import { historyOrder } from '../../utils/ticket';
 import { canEndTrip } from '../../utils/tripRules';
 import { Folder, Settings } from 'lucide-react';
 import { useAuth } from '../../firebase/AuthProvider';
@@ -7,16 +9,19 @@ import { AccountDialog } from './AccountDialog';
 import { isRealMode } from '../../firebase/config';
 import type { Member, Trip, UserRole } from '../../types/trip';
 
-interface DeskHeaderProps {
+interface HeaderActions {
+  onBoarding?: () => void;
+  onDemoLogout: () => void;
+}
+
+interface TripHeaderProps {
   trips: Trip[];
-  onOpenTrip: (id: string) => void;
+  onHistory: () => void;
   onRequestLockTrip: () => void;
   trip: Trip;
   role: UserRole;
   currentMember: Member;
-  onBackToTrips: () => void;
   onToggleRole: () => void;
-  onDemoLogout: () => void;
   onCopyInviteLink: (link: string) => Promise<boolean>;
   onOpenPureSharePreview: () => void;
 }
@@ -65,9 +70,9 @@ function VintageCompassLogo({ className = 'w-9 h-9' }: { className?: string }) {
 const panel = 'fixed inset-auto top-14 right-2 sm:right-5 m-0 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-4rem)] overflow-auto rounded-xl bg-sand text-espresso text-sm shadow-xl border border-kraft';
 
 export function DeskHeader({
-  trip, trips, onOpenTrip, onRequestLockTrip, role, currentMember, onBackToTrips, onToggleRole,
+  trip, trips, onHistory, onRequestLockTrip, role, currentMember, onBoarding, onToggleRole,
   onDemoLogout, onCopyInviteLink, onOpenPureSharePreview,
-}: DeskHeaderProps | { [K in keyof DeskHeaderProps]?: never }) {
+}: HeaderActions & (TripHeaderProps | { [K in keyof TripHeaderProps]?: never })) {
   const [online, setOnline] = React.useState(0);
   React.useEffect(() => {
     if (!isRealMode || !trip || !currentMember) return;
@@ -106,11 +111,11 @@ export function DeskHeader({
   const sync = isRealMode ? trip?.pollSync ?? 'syncing' : 'synced';
   const active = trip && !trip.isHistory && !trip.deleting;
   const [expanded, setExpanded] = React.useState(false);
-  const history = trips?.filter(t => t.isHistory) ?? [];
+  const history = trips ? historyOrder(trips, currentMember.id) : [];
   return (
     <header className="relative z-30 flex items-center gap-1 sm:gap-3 min-h-15 shrink-0 px-2 sm:px-5 bg-[#FAF5E8] border-b border-espresso/20 text-espresso">
-      <button type="button" onClick={onBackToTrips} data-testid="header-brand-back"
-        disabled={!trip} aria-label={trip ? '返回全部行程列表' : undefined} title={trip ? '返回全部行程列表' : undefined}
+      <button type="button" onClick={onBoarding} data-testid="header-brand-back"
+        disabled={!onBoarding} aria-label="返回全部行程列表" title="返回全部行程列表"
         className="flex items-center shrink-0 min-h-11 gap-1 font-serif font-bold sm:text-xl enabled:cursor-pointer">
         <VintageCompassLogo className="size-7 sm:size-9" />
         Friplan
@@ -119,25 +124,19 @@ export function DeskHeader({
         {!connected ? 'offline' : trip ? `${count} online · ${sync}` : ''}
       </span>
       {trip && <>
-        <button type="button" aria-label="旅程文件夹" popoverTarget="desk-folder"
+        <button type="button" aria-label="旅程文件夹" aria-haspopup="dialog" onClick={() => setExpanded(true)}
           className="size-11 shrink-0 grid place-items-center cursor-pointer rounded-xl hover:bg-cream-deep">
           <Folder size={21} />
         </button>
-        <div id="desk-folder" popover="auto" className={panel + ' w-72 p-2'}>
-          <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}
-            className="block w-full min-h-11 text-left px-2 hover:bg-cream-deep">历旅程</button>
-          {expanded && (history.length ? history.map(t => (
-            <button type="button" key={t.id} popoverTarget="desk-folder" popoverTargetAction="hide"
-              onClick={() => onOpenTrip(t.id)} aria-current={trip.id === t.id}
-              className="block w-full border-t border-kraft p-2 text-left wrap-anywhere hover:bg-cream-deep">
-              <strong>{t.title}{trip.id === t.id && '（当前）'}</strong> · {t.destination}
-              <span className="block text-xs">{t.startDate} — {t.endDate}</span>
-            </button>
-          )) : <p className="p-2">暂无历史旅程</p>)}
-          {canEndTrip(role, trip) && <button type="button" popoverTarget="desk-folder" popoverTargetAction="hide"
-            className="block w-full min-h-11 text-left px-2 text-terracotta-dark hover:bg-cream-deep"
-            onClick={onRequestLockTrip}>结束旅程</button>}
-        </div>
+        {expanded && <TicketDialog title="旅程文件夹" cancel="关闭" onClose={() => setExpanded(false)}>
+          <button type="button" className="tk-row" onClick={() => { setExpanded(false); onHistory(); }}>
+            历史旅程<em>{history.length} 趟</em>
+          </button>
+          {canEndTrip(role, trip) && <button type="button" className="tk-row"
+            onClick={() => { setExpanded(false); onRequestLockTrip(); }}>
+            <span className="shrink-0 font-bold text-terracotta-dark">结束旅程</span><em>{trip.title}</em>
+          </button>}
+        </TicketDialog>}
       </>}
       {trip && <button type="button" disabled={trip.deleting} popoverTarget={active ? 'desk-share' : undefined}
         onClick={active ? undefined : onOpenPureSharePreview}
@@ -160,7 +159,7 @@ export function DeskHeader({
           className="block min-h-11 w-full p-2 text-left wrap-anywhere border-b border-kraft hover:bg-cream-deep cursor-pointer">
           {details}
         </button> : <div className="p-2 wrap-anywhere border-b border-kraft">{details}</div>}
-        {!isRealMode && <button type="button" onClick={onToggleRole} data-testid="header-role-switch"
+        {!isRealMode && trip && <button type="button" onClick={onToggleRole} data-testid="header-role-switch"
           popoverTarget="desk-settings" popoverTargetAction="hide"
           className="block text-left w-full min-h-11 px-2 rounded-lg hover:bg-cream-deep cursor-pointer">
           切换为{role === 'organizer' ? '同行朋友' : '发起人'}
