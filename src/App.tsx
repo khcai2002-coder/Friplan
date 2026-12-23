@@ -8,7 +8,7 @@ import { visibleItems, type ShelfEntry } from './utils/shelf';
 import { shelfSections } from './utils/shelfUi';
 import * as demoShelf from './data/demoShelf';
 import { addDemoCompanions, deleteDemoTrip, endDemoTrip } from './data/demoTrips';
-import { canDeleteFromTicket, historyOrder, pickTripAfterHistory, ticketMember, ticketOrder, type PastCompanion } from './utils/ticket';
+import { canDeleteFromTicket, historyOrder, pickTripAfterHistory, pickTripAfterRemoval, ticketMember, ticketOrder, type PastCompanion } from './utils/ticket';
 import React, { useEffect, useState } from 'react';
 import type {
   ItineraryItem,
@@ -144,7 +144,12 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     return isHistory ? { ...trip, isHistory, countdownLabel: '旅程已结束' } : trip;
   }), [storedTrips, pollClock, viewerId]);
   // null keeps an intentionally empty desk stable across history-only snapshots.
-  const [activeTripId, setActiveTripId] = useState<string | null>(isRealMode ? '' : INITIAL_TRIPS[0].id);
+  const [activeTripId, setActiveTripId] = useState<string | null>(() =>
+    isRealMode ? '' : pickTripAfterHistory(trips, INITIAL_TRIPS[0].id, viewerId)?.id ?? null);
+  const latestDesk = React.useRef({ trips, boarding });
+  React.useLayoutEffect(() => {
+    latestDesk.current = { trips, boarding };
+  }, [trips, boarding]);
   const [openingId, setOpeningId] = useState('');
   const [tripLoad, setTripLoad] = useState<'loading' | 'ready' | 'error'>('loading');
   const [requestedScreen, setScreen] = useState<ScreenId>(autostart || uid ? 'P2' : 'P1');
@@ -194,9 +199,12 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     } catch { /* Storage is optional. */ }
     return data.subscribeMyTrips(uid, (incoming, activity) => {
       setTripLoad('ready');
-      setActiveTripId(current => current === null
-        ? pickTripAfterHistory(incoming, undefined, uid)?.id ?? null
-        : pickInitialTripId(incoming, current || remembered, activity));
+      setActiveTripId(current => {
+        if (current && incoming.some(t => t.id === current && ticketMember(t, uid))) return current;
+        const available = ticketOrder(incoming, uid);
+        if (current === '') return pickInitialTripId(available, remembered, activity) || (incoming.length ? null : '');
+        return available[0]?.id ?? null;
+      });
       setTrips(previous => {
         // Preserve the separate stop snapshot and local desk state.
         const local = new Map(previous.map(trip => [trip.id, trip]));
@@ -240,7 +248,8 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   }, [toast]);
 
   // A create/join can finish before its membership listener publishes the trip.
-  const selectedTrip = trips.find(t => t.id === (openingId || activeTripId)) ?? (isRealMode || activeTripId === null ? undefined : trips[0]);
+  const selectedTrip = trips.find(t => t.id === (openingId || activeTripId))
+    ?? (isRealMode || activeTripId === null ? undefined : ticketOrder(trips, viewerId)[0]);
   useEffect(() => {
     if (!openingId || !selectedTrip) return;
     setActiveTripId(openingId);
@@ -911,9 +920,13 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     }));
   };
 
-  const removeLocalTrip = (tripId: string) => {
-    setTrips(previous => deleteDemoTrip(previous, tripId));
-    setActiveTripId(current => current === tripId ? trips.find(t => t.id !== current)?.id ?? '' : current);
+  const selectAfterRemoval = (tripId: string) => {
+    setOpeningId(current => current === tripId ? '' : current);
+    // activeTrip is the selection at request time. A snapshot may already have changed the desk.
+    const latest = latestDesk.current;
+    setActiveTripId(current => activeTrip.id === tripId || current === tripId
+      ? pickTripAfterRemoval(latest.trips, tripId, viewerId, current, !!latest.boarding?.history)
+      : current);
   };
 
   const handleDeleteTrip = async (tripId: string) => {
@@ -925,7 +938,8 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       if (!data || !uid) throw new Error('无法删除旅程');
       await data.deleteTrip(trip, uid);
     }
-    removeLocalTrip(tripId);
+    setTrips(previous => deleteDemoTrip(previous, tripId));
+    selectAfterRemoval(tripId);
   };
 
   const handleMemberAction = async (action: Member | 'leave') => {
@@ -939,11 +953,11 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     if (isRealMode) {
       if (!data || !uid) return;
       await data.leaveTrip(uid, activeTrip, currentMember.name, currentMember.avatarBg);
-      removeLocalTrip(activeTrip.id);
+      setTrips(previous => deleteDemoTrip(previous, activeTrip.id));
     } else {
       updateActiveTrip(trip => removeDemoMember(trip, currentMember));
-      setActiveTripId(trips.find(t => t.id !== activeTrip.id)?.id ?? '');
     }
+    selectAfterRemoval(activeTrip.id);
   };
 
   const handleShare = () => {

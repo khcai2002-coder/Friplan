@@ -167,7 +167,7 @@ export function TicketStack(props: BoardingProps) {
 
   async function remove() {
     if (!live || deleting) return;
-    const next = n > 1 && list[(index + 1) % n];
+    const next = history && n > 1 && list[(index + 1) % n];
     setDeleting(true);
     try {
       await live.onDeleteTrip(front.id);

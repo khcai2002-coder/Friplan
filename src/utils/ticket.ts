@@ -53,6 +53,14 @@ export function pickTripAfterHistory(trips: Trip[], returnTripId: string | undef
   return available.find(t => t.id === returnTripId) ?? available[0];
 }
 
+export function pickTripAfterRemoval(
+  trips: Trip[], removedId: string, memberId: string, currentId: string | null, historyOpen: boolean,
+) {
+  const remaining = trips.filter(t => t.id !== removedId);
+  if (historyOpen && remaining.some(t => t.id === currentId && ticketMember(t, memberId))) return currentId;
+  return pickTripAfterHistory(remaining, currentId ?? undefined, memberId)?.id ?? null;
+}
+
 export function historyOrder(trips: Trip[], memberId: string) {
   return trips.filter(t => finished(t) && ticketMember(t, memberId)).sort(newestReturn);
 }

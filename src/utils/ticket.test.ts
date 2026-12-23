@@ -6,7 +6,8 @@ import type { Member, Trip } from '../types/trip';
 import { buildAdoptedItem, presentPoll } from './polls.ts';
 import {
   canAddCompanion, canDeleteFromTicket, canEditTicketMeta, canRemoveFromTicket, companionKey,
-  datesShrinkImpact, dayCountOf, historyOrder, pastCompanions, pickTripAfterHistory, ticketMember, ticketModel, ticketOrder,
+  datesShrinkImpact, dayCountOf, historyOrder, pastCompanions, pickTripAfterHistory, pickTripAfterRemoval,
+  ticketMember, ticketModel, ticketOrder,
 } from './ticket.ts';
 import { removeDemoMember } from './tripRules.ts';
 
@@ -68,6 +69,24 @@ test('history restores the previous unfinished trip or the first available membe
   assert.equal(pickTripAfterHistory([past, ended], undefined, 'b'), undefined);
   assert.equal(pickTripAfterHistory([missing, trip], missing.id, 'b'), trip);
   assert.equal(pickTripAfterHistory([trip, early], undefined, 'b'), early);
+});
+
+test('removal selects the first remaining unfinished member ticket or leaves an empty desk', () => {
+  const early = { ...trip, id: 'early', startDate: '2099-03-01' };
+  const missing = { ...early, id: 'missing', members: [organizer] };
+  const removed = { ...early, id: 'removed', startDate: '2099-02-01' };
+  const trips = [removed, ended, missing, trip, early];
+  assert.equal(pickTripAfterRemoval(trips, removed.id, 'b', removed.id, false), early.id);
+  assert.equal(pickTripAfterRemoval(trips, removed.id, 'b', trip.id, false), trip.id);
+  assert.equal(pickTripAfterRemoval([removed, past, ended], removed.id, 'b', removed.id, false), null);
+  assert.equal(pickTripAfterRemoval([removed], removed.id, 'b', removed.id, false), null);
+  assert.equal(pickTripAfterRemoval([removed, missing], removed.id, 'b', removed.id, false), null);
+});
+
+test('a snapshot that already dropped the trip can only keep history open by explicit choice', () => {
+  assert.equal(pickTripAfterRemoval([ended, trip], 'gone', 'b', ended.id, false), trip.id);
+  assert.equal(pickTripAfterRemoval([ended], 'gone', 'b', ended.id, false), null);
+  assert.equal(pickTripAfterRemoval([ended, trip], 'gone', 'b', ended.id, true), ended.id);
 });
 
 test('only organizers edit or delete, friends can leave, either can add on active trips', () => {
