@@ -12,12 +12,13 @@ The live app does not depend on this computer. GitHub builds the preview site, a
 
   ```
   git fetch --prune
-  git status --short
+  git status --short --ignored
   git log --branches --not --remotes --oneline
   git stash list
   ```
 
-  - All of them should print nothing.
+  - `git status` should list only ignored files, marked `!!`. Check that every one you need is covered in section 4. `node_modules/` and `dist/` can be made again.
+  - The last two should print nothing.
   - `git log` lists commits that exist only on this computer. Push them, or check on GitHub that their pull request was merged. Squash-merged branches can still show up here.
   - `git stash list` can hold half-finished work, because the writer script stashes failed runs by itself. Look at each one, for example with `git stash show -p -u 'stash@{0}'`, and commit and push what you need. Stashes are never pushed.
 - No writer or controller session is running.
@@ -50,20 +51,20 @@ git config --global user.email "YOUR EMAIL"
 
 ## 3. Get the code
 
-Clone both repos side by side. `CLAUDE.md` loads the shared rules from `../ai-dev-hq/AGENTS.md`. The pre-push hook also expects this folder to be called `friplan`.
+Clone both repos side by side. `CLAUDE.md` loads the shared rules from `../ai-dev-hq/AGENTS.md`. The pre-push hook also expects this folder to be called `Friplan`, in upper or lower case.
 
 | Repo | Windows folder | Suggested Mac folder |
 | --- | --- | --- |
 | `khcai2002-coder/ai-dev-hq` | `C:\ai-dev\ai-dev-hq` | `~/ai-dev/ai-dev-hq` |
-| `khcai2002-coder/Friplan` | `C:\ai-dev\friplan` | `~/ai-dev/friplan` |
+| `khcai2002-coder/Friplan` | `C:\ai-dev\friplan` | `~/ai-dev/Friplan` |
 
-On a Mac:
+On a Mac. The ai-dev-hq guide may have cloned some of these already. The commands skip a folder that exists.
 
 ```bash
 mkdir -p ~/ai-dev && cd ~/ai-dev
-git clone https://github.com/khcai2002-coder/ai-dev-hq.git
-git clone https://github.com/khcai2002-coder/Friplan.git friplan
-cd friplan
+[ -d ai-dev-hq ] || git clone https://github.com/khcai2002-coder/ai-dev-hq.git
+[ -d Friplan ] || git clone https://github.com/khcai2002-coder/Friplan.git
+cd Friplan
 npm ci
 cp ../ai-dev-hq/templates/v3/hooks/pre-push .git/hooks/pre-push
 chmod +x .git/hooks/pre-push
@@ -72,7 +73,7 @@ chmod +x .git/hooks/pre-push
 Git does not carry these, so repeat them for every new clone:
 
 - **Pre-push hook:** the last two commands above. Without `chmod +x`, a Mac skips the hook.
-- **Folder trust:** open Claude Code once in the `friplan` folder. Accept the trust question, and also accept reading files from outside the folder if it asks. Otherwise the shared rules do not load.
+- **Folder trust:** open Claude Code once in the `Friplan` folder. Accept the trust question, and also accept reading files from outside the folder if it asks. Otherwise the shared rules do not load.
 
 ## 4. Settings that live only on the computer
 
@@ -120,7 +121,7 @@ The app, its build and its unit tests have no Windows-only parts that we know of
 
 ## 8. Test after the move
 
-Run these in the `friplan` folder unless the row says otherwise.
+Run these in the `Friplan` folder unless the row says otherwise.
 
 | Check | Command or action | Expected result |
 | --- | --- | --- |
@@ -139,7 +140,7 @@ Firestore rules tests on a Mac (Java 21 or newer). They use a local emulator and
 ```bash
 mkdir -p ~/ai-dev/emu-test && cd ~/ai-dev/emu-test
 npm init -y && npm i @firebase/rules-unit-testing firebase
-cp ../friplan/scripts/rules-test/rules.test.mjs ../friplan/firestore.rules .
+cp ../Friplan/scripts/rules-test/rules.test.mjs ../Friplan/firestore.rules .
 echo '{"firestore":{"rules":"firestore.rules"},"emulators":{"firestore":{"port":8085,"host":"127.0.0.1"},"ui":{"enabled":false}}}' > firebase.json
 npx -y firebase-tools@15 emulators:exec --only firestore --project demo-friplan "node --test rules.test.mjs"
 ```
