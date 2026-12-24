@@ -178,6 +178,19 @@
   padding: 0;
 }
 
+@media (max-height: 640px) {
+  .receipt-column { padding-block: 1rem 0.5rem; }
+  .receipt-close { top: -0.75rem; }
+  .receipt-column h2 { margin-top: 0; font-size: 2rem; }
+  .receipt-column header .receipt-dashes,
+  .receipt-bottom > .receipt-dashes { margin-block: 0.5rem; }
+  .receipt-column footer > * { margin-top: 0; }
+}
+
+@media (height < 560px) {
+  .receipt-column footer[data-editing="true"] { display: none; }
+}
+
 .desk-gesture-hint {
   flex: none;
   color: var(--soft, var(--color-espresso-muted));
