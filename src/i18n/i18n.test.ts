@@ -49,6 +49,9 @@ test('report missing translation keys by locale', async () => {
   }
 });
 
+// PR 3 MUST enable this: full key parity for every locale
+test.todo('every locale has every zh-CN key (full parity) - PR 3 must turn this into a real test');
+
 test('map labels follow tile field priority and remain switchable', () => {
   const expected: Record<Locale, string[]> = {
     'zh-CN': ['name:zh', 'name', 'name_en'],
