@@ -12,6 +12,14 @@ The [Firestore rules](../firestore.rules) enforce access even for requests made 
 - **Search.** Signed-in users can get `config/search`. Clients cannot list configs or write this document. Set `enabled` to false to hide search or `typing` to false to disable suggestions only. Missing settings default to enabled.
 - **Other paths.** All access is denied.
 
+## Standalone costs
+
+Only current members can read or list `trips/{tripId}/costs/{costId}`. On an active trip, members can add costs under their own UID. Only the person who added a cost can edit or delete it while they remain a member. If they leave or are removed, the organizer can edit or delete it while the departure record exists and the person is off the roster.
+
+Each cost requires exactly six fields. The creator’s UID (`addedBy`) and server creation time (`createdAt`) stay fixed. Every create and edit must leave a valid `name` (1–40 characters), `amountMinor` (an integer from 0 to 999,999,999,999 in the currency’s minor units), `currency` (three uppercase letters A–Z) and `day` (0 for before the trip or a whole day from 1 through the current trip length). If the trip gets shorter, editing an out-of-range cost requires moving it to a valid day. Costs attached to stops keep their existing format and permissions.
+
+Locked trips and trips past the return cutoff are read-only. Once trip deletion starts, only the organizer can read and delete costs for cleanup. Nobody can add or edit them during cleanup.
+
 ## Added companions
 
 Any current member, including the organizer, can add a friend to an active trip. Both people must still belong to a different trip named by `viaTripId`. That trip may be in history. Neither trip may be deleting.

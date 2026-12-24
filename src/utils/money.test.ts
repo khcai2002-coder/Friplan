@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { ItineraryItem } from '../types/trip';
-import { parseCents, splitPerPerson } from './money.ts';
+import { currencyDecimals, formatMinor, fromMinor, parseAmountInput, parseCents, sanitizeAmountInput, toMinor } from './money.ts';
 import {
   aggregateBudgetByCurrency, aggregateReceiptByCategory, formatCurrencyAmount,
 } from './tripRules.ts';
@@ -24,8 +24,8 @@ test('currency groups combine mixed case and keep whole yen separate', () => {
   assert.deepEqual(Object.fromEntries(groups.map(g => [g.currency, g.total])), {
     MYR: 80, JPY: 2000,
   });
-  assert.equal(aggregateReceiptByCategory(items, 2, 'myr').perPerson, 40);
-  assert.equal(aggregateReceiptByCategory(items, 2, 'JPY').perPerson, 1000);
+  assert.equal(aggregateReceiptByCategory(items, 2, 'myr').total, 80);
+  assert.equal(aggregateReceiptByCategory(items, 2, 'JPY').total, 2000);
 });
 
 test('currency and category totals sum cents', () => {
@@ -53,12 +53,30 @@ test('negative costs fail validation', () => {
   assert.equal(parseCents('-20'), null);
 });
 
-for (const [members, total, expected] of [
-  [4, 480, 120], [3, 100, 33.33], [2, 0.05, 0.03], [2, 0.03, 0.02],
-  [1, 22.76, 22.76], [0, 22.76, 22.76],
-]) {
-  test(`EUR ${total} across ${members} members gives EUR ${expected} per person`, () => {
-    assert.equal(splitPerPerson(total, members), expected);
-    assert.equal(aggregateReceiptByCategory([stop('EUR', total)], members).perPerson, expected);
-  });
-}
+test('currency precision, legacy rounding and display agree', () => {
+  for (const code of 'JPY KRW VND CLP ISK UGX PYG RWF XAF XOF XPF KMF GNF VUV DJF BIF'.split(' ')) {
+    assert.equal(currencyDecimals(code), 0);
+    assert.equal(toMinor(999.5, code), 1000);
+    assert.equal(formatMinor(1000, code), code + ' 1,000');
+  }
+  for (const code of 'BHD KWD OMR JOD TND IQD LYD'.split(' ')) {
+    assert.equal(currencyDecimals(code), 3);
+    assert.equal(toMinor(fromMinor(12345, code), code), 12345);
+    assert.equal(formatMinor(12500, code), code + ' 12.500');
+  }
+  assert.equal(formatMinor(1250, 'myr'), 'MYR 12.50');
+  assert.equal(formatMinor(1200, 'MYR'), 'MYR 12');
+});
+
+test('typing trims fractions while parsing rejects invalid precision and overflow', () => {
+  assert.equal(sanitizeAmountInput('-1a2.3.456', 'MYR'), '12.34');
+  assert.equal(sanitizeAmountInput('12.34', 'JPY'), '12');
+  assert.equal(sanitizeAmountInput('12.3456', 'KWD'), '12.345');
+  assert.equal(parseAmountInput(' ', 'JPY'), 0);
+  assert.equal(parseAmountInput('12.0', 'JPY'), null);
+  assert.equal(parseAmountInput('.123', 'KWD'), 123);
+  assert.equal(parseAmountInput('999999999.999', 'KWD'), 999999999999);
+  for (const text of ['.', '-1', '1..2', '1.000', '1e2', '10000000000', '9007199254740993']) {
+    assert.equal(parseAmountInput(text, 'MYR'), null);
+  }
+});

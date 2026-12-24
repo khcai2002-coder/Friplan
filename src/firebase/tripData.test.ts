@@ -23,7 +23,7 @@ test('maps the trip and member documents into an empty workspace', () => {
   assert.deepEqual(docToTrip(trip, members, 'token', new Date(2028, 1, 28, 23)), {
     ...fields, id: 't1', countdownLabel: '还有 1 天出发', inviteCode: 'token',
     isHistory: false, departed: [],
-    coverImage: '', albumUrl: '', albumLabel: '', items: [], polls: [], memos: [],
+    coverImage: '', albumUrl: '', albumLabel: '', items: [], costs: [], polls: [], memos: [],
     members: [
       { id: 'u1', name: 'Lin', role: 'organizer', avatarBg: '#C85A32', mockEmail: '' },
       { id: 'u2', name: 'Sam', role: 'friend', avatarBg: '#5A7D66', mockEmail: '' },

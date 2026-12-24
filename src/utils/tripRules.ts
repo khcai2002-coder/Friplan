@@ -1,13 +1,14 @@
 import { canTick, isMemoTickedByMember, memoProgress, orderedMemoRows } from './todos.ts';
 import { buildAdoptedItem, evaluatePoll, presentPoll } from './polls.ts';
 export { getMajorityThreshold } from './polls.ts';
-import { groupCosts, splitPerPerson } from './money.ts';
+import { groupCosts, formatMinor, fromMinor, toMinor } from './money.ts';
 import { isShelved, visibleItems } from './shelf.ts';
 import { validateTripDates } from './tripDates.ts';
 import { canManageAuthor, editable, type Roster, type TripState } from './tripAccess.ts';
 export { editable } from './tripAccess.ts';
 import type {
   CurrencyBudgetGroup,
+  StandaloneCost,
   ItineraryCategory,
   ItineraryItem,
   Member,
@@ -86,19 +87,31 @@ export function receiptLabel(item: Pick<ItineraryItem, 'costName' | 'title'>) {
 }
 
 export function receiptPages(availableDays: number[]): ('all' | number)[] {
-  return ['all', ...availableDays];
+  return ['all', 0, ...availableDays];
 }
 
-export function getReceiptPage(items: ItineraryItem[], page: 'all' | number, memberCount: number) {
-  const groups = aggregateBudgetByCurrency(items, page);
-  return {
-    items: sortItineraryItems(groups.flatMap(group => group.items)),
-    totals: groups.map(({ currency, total }) => ({
-      currency,
-      total,
-      perPerson: splitPerPerson(total, memberCount),
-    })),
-  };
+export function getReceiptPage(items: ItineraryItem[], page: 'all' | number, daysCount: number, costs: StandaloneCost[] = []) {
+  const rows: { source: ItineraryItem | StandaloneCost; currency: string; amountMinor: number; name: string }[] = [];
+  const matches = (day: number) => day <= daysCount && (page === 'all' || day === page);
+  for (const item of routeStops(items, daysCount)) {
+    if (!matches(item.day)) continue;
+    const currency = item.currency.trim().toUpperCase();
+    const amountMinor = toMinor(item.costAmount, currency);
+    if (currency && Number.isSafeInteger(amountMinor) && amountMinor > 0) {
+      rows.push({ source: item, currency, amountMinor, name: receiptLabel(item) });
+    }
+  }
+  for (const cost of costs) {
+    if (matches(cost.day)) rows.push({ source: cost, currency: cost.currency, amountMinor: cost.amountMinor, name: cost.name });
+  }
+  rows.sort((a, b) => a.source.day - b.source.day);
+  const sums = new Map<string, number>();
+  for (const { currency, amountMinor } of rows) {
+    sums.set(currency, (sums.get(currency) ?? 0) + amountMinor);
+  }
+  const totals = Array.from(sums, ([currency, amountMinor]) => ({ currency, amountMinor }))
+    .sort((a, b) => b.amountMinor - a.amountMinor);
+  return { rows, totals };
 }
 
 /**
@@ -114,7 +127,7 @@ export function aggregateBudgetByCurrency(
   const groups = groupCosts(filtered, item => item.currency.trim().toUpperCase());
   return Array.from(groups, ([currency, { cents, items }]) => ({
     currency,
-    total: cents / 100,
+    total: fromMinor(cents, currency),
     itemCount: items.length,
     items,
   })).sort((a, b) => b.total - a.total);
@@ -301,10 +314,7 @@ export function canLockTrip(role: UserRole, status: TripStatus): boolean {
 }
 
 export function formatCurrencyAmount(currency: string, amount: number): string {
-  const formatted = Number.isInteger(amount)
-    ? amount.toLocaleString('zh-CN')
-    : amount.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-  return `${currency.toUpperCase()} ${formatted}`;
+  return formatMinor(toMinor(amount, currency), currency);
 }
 
 export interface TimelineProgress {
@@ -367,7 +377,6 @@ export interface ReceiptSummary {
   availableCurrencies: Array<{ currency: string; total: number; itemCount: number }>;
   categories: ReceiptCategoryRow[];
   total: number;
-  perPerson: number;
   budgetCap: number;
   usagePercent: number;
 }
@@ -404,7 +413,7 @@ const RECEIPT_CATEGORY_ORDER: ItineraryCategory[] = [
 
 export function aggregateReceiptByCategory(
   items: ItineraryItem[],
-  memberCount: number,
+  _memberCount: number,
   preferredCurrency?: string,
   dayFilter: number | 'all' = 'all'
 ): ReceiptSummary {
@@ -422,7 +431,6 @@ export function aggregateReceiptByCategory(
       availableCurrencies: [],
       categories: [],
       total: 0,
-      perPerson: 0,
       budgetCap: 0,
       usagePercent: 0,
     };
@@ -441,12 +449,11 @@ export function aggregateReceiptByCategory(
     return {
       category: cat,
       label: RECEIPT_CATEGORY_LABELS[cat],
-      amount: entry.cents / 100,
+      amount: fromMinor(entry.cents, activeGroup.currency),
       itemCount: entry.items.length,
     };
   });
 
-  const perPerson = splitPerPerson(activeGroup.total, memberCount);
   const rawCap = activeGroup.total * 1.28;
   const roundStep = rawCap >= 5000 ? 500 : rawCap >= 500 ? 100 : 50;
   const budgetCap = Math.max(roundStep, Math.ceil(rawCap / roundStep) * roundStep);
@@ -458,7 +465,6 @@ export function aggregateReceiptByCategory(
     availableCurrencies,
     categories,
     total: activeGroup.total,
-    perPerson,
     budgetCap,
     usagePercent,
   };

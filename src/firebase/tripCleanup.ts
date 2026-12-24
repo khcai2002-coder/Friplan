@@ -33,6 +33,7 @@ export async function deleteTripTree(store: CleanupStore, id: string, uid: strin
   await drain(store, `${root}/memos`, ['done']);
   await drain(store, `${root}/polls`, ['votes', 'comments', 'changes']);
   await drain(store, `${root}/presence`);
+  await drain(store, `${root}/costs`);
   await drain(store, `${root}/members`, [], uid);
   await drain(store, `${root}/removedMembers`);
   // Private deletes are blocked while deleting. Keep the pointer for retries.

@@ -38,7 +38,7 @@ test('public snapshot contains only the exact itinerary fields', () => {
     inviteCode: 'private-code', dailyNotes: { 1: 'Journal' },
     members: [{ id: 'u1', name: 'Alex', role: 'organizer', mockEmail: 'alex@example.invalid', avatarBg: '#333' }],
     memos: [{ id: 'm1', text: 'Personal reminder', scope: 'private', ownerId: 'u1' }],
-    polls: [],
+    costs: [], polls: [],
     items: [
       { ...later, ...internal, id: 'second' },
       { ...stop, ...internal, id: 'first' },

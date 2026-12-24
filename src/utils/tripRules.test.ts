@@ -94,6 +94,7 @@ const sampleTrip: Trip = {
       createdBy: '小林',
     },
   ],
+  costs: [],
   polls: [
     {
       id: 'p1',
@@ -219,6 +220,15 @@ test('applyPollVote blocks voting when trip is locked', () => {
   assert.equal(res.trip.polls[0].status, 'active');
 });
 
+test('public shares omit standalone and stop costs', () => {
+  const costs = [{ id: 'c', addedBy: 'u1', name: 'Pass', currency: 'JPY', amountMinor: 500, day: 0 }];
+  const share = buildPublicShare({ ...sampleTrip, costs });
+  assert.equal('costs' in share, false);
+  for (const item of share.items) {
+    for (const key of ['costName', 'costAmount', 'currency', 'amountMinor']) assert.equal(key in item, false);
+  }
+});
+
 test('buildPublicShare strips album links, memos, invite codes, and member emails', () => {
   const pure = buildPublicShare(sampleTrip);
   const serialized = JSON.stringify(pure);
@@ -309,7 +319,7 @@ test('getTicketCountryMeta maps countries to native wish signatures and formats 
   assert.ok(bars.every((b) => b.x >= 0 && b.x + b.width <= 216));
 });
 
-test('aggregateReceiptByCategory computes category rows, total, per-person estimate, and preserves multi-currency groups', () => {
+test('aggregateReceiptByCategory computes category rows, total, and preserves multi-currency groups', () => {
   const receiptItems = [
     ...sampleTrip.items,
     {
@@ -324,7 +334,7 @@ test('aggregateReceiptByCategory computes category rows, total, per-person estim
   const receipt = aggregateReceiptByCategory(receiptItems, 4, 'EUR');
   assert.equal(receipt.currency, 'EUR');
   assert.equal(receipt.total, 113);
-  assert.equal(receipt.perPerson, 28.25);
+  assert.equal('perPerson' in receipt, false);
   assert.equal(receipt.availableCurrencies.length, 2);
   assert.equal(receipt.categories.length, 2);
   assert.ok(receipt.usagePercent > 0 && receipt.usagePercent <= 100);
@@ -583,8 +593,8 @@ test('unmarked stops use the first time per day and route through day pins in or
 });
 
 test('receipt pages start with all and include every available day', () => {
-  assert.deepEqual(receiptPages([]), ['all']);
-  assert.deepEqual(receiptPages([1, 2, 3]), ['all', 1, 2, 3]);
+  assert.deepEqual(receiptPages([]), ['all', 0]);
+  assert.deepEqual(receiptPages([1, 2, 3]), ['all', 0, 1, 2, 3]);
 });
 
 test('receipt pages show paid stops in order and keep empty days empty', () => {
@@ -593,16 +603,16 @@ test('receipt pages show paid stops in order and keep empty days empty', () => {
   const first = { ...stop, day: 1, currency: 'EUR', costAmount: 12.5 };
   const items = [later, { ...first, costAmount: 0, currency: 'USD' }, first];
   const all = getReceiptPage(items, 'all', 2);
-  assert.deepEqual(all.items, [first, later]);
+  assert.deepEqual(all.rows.map(row => row.source), [first, later]);
   assert.equal(all.totals.length, 2);
   assert.deepEqual(getReceiptPage(items, 1, 2), {
-    items: [first],
-    totals: [{ currency: 'EUR', total: 12.5, perPerson: 6.25 }],
+    rows: [{ source: first, name: receiptLabel(first), currency: 'EUR', amountMinor: 1250 }],
+    totals: [{ currency: 'EUR', amountMinor: 1250 }],
   });
-  assert.deepEqual(getReceiptPage(items, 3, 2), { items: [], totals: [] });
+  assert.deepEqual(getReceiptPage(items, 3, 2), { rows: [], totals: [] });
 });
 
-test('receipt totals round half up after summing each currency in cents', () => {
+test('receipt totals sum each currency in minor units', () => {
   const stop = sampleTrip.items[0];
   const { totals } = getReceiptPage([
     { ...stop, currency: ' eur ', costAmount: 0.01 },
@@ -610,9 +620,9 @@ test('receipt totals round half up after summing each currency in cents', () => 
     { ...stop, currency: 'JPY', costAmount: 2000 },
   ], 'all', 4);
   assert.deepEqual(totals.find(row => row.currency === 'EUR'),
-    { currency: 'EUR', total: 0.02, perPerson: 0.01 });
+    { currency: 'EUR', amountMinor: 2 });
   assert.deepEqual(totals.find(row => row.currency === 'JPY'),
-    { currency: 'JPY', total: 2000, perPerson: 500 });
+    { currency: 'JPY', amountMinor: 2000 });
 });
 
 test('the notebook lists just the shown day, including free stops and empty days', () => {
@@ -623,16 +633,32 @@ test('the notebook lists just the shown day, including free stops and empty days
   assert.deepEqual(plannerRows(trip, 3), []);
 });
 
-test('desk receipt recalculates each currency and split for the selected day', () => {
+test('desk receipt recalculates each currency for the selected day', () => {
   const later = { ...sampleTrip.items[0], id: 'later', day: 2, costAmount: 1.01 };
   const items = [...sampleTrip.items, later];
   assert.deepEqual(getReceiptPage(items, 2, 2), {
-    items: [later], totals: [{ currency: 'EUR', total: 1.01, perPerson: 0.51 }],
+    rows: [{ source: later, name: receiptLabel(later), currency: 'EUR', amountMinor: 101 }], totals: [{ currency: 'EUR', amountMinor: 101 }],
   });
   assert.deepEqual(getReceiptPage(items, 'all', 2).totals, [
-    { currency: 'MYR', total: 110, perPerson: 55 },
-    { currency: 'EUR', total: 19.01, perPerson: 9.51 },
+    { currency: 'MYR', amountMinor: 11000 },
+    { currency: 'EUR', amountMinor: 1901 },
   ]);
+});
+
+test('mixed receipt includes pre-trip costs only on all and pre-trip pages and restores extended days', () => {
+  const stop = { ...sampleTrip.items[0], day: 1, costAmount: 1000, currency: 'JPY' };
+  const items = [stop, { ...stop, costAmount: 12.5, currency: 'MYR' }, { ...stop, shelved: true }, { ...stop, day: 3 }];
+  const cost = { id: 'c', addedBy: 'u1', name: 'Pass', currency: 'JPY', amountMinor: 500, day: 1 };
+  const before = { ...cost, id: 'before', day: 0 };
+  const later = { ...cost, id: 'later', day: 2 };
+  const costs = [cost, { ...cost, id: 'm', currency: 'MYR', amountMinor: 725 }, before, later];
+  const page = (day: number | 'all', days = 1) => getReceiptPage(items, day, days, costs);
+  assert.deepEqual(page(1).totals, [{ currency: 'MYR', amountMinor: 1975 }, { currency: 'JPY', amountMinor: 1500 }]);
+  assert.deepEqual(page(0).rows.map(r => r.source), [before]);
+  assert.deepEqual(page('all').rows.map(r => r.source), [before, items[0], items[1], cost, costs[1]]);
+  assert.equal(page('all').totals.find(t => t.currency === 'JPY')?.amountMinor, 2000);
+  assert.deepEqual(page(2).rows, []);
+  assert.deepEqual(page(2, 2).rows.map(r => r.source), [later]);
 });
 
 test('demo creator starts with one yes and can replace it with no while active', () => {

@@ -1,3 +1,4 @@
+import type { CostChange } from '../../firebase/costData';
 import type { PlannerShelf } from './PlannerNavigation';
 import type { ShelfEntry } from '../../utils/shelf';
 import React, { useLayoutEffect, useRef } from 'react';
@@ -26,6 +27,7 @@ interface DeskModuleDrawersProps {
   mapDayFilter: number | 'all';
   onChangeMapDayFilter: (day: number | 'all') => void;
   onClose: () => void;
+  onCostChange: (change: CostChange) => Promise<void>;
   onEditMemo: (memo: MemoItem, text: string) => void;
   onOpenAddItem: (day?: number) => void;
   onEditItem: (item: ItineraryItem) => void;
@@ -184,7 +186,7 @@ function DeskPanels(props: DeskModuleDrawersProps) {
   // Keep drawers mounted so closing one preserves its drafts and filters.
   return (
     <>
-      <ReceiptDrawer {...props} shell={getShell('receipt')} />
+      <ReceiptDrawer key={JSON.stringify([props.trip.id, props.currentMember.id, activeDrawer])} {...props} shell={getShell('receipt')} />
       <MemoDrawer key={JSON.stringify([props.trip.id, props.currentMember.id])} {...props} shell={getShell('memo')} />
       <PlannerDrawer {...props} shell={getShell('planner')} />
     </>
