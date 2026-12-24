@@ -148,6 +148,30 @@
     radial-gradient(ellipse at center, transparent 62%, rgba(73, 56, 44, 0.12) 100%);
 }
 
+/* Keep the shadow outside the mask and scroll only the inside of the sheet. */
+.receipt-shadow {
+  filter: drop-shadow(0 10px 12px rgb(48 34 22 / 25%)) drop-shadow(0 2px 3px rgb(48 34 22 / 12%));
+}
+
+.receipt-sheet {
+  padding-block: 6px;
+  background: #faf7ee url("./assets/receipt/paper.jpg") center / 100% 100% no-repeat;
+  mask:
+    conic-gradient(from 140deg at 50% 0, black 80deg, transparent 0) top / 10px 6px repeat-x,
+    linear-gradient(black 0 0) center / 100% calc(100% - 12px) no-repeat,
+    conic-gradient(from -40deg at 50% 100%, black 80deg, transparent 0) bottom / 10px 6px repeat-x;
+}
+
+.receipt-dashes {
+  height: 2px;
+  background: repeating-linear-gradient(to right, #68645e 0 8px, transparent 8px 13px);
+}
+
+.receipt-dashes-short {
+  width: 40%;
+  opacity: 0.4;
+}
+
 /* Vintage thermal receipt with natural serrated top & bottom edges and subtle fold crease */
 .receipt-paper {
   background:

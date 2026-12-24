@@ -1,5 +1,5 @@
 import { canTick, isMemoTickedByMember, memoProgress, orderedMemoRows } from './todos.ts';
-import { buildAdoptedItem, evaluatePoll, presentPoll } from './polls.ts';
+import { buildAdoptedItem, canChangeAdoptedStop, evaluatePoll, presentPoll } from './polls.ts';
 export { getMajorityThreshold } from './polls.ts';
 import { groupCosts, formatMinor, fromMinor, toMinor } from './money.ts';
 import { isShelved, visibleItems } from './shelf.ts';
@@ -90,6 +90,12 @@ export function receiptPages(availableDays: number[]): ('all' | number)[] {
   return ['all', 0, ...availableDays];
 }
 
+/** A left swipe advances the receipt, a right swipe goes back. */
+export function resolveSwipe(dx: number, dy: number): -1 | 0 | 1 {
+  if (Math.abs(dx) < 50 || Math.abs(dx) <= Math.abs(dy)) return 0;
+  return dx < 0 ? 1 : -1;
+}
+
 export function getReceiptPage(items: ItineraryItem[], page: 'all' | number, daysCount: number, costs: StandaloneCost[] = []) {
   const rows: { source: ItineraryItem | StandaloneCost; currency: string; amountMinor: number; name: string }[] = [];
   const matches = (day: number) => day <= daysCount && (page === 'all' || day === page);
@@ -112,6 +118,24 @@ export function getReceiptPage(items: ItineraryItem[], page: 'all' | number, day
   const totals = Array.from(sums, ([currency, amountMinor]) => ({ currency, amountMinor }))
     .sort((a, b) => b.amountMinor - a.amountMinor);
   return { rows, totals };
+}
+
+export function getReceiptGroups(items: ItineraryItem[], page: 'all' | number, daysCount: number, costs: StandaloneCost[] = []) {
+  const { rows, totals: pageTotals } = getReceiptPage(items, page, daysCount, costs);
+  if (page !== 'all') return { groups: [{ day: page, rows, totals: pageTotals }], pageTotals };
+
+  const groups = Array.from({ length: daysCount + 1 }, (_, day) => ({
+    day, rows: [] as typeof rows, totals: [] as typeof pageTotals,
+  }));
+  for (const row of rows) {
+    const group = groups[row.source.day];
+    group.rows.push(row);
+    const total = group.totals.find(t => t.currency === row.currency);
+    if (total) total.amountMinor += row.amountMinor;
+    else group.totals.push({ currency: row.currency, amountMinor: row.amountMinor });
+  }
+  for (const group of groups) group.totals.sort((a, b) => b.amountMinor - a.amountMinor);
+  return { groups, pageTotals };
 }
 
 /**
@@ -223,8 +247,14 @@ export function canEditTimelineItem(role: UserRole, status: TripStatus): boolean
   return status === 'active' && role === 'organizer';
 }
 
-export function canEditStop(status: TripStatus, addedBy: string | undefined, uid: string): boolean {
-  return status === 'active' && !!addedBy && addedBy === uid;
+type StopTrip = Roster & Pick<Trip, 'polls'>;
+
+export function canEditStop(status: TripStatus, addedBy: string | undefined, uid: string): boolean;
+export function canEditStop(trip: StopTrip, item: ItineraryItem, memberId: string): boolean;
+export function canEditStop(trip: StopTrip | TripStatus, item: ItineraryItem | string | undefined, uid: string) {
+  if (typeof trip === 'string') return trip === 'active' && !!item && item === uid;
+  if (!editable(trip) || !item || typeof item === 'string') return false;
+  return item.fromPollId ? canChangeAdoptedStop(trip, item, uid) : canManageItem(trip, item, uid);
 }
 
 export function isHistoryTrip(trip: Pick<Trip, 'status' | 'endDate'>, now = new Date()) {
