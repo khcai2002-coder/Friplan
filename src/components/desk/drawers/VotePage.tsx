@@ -1,5 +1,6 @@
 import { Send, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { isRealMode } from '../../../firebase/config';
+import { useT } from '../../../i18n';
 import type { PollProposal } from '../../../types/trip';
 import { getMajorityThreshold, remainingTimeLabel } from '../../../utils/polls';
 import { NotebookPageHeader } from '../../NotebookDecor';
@@ -7,14 +8,15 @@ import type { DrawerProps } from '../DeskModuleDrawers';
 import { Avatar, NotebookEntry, stopAdder } from '../StopRow';
 
 type DisplayPoll = PollProposal & { changeLabel?: string };
+type Translator = ReturnType<typeof useT>['t'];
 
-export function pollStatusLabel(poll: DisplayPoll) {
+export function pollStatusLabel(poll: DisplayPoll, t: Translator) {
   switch (poll.status) {
-    case 'active': return '待投票';
+    case 'active': return t('stop.pendingVote');
     case 'loading': return '';
-    case 'adopted': return poll.changeLabel ?? '已采纳';
-    case 'expired': return '已结束 (超时)';
-    case 'rejected': return '已结束 (未通过)';
+    case 'adopted': return poll.changeLabel ?? t('vote.adopted');
+    case 'expired': return t('vote.expired');
+    case 'rejected': return t('vote.rejected');
   }
 }
 
@@ -25,15 +27,16 @@ type VotePageProps = Pick<DrawerProps, 'trip' | 'currentMember' | 'onClose' | 'o
 };
 
 export function VotePage({ trip, currentMember, poll, draft, setDraft, onClose, onBackToPlanner, onVote, onAddComment }: VotePageProps) {
+  const { t } = useT();
   const locked = trip.isHistory || trip.deleting;
   const active = poll.status === 'active';
   const adder = stopAdder(trip, poll);
   const members = new Map(trip.members.map(member => [member.id, member]));
-  const heading = poll.status === 'loading' ? '投票' : `投票 · ${remainingTimeLabel(poll, Date.now())}`;
-  const status = pollStatusLabel(poll);
+  const heading = poll.status === 'loading' ? t('vote.title') : t('vote.titleWithRemaining', { remaining: remainingTimeLabel(poll, Date.now()) });
+  const status = pollStatusLabel(poll, t);
   return (
     <article className="desk-panel planner-notebook relative flex h-[94dvh] w-[calc(100%-1rem)] min-w-0 max-w-lg flex-col sm:h-[90dvh]">
-      <NotebookPageHeader title={heading} closeLabel="关闭投票"
+      <NotebookPageHeader title={heading} closeLabel={t('vote.close')}
         onBack={() => onBackToPlanner(poll.day)} onClose={onClose} />
       <div className="planner-page pb-(--rule-step)">
         <NotebookEntry item={poll} member={adder.member} name={adder.name}
@@ -53,7 +56,7 @@ export function VotePage({ trip, currentMember, poll, draft, setDraft, onClose, 
                   <button type="button" disabled={locked || !active} aria-pressed={voters.includes(currentMember.id)}
                     data-testid={`poll-vote-${choice}-${poll.id}`} onClick={() => onVote(poll.id, choice)}
                     className="flex h-(--rule-step) w-full items-center justify-center gap-2 rounded-xl ring-1 ring-inset ring-espresso enabled:cursor-pointer aria-pressed:bg-espresso aria-pressed:text-white">
-                    <Icon size={20} strokeWidth={1.6} />{yes ? '赞同' : '反对'} {voters.length}
+                    <Icon size={20} strokeWidth={1.6} />{t(yes ? 'vote.yesCount' : 'vote.noCount', { count: voters.length })}
                   </button>
                   <div className="flex flex-wrap gap-x-1">
                     {voters.map(id => (
@@ -66,15 +69,15 @@ export function VotePage({ trip, currentMember, poll, draft, setDraft, onClose, 
           </div>
         )}
         {active && <p className="planner-notes">
-          还需 {getMajorityThreshold(poll.memberCount) - poll.yesVoterIds.length} 票赞同自动采纳
+          {t('vote.votesNeeded', { count: getMajorityThreshold(poll.memberCount) - poll.yesVoterIds.length })}
         </p>}
-        <h3 className="mt-(--rule-step)">评论</h3>
+        <h3 className="mt-(--rule-step)">{t('vote.comments')}</h3>
         <ul className="planner-notes">
           {poll.comments.map(comment => (
             <li key={comment.id} className="flex items-start gap-2">
               <span className="grid h-(--rule-step) shrink-0 place-items-center"><Avatar member={members.get(comment.authorId)} name={comment.authorName} /></span>
               <p className="min-w-0 flex-1 whitespace-pre-wrap">
-                {comment.authorName}「{comment.content}」
+                {t('vote.commentFormat', { author: comment.authorName, content: comment.content })}
               </p>
             </li>
           ))}
@@ -88,10 +91,10 @@ export function VotePage({ trip, currentMember, poll, draft, setDraft, onClose, 
             onAddComment(poll.id, draft.trim());
             setDraft('');
           }}>
-          <input aria-label="写评论" placeholder="写评论…" value={draft} maxLength={isRealMode ? 500 : undefined}
+          <input aria-label={t('vote.writeComment')} placeholder={t('vote.writeCommentPlaceholder')} value={draft} maxLength={isRealMode ? 500 : undefined}
             onChange={e => setDraft(e.target.value)}
             className="min-h-11 min-w-0 flex-1 border-b border-black/20 outline-none focus:border-espresso" />
-          <button type="submit" aria-label="发送评论" disabled={!draft.trim()}
+          <button type="submit" aria-label={t('vote.sendComment')} disabled={!draft.trim()}
             className="grid size-11 shrink-0 place-items-center rounded-full enabled:cursor-pointer enabled:hover:bg-espresso/5 disabled:text-espresso/50">
             <Send size={23} strokeWidth={1.6} />
           </button>

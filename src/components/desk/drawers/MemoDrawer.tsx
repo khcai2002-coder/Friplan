@@ -6,6 +6,7 @@ import { formatReminder, isReminderOverdue, reminderTimestamp } from '../../../u
 import { canDeleteMemo, canManageMemo, canTickMemo, editable, stopAdderLabel } from '../../../utils/tripRules';
 import { isMemoSubmitKey, orderedMemoRows, type MemoRow } from '../../../utils/todos';
 import type { MemoItem } from '../../../types/trip';
+import { useT } from '../../../i18n';
 import type { DrawerProps } from '../DeskModuleDrawers';
 import { DeleteButton } from '../StopRow';
 
@@ -64,6 +65,7 @@ function useSwipe(onSwipe: (left: boolean) => void): React.HTMLAttributes<HTMLEl
 function MemoLine({ row, actions, revealed, reveal }: {
   row: MemoRow; actions: DrawerProps; revealed: boolean; reveal: (open: boolean) => void;
 }) {
+  const { t } = useT();
   const { memo, poll, checked, count, total, doneMembers } = row;
   const { trip, currentMember, memoTarget, onBackToPlanner, onOpenMemo, onDeleteMemo, onToggleMemo } = actions;
   const deletable = canDeleteMemo(memo, currentMember.id, trip);
@@ -79,9 +81,9 @@ function MemoLine({ row, actions, revealed, reveal }: {
       onBackToPlanner(stopDetails.day, { kind: 'pending', id: pending });
     }
   };
-  const tag = poll ? pollStatusLabel(poll) : pending && !checked ? '待确认' : '';
+  const tag = poll ? pollStatusLabel(poll, t) : pending && !checked ? t('stop.pendingConfirm') : '';
   const owners = memo.ownerMode === 'some' && memo.ownerIds?.map(id =>
-    stopAdderLabel({ addedBy: id, createdBy: '旅伴' }, trip)).join('、');
+    stopAdderLabel({ addedBy: id, createdBy: t('common.companion') }, trip)).join(t('common.listSep'));
   const box = <span className={`grid size-5 shrink-0 place-items-center rounded-[4px] border-2 ${checked ? 'text-neutral-500' : ''}`}>
     {checked && <Check size={16} strokeWidth={3} />}
   </span>;
@@ -91,8 +93,8 @@ function MemoLine({ row, actions, revealed, reveal }: {
       {tag && <span className={`ml-1.5 inline-block rounded-full px-2 py-0.5 text-xs ${poll ? 'bg-blue-100 text-blue-900' : 'bg-amber-200 text-amber-950'}`}>{tag}</span>}
       {memo.stopDetails?.pendingNote && <span className="block text-sm">{memo.stopDetails.pendingNote}</span>}
       {!pending && memo.createdBy && trip.departed.some(m => m.id === memo.createdBy) &&
-        <span className="block text-xs text-neutral-600">添加人：{stopAdderLabel({ addedBy: memo.createdBy, createdBy: '' }, trip)}</span>}
-      {owners && <span className="block text-xs text-neutral-600">负责：{owners}</span>}
+        <span className="block text-xs text-neutral-600">{t('stop.addedBy', { name: stopAdderLabel({ addedBy: memo.createdBy, createdBy: '' }, trip) })}</span>}
+      {owners && <span className="block text-xs text-neutral-600">{t('memo.assignedTo', { owners })}</span>}
       {memo.reminderTime && <MemoReminder key={memo.reminderTime} value={memo.reminderTime} />}
     </span>
     {memo.scope === 'public' && <span className="flex shrink-0 items-center gap-1.5 text-sm text-neutral-600 tabular-nums">
@@ -115,15 +117,15 @@ function MemoLine({ row, actions, revealed, reveal }: {
           <button type="button" onClick={jump} className="flex w-full cursor-pointer items-center gap-2">{box}{content}</button>
         ) : <>
           <button type="button" disabled={!canTickMemo(trip, memo, currentMember.id)}
-            aria-pressed={checked} aria-label={`${checked ? pending ? '已确认' : '取消勾选' : '勾选'}：${memo.text}`}
+            aria-pressed={checked} aria-label={t(checked ? (pending ? 'memo.confirmedItem' : 'memo.uncheckItem') : 'memo.checkItem', { text: memo.text })}
             data-testid={`memo-drawer-toggle-${memo.id}`} onClick={() => onToggleMemo(memo)}
             className="-my-1 -ml-1 grid h-11 w-8 shrink-0 place-items-center enabled:cursor-pointer disabled:opacity-50">{box}</button>
           {pending ? <button type="button" onClick={jump}
             className="flex min-w-0 flex-1 cursor-pointer items-center gap-2">{content}</button> : content}
           {memo.scope === 'public' && !memo.derived && canManageMemo(trip, memo, currentMember.id) &&
-            <button type="button" className="grid size-10 shrink-0 place-items-center" aria-label="编辑便签"
+            <button type="button" className="grid size-10 shrink-0 place-items-center" aria-label={t('memo.editNote')}
               onClick={() => {
-                const text = window.prompt('编辑便签（最多 200 字）', memo.text)?.trim();
+                const text = window.prompt(t('memo.editNotePrompt'), memo.text)?.trim();
                 if (text && text !== memo.text) actions.onEditMemo(memo, text);
               }}><Pencil size={16} /></button>}
         </>}
@@ -141,6 +143,7 @@ const blank: Draft = { text: '', time: '', owners: [] };
 function MemoInput({ actions, scope, draft, update }: {
   actions: DrawerProps; scope: MemoItem['scope']; draft: Draft; update: (draft: Draft) => void;
 }) {
+  const { t } = useT();
   const input = useRef<HTMLInputElement>(null);
   const composing = useRef(false);
   const [menu, setMenu] = useState(false);
@@ -168,7 +171,7 @@ function MemoInput({ actions, scope, draft, update }: {
   return (
     <footer ref={footer} className="relative shrink-0">
       {menu && <div className="absolute bottom-14 right-0 z-10 max-h-[45dvh] w-48 overflow-y-auto rounded-xl bg-sand p-1 shadow-xl">
-        {[{ id: '', name: '全部' }, ...members].map(({ id, name }) => {
+        {[{ id: '', name: t('common.all') }, ...members].map(({ id, name }) => {
           const chosen = id ? owners.includes(id) : !selected.length;
           return <button type="button" key={id} aria-pressed={chosen} disabled={!!id && !chosen && selected.length >= 20}
             onClick={() => {
@@ -182,7 +185,7 @@ function MemoInput({ actions, scope, draft, update }: {
       </div>}
       <div className="flex min-h-14 items-center gap-1 border-t border-espresso/20">
         <form className="min-w-0 flex-1" onSubmit={e => { e.preventDefault(); submit(); }}>
-          <input ref={input} data-testid="memo-drawer-input" placeholder="添加事项…" value={text} maxLength={200}
+          <input ref={input} data-testid="memo-drawer-input" placeholder={t('memo.addPlaceholder')} value={text} maxLength={200}
             enterKeyHint="done" onChange={e => update({ ...draft, text: e.target.value })} onFocus={() => setMenu(false)}
             onCompositionStart={() => { composing.current = true; }}
             onCompositionEnd={() => { composing.current = false; }}
@@ -196,17 +199,17 @@ function MemoInput({ actions, scope, draft, update }: {
         <label className="relative flex min-h-11 min-w-10 flex-col items-center justify-center rounded focus-within:ring-1">
           <AlarmClock size={20} />
           {time && <span className="text-xs tabular-nums">{formatReminder(time)}</span>}
-          <input type="datetime-local" aria-label="提醒时间" max="9999-12-31T23:59" value={time}
+          <input type="datetime-local" aria-label={t('memo.reminderTime')} max="9999-12-31T23:59" value={time}
             onChange={e => update({ ...draft, time: e.target.value })}
             onClick={e => { setMenu(false); e.currentTarget.showPicker?.(); }}
             className="absolute inset-0 size-full cursor-pointer opacity-0" />
         </label>
-        {time && <button type="button" aria-label="清除提醒" onClick={() => update({ ...draft, time: '' })}
+        {time && <button type="button" aria-label={t('memo.clearReminder')} onClick={() => update({ ...draft, time: '' })}
           className="grid h-11 w-6 cursor-pointer place-items-center"><X size={16} /></button>}
-        {scope === 'public' && <button type="button" aria-label="负责人" aria-expanded={menu} onClick={() => setMenu(!menu)}
+        {scope === 'public' && <button type="button" aria-label={t('memo.assignee')} aria-expanded={menu} onClick={() => setMenu(!menu)}
           className="flex min-h-11 max-w-24 cursor-pointer items-center gap-1 text-sm">
           <Users size={19} className="shrink-0" />
-          <span className="truncate">{selected.length > 1 ? selected.length + '人' : selected[0]?.name ?? '全部'}</span>
+          <span className="truncate">{selected.length > 1 ? t('memo.peopleCount', { count: selected.length }) : selected[0]?.name ?? t('common.all')}</span>
           <ChevronDown size={14} className="shrink-0" />
         </button>}
       </div>
@@ -215,6 +218,7 @@ function MemoInput({ actions, scope, draft, update }: {
 }
 
 export function MemoDrawer(actions: DrawerProps) {
+  const { t } = useT();
   const { shell, trip, currentMember, memoTarget, onBackToPlanner, onClose, onVote, onAddComment } = actions;
   const [scope, setScope] = useState<MemoItem['scope']>('public');
   const [drafts, setDrafts] = useState({ public: blank, private: blank });
@@ -233,7 +237,7 @@ export function MemoDrawer(actions: DrawerProps) {
   if (selectedPoll) {
     const { id, status, changes } = selectedPoll;
     const stop = status === 'adopted' && changes?.length ? trip.items.find(item => item.fromPollId === id) : undefined;
-    const changeLabel = stop?.changed ? '已修改' : undefined;
+    const changeLabel = stop?.changed ? t('vote.changed') : undefined;
     return shell.render(
       <VotePage key={id} poll={{ ...selectedPoll, ...stop, id, changeLabel }} trip={trip} currentMember={currentMember}
         onBackToPlanner={onBackToPlanner} onClose={onClose} onVote={onVote} onAddComment={onAddComment}
@@ -253,7 +257,7 @@ export function MemoDrawer(actions: DrawerProps) {
             <button key={side} type="button" aria-pressed={scope === side}
               onClick={() => { setScope(side); setRevealed(undefined); }}
               className="min-h-9 cursor-pointer rounded-full px-3 text-sm aria-pressed:bg-neutral-900 aria-pressed:text-white">
-              {side === 'public' ? '公开' : '私密'}
+              {t(side === 'public' ? 'memo.public' : 'memo.private')}
             </button>
           ))}
         </div>

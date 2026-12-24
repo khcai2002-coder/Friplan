@@ -7,15 +7,15 @@ import type { ItineraryItem, StandaloneCost } from '../../../types/trip';
 import type { CostChange } from '../../../firebase/costData';
 import { CurrencyPicker } from '../../Modals';
 import { defaultCurrency, rememberCurrency } from '../../../utils/defaultCurrency';
+import { useT } from '../../../i18n';
 import type { DrawerProps } from '../DeskModuleDrawers';
-
-const pageLabel = (day: number | 'all') => day === 'all' ? '全部' : day === 0 ? '行前' : `Day ${day}`;
 
 function CostForm({ trip, onCostChange, cost, day, close, onDeleteError, deleteError }:
   Pick<DrawerProps, 'trip' | 'onCostChange'> & {
     cost?: StandaloneCost; day: number; close: () => void;
     onDeleteError: () => void; deleteError: boolean;
   }) {
+  const { t } = useT();
   const [name, setName] = useState(cost?.name ?? '');
   const [currency, setCurrency] = useState(() => cost?.currency ?? defaultCurrency(trip.destination));
   const [amount, setAmount] = useState(cost ? String(fromMinor(cost.amountMinor, currency)) : '');
@@ -35,15 +35,15 @@ function CostForm({ trip, onCostChange, cost, day, close, onDeleteError, deleteE
       close();
     } catch {
       if (change.kind === 'delete') onDeleteError();
-      else setError('保存失败，请重试');
+      else setError(t('receipt.saveFailed'));
       setBusy(false);
     }
   }
 
   function save() {
     const amountMinor = parseAmountInput(amount, currency);
-    if (!name.trim()) return setError('请输入费用名称');
-    if (amountMinor === null) return setError(`请输入非负金额，该货币最多 ${currencyDecimals(currency)} 位小数`);
+    if (!name.trim()) return setError(t('receipt.nameRequired'));
+    if (amountMinor === null) return setError(t('receipt.invalidAmount', { decimals: currencyDecimals(currency) }));
     const input = { name: name.trim(), day, amountMinor, currency };
     void write(cost ? { kind: 'update', id: cost.id, input } : { kind: 'add', input });
   }
@@ -51,23 +51,23 @@ function CostForm({ trip, onCostChange, cost, day, close, onDeleteError, deleteE
   return <form ref={form} onFocus={event => event.currentTarget.scrollIntoView({ block: 'nearest' })}
     onSubmit={event => { event.preventDefault(); save(); }}>
     <fieldset disabled={busy} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 py-2 text-base">
-      <input autoFocus aria-label="费用名称" placeholder="费用名称" maxLength={40} value={name}
+      <input autoFocus aria-label={t('receipt.costName')} placeholder={t('receipt.costName')} maxLength={40} value={name}
         onChange={e => setName(e.target.value)} className="col-span-2 min-w-0 border-b border-dashed border-espresso/30 py-2" />
-      <input aria-label="金额" type="text" inputMode="decimal" placeholder="金额" value={amount}
+      <input aria-label={t('receipt.amount')} type="text" inputMode="decimal" placeholder={t('receipt.amount')} value={amount}
         onChange={e => setAmount(sanitizeAmountInput(e.target.value, currency))} className="min-w-0 border-b border-dashed border-espresso/30 py-2 font-mono" />
       <CurrencyPicker trip={trip} currency={currency} onSelect={code => {
         setCurrency(code);
         setAmount(value => sanitizeAmountInput(value, code));
       }} />
       {!busy && (error || deleteError) && <p role="alert" className="col-span-2 text-terracotta-dark">
-        {error || '删除失败，请重试'}
+        {error || t('receipt.deleteFailed')}
       </p>}
       <div className="col-span-2 flex gap-5 text-sm font-bold [&>button]:min-h-11 [&>button]:cursor-pointer">
-        <button type="submit">{busy ? '处理中…' : '保存'}</button>
-        <button type="button" onClick={close}>取消</button>
+        <button type="submit">{t(busy ? 'receipt.saving' : 'common.save')}</button>
+        <button type="button" onClick={close}>{t('common.cancel')}</button>
         {cost && <button type="button" className="ml-auto text-terracotta-dark" onClick={() => {
-          if (window.confirm(`确定删除费用「${cost.name}」吗？`)) void write({ kind: 'delete', id: cost.id });
-        }}>删除</button>}
+          if (window.confirm(t('receipt.confirmDelete', { name: cost.name }))) void write({ kind: 'delete', id: cost.id });
+        }}>{t('common.delete')}</button>}
       </div>
     </fieldset>
   </form>;
@@ -76,6 +76,8 @@ function CostForm({ trip, onCostChange, cost, day, close, onDeleteError, deleteE
 export function ReceiptDrawer({
   shell, availableDays, mapDayFilter, onChangeMapDayFilter, trip, currentMember, onCostChange, onEditItem, onClose,
 }: DrawerProps) {
+  const { t } = useT();
+  const pageLabel = (day: number | 'all') => day === 'all' ? t('common.all') : day === 0 ? t('receipt.preTrip') : `Day ${day}`;
   const [before, setBefore] = useState(false);
   const [editing, setEditing] = useState<{ key: string; deleteError?: boolean } | null>(null);
   const start = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -159,12 +161,12 @@ export function ReceiptDrawer({
         <div className="receipt-column flex h-[min(88dvh,46rem)] flex-col px-[8%] pt-[9%] pb-4">
           <header className="relative shrink-0 text-center">
             <div className="receipt-close absolute -top-6 -right-5">{shell.closeButton}</div>
-            <p className="pl-[0.3em] text-xl tracking-[0.3em] text-neutral-600">发票</p>
+            <p className="pl-[0.3em] text-xl tracking-[0.3em] text-neutral-600">{t('receipt.title')}</p>
             <h2 aria-live="polite" className="mt-2 text-[clamp(2.25rem,12vw,3.25rem)] leading-tight font-bold">{pageLabel(page)}</h2>
             <div className="receipt-dashes mt-6 mb-4" />
           </header>
           <div key={page} className="no-scrollbar min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain">
-            {!pageTotals.length && <p className="my-3 text-center text-sm text-neutral-500">暂无费用</p>}
+            {!pageTotals.length && <p className="my-3 text-center text-sm text-neutral-500">{t('receipt.empty')}</p>}
             {groups.map(({ day, rows }, i) => (
               <section key={day} className="text-[clamp(1rem,5.4vw,1.375rem)]">
                 {i > 0 && <div className="receipt-dashes receipt-dashes-short my-3" />}
@@ -198,7 +200,7 @@ export function ReceiptDrawer({
                 })}
                 {editable(trip) && (editing?.key === `add-${day}` ? <CostForm {...formProps} day={day} /> :
                   <button type="button" className="min-h-10 w-full cursor-pointer py-1 text-left text-neutral-500 hover:text-neutral-800"
-                    onClick={() => setEditing({ key: `add-${day}` })}>+ 添加预算</button>)}
+                    onClick={() => setEditing({ key: `add-${day}` })}>{t('receipt.addBudget')}</button>)}
               </section>
             ))}
           </div>
@@ -216,11 +218,11 @@ export function ReceiptDrawer({
             </>}
             <div className="receipt-dashes my-4" />
             <footer data-editing={editing !== null} className="text-center">
-              <p className="text-base text-neutral-700">省下的钱也是旅费</p>
-              <p className="mt-2 text-xs text-neutral-500">{hasEditableRow ? '左右滑换天 · 点一行修改' : '左右滑换天'}</p>
+              <p className="text-base text-neutral-700">{t('receipt.footerQuote')}</p>
+              <p className="mt-2 text-xs text-neutral-500">{t(hasEditableRow ? 'receipt.hintEditable' : 'receipt.hintSwipe')}</p>
               <div className="mt-1 flex max-h-24 flex-wrap justify-center overflow-hidden">
                 {pages.map((day, i) => (
-                  <button type="button" key={day} ref={page === day ? activeDot : null} aria-label={`第 ${i + 1} 页`} aria-current={page === day ? 'page' : undefined}
+                  <button type="button" key={day} ref={page === day ? activeDot : null} aria-label={t('receipt.pageAria', { n: i + 1 })} aria-current={page === day ? 'page' : undefined}
                     onClick={() => navigate(day)} className="grid size-8 cursor-pointer place-items-center">
                     <span className={`size-2.5 rounded-full border-2 ${page === day ? 'border-neutral-700 bg-neutral-700' : 'border-neutral-400'}`} />
                   </button>
