@@ -7,6 +7,8 @@ import type { MemoTarget } from './DeskModuleDrawers';
 import { RouteDiagram } from './RouteDiagram';
 import { pinZIndex, shouldShowDiagram } from '../../utils/routeDiagram';
 import { CalendarDays, ExternalLink, Minus, Plus, RotateCcw, Search, X } from 'lucide-react';
+import { useT } from '../../i18n';
+import { mapLabelExpression, usesNameField } from '../../i18n/mapLabels';
 import { initialMapView } from '../../utils/mapCenter';
 import { getDestinationPreset } from '../../data/destinations';
 import { splitDestination } from '../../utils/tripTicketMeta';
@@ -152,6 +154,23 @@ function usePaperMap(fallback = false) {
       instance?.remove();
     };
   }, [fallback]);
+
+  const { locale } = useT();
+  useEffect(() => {
+    if (!engine) return;
+    const { map } = engine;
+    const updateLabels = () => {
+      const expression = mapLabelExpression(locale);
+      for (const layer of map.getStyle()?.layers ?? []) {
+        if (layer.type === 'symbol' && usesNameField(layer.layout?.['text-field'])) {
+          map.setLayoutProperty(layer.id, 'text-field', expression);
+        }
+      }
+    };
+    updateLabels();
+    const listener = map.on('style.load', updateLabels);
+    return () => listener.unsubscribe();
+  }, [engine, locale]);
 
   return { container, engine, diagram };
 }

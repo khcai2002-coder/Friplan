@@ -1,3 +1,4 @@
+import { getLocale } from '../i18n/locales.ts';
 import type { Member, Trip, UserRole } from '../types/trip';
 import { shelfGroups } from './shelf.ts';
 import {
@@ -45,7 +46,7 @@ function newestReturn(a: Trip, b: Trip) {
 
 export function ticketOrder(trips: Trip[], memberId: string) {
   return trips.filter(t => !finished(t) && ticketMember(t, memberId))
-    .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.title.localeCompare(b.title, 'zh-CN'));
+    .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.title.localeCompare(b.title, getLocale()));
 }
 
 export function pickTripAfterHistory(trips: Trip[], returnTripId: string | undefined, memberId: string) {
