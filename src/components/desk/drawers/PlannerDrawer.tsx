@@ -1,4 +1,5 @@
 import { AlarmClock, Image, MapPin, Pencil, Plus, Trash2 } from 'lucide-react';
+import { useT } from '../../../i18n';
 import { plannerDayLabel } from '../../../utils/desk';
 import { canTickMemo, dayPrimary, editable, plannerRows, stopAdderLabel } from '../../../utils/tripRules';
 import { plannerHint } from '../../../utils/gestureHints';
@@ -7,10 +8,11 @@ import { usePlannerNavigation } from '../PlannerNavigation';
 import { Avatar, StopRow } from '../StopRow';
 
 function ShelfPage({ trip, shelf, onRestore }: DrawerProps) {
+  const { t } = useT();
   const people = [...trip.members, ...trip.departed];
   return shelf.sections.map(({ heading, entries }) => (
     <details open key={heading}>
-      <summary className="cursor-pointer font-bold text-terracotta-dark">{heading}（{entries.length}）</summary>
+      <summary className="cursor-pointer font-bold text-terracotta-dark">{t('desk.shelfCount', { heading, count: entries.length })}</summary>
       <ul className="space-y-(--rule-step)">
         {entries.map(entry => {
           const member = people.find(person => person.id === entry.adderId);
@@ -20,12 +22,12 @@ function ShelfPage({ trip, shelf, onRestore }: DrawerProps) {
               <div className="min-w-0 flex-1">
                 <h3 className="flex gap-2">
                   <span className="min-w-0">{entry.title}</span>
-                  <span className="ml-auto shrink-0 text-neutral-600">原第{entry.originalDay}天</span>
+                  <span className="ml-auto shrink-0 text-neutral-600">{t('planner.originalDay', { day: entry.originalDay })}</span>
                 </h3>
-                <p className="flex items-center gap-2">添加人：{name}<Avatar member={member} name={name} /></p>
+                <p className="flex items-center gap-2">{t('stop.addedBy', { name })}<Avatar member={member} name={name} /></p>
               </div>
               {editable(trip) && (
-                <button type="button" aria-label={'编辑「' + entry.title + '」'} onClick={() => onRestore(entry)}
+                <button type="button" aria-label={t('planner.editEntry', { title: entry.title })} onClick={() => onRestore(entry)}
                   className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-black/5">
                   <Pencil size={19} />
                 </button>
@@ -39,6 +41,7 @@ function ShelfPage({ trip, shelf, onRestore }: DrawerProps) {
 }
 
 export function PlannerDrawer(props: DrawerProps) {
+  const { t } = useT();
   const { shell, trip, currentMember, mapDayFilter, availableDays, onChangeMapDayFilter,
     onOpenAddItem, onClose, onFocusMapItem } = props;
   const { gestures, arrow, days } = usePlannerNavigation(mapDayFilter, availableDays, onChangeMapDayFilter, props.shelf);
@@ -61,7 +64,7 @@ export function PlannerDrawer(props: DrawerProps) {
         <div className="flex min-w-0 flex-1 items-center justify-center sm:pl-11">
           {arrow(-1)}
           <h2 aria-live="polite" className="text-center text-[clamp(1rem,5vw,1.5rem)] font-bold">
-            {shelved ? '搁置的计划' : mapDayFilter === 'all' ? '全部 · ALL' : dayLabel(mapDayFilter)}
+            {shelved ? t('desk.shelvedPlans') : mapDayFilter === 'all' ? t('planner.allDays') : dayLabel(mapDayFilter)}
           </h2>
           {arrow(1)}
         </div>
@@ -84,9 +87,9 @@ export function PlannerDrawer(props: DrawerProps) {
                     <Image className="ml-auto" size={20} />
                     <Pencil className="mx-2" size={19} /><Trash2 className="mr-2" size={20} />
                   </span>
-                  <span className="flex items-center gap-2"><MapPin size={20} />待添加</span>
+                  <span className="flex items-center gap-2"><MapPin size={20} />{t('planner.pendingAdd')}</span>
                   <span className="flex items-center gap-2">
-                    添加人：我<Avatar member={currentMember} />
+                    {t('planner.addedByMe')}<Avatar member={currentMember} />
                   </span>
                 </button>
               )}
@@ -107,7 +110,7 @@ export function PlannerDrawer(props: DrawerProps) {
       </div>
       <footer className="relative shrink-0">
         {!locked && !shelved && (
-          <button type="button" aria-label="新增行程" onClick={() => onOpenAddItem()}
+          <button type="button" aria-label={t('planner.addStop')} onClick={() => onOpenAddItem()}
             className="absolute right-5 bottom-full mb-3 grid size-14 cursor-pointer place-items-center rounded-full bg-espresso text-white shadow-lg hover:bg-espresso-muted">
             <Plus size={30} strokeWidth={1.7} />
           </button>
