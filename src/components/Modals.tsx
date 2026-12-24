@@ -8,6 +8,7 @@ import { createSearchClient, readSearchConfig } from '../search/client';
 import { splitDestination } from '../utils/tripTicketMeta';
 import { defaultCurrency } from '../utils/defaultCurrency';
 import { currencyDecimals, fromMinor, parseAmountInput, sanitizeAmountInput, toMinor } from '../utils/money';
+import { useT } from '../i18n';
 import { listCurrencies, prioritizeCurrencies, searchCurrencies } from '../utils/currencies';
 import React, { useEffect, useState } from 'react';
 import {
@@ -137,11 +138,16 @@ function CategoryPicker({ selected, onSelect }: {
   );
 }
 
-export function CurrencyPicker({ trip, currency, onSelect }: {
+export function CurrencyPicker(props: {
   trip: Trip;
   currency: string;
   onSelect: (code: string) => void;
 }) {
+  const { locale } = useT();
+  return <LocalizedCurrencyPicker key={locale} {...props} />;
+}
+
+function LocalizedCurrencyPicker({ trip, currency, onSelect }: React.ComponentProps<typeof CurrencyPicker>) {
   const popup = React.useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState<string | null>(null);
   const recentKey = 'friplan_recent_currencies:' + trip.id;
@@ -196,10 +202,10 @@ export function CurrencyPicker({ trip, currency, onSelect }: {
         </label>
         <div key={query} className="mt-1 max-h-[min(35dvh,13.75rem)] divide-y divide-black/10 overflow-y-auto overscroll-contain">
           {matches.length === 0 && <p className="p-3">未找到货币</p>}
-          {matches.map(({ code, zh }) => (
+          {matches.map(({ code, name, zh }) => (
             <button key={code} type="button" aria-pressed={code === currency} onClick={() => select(code)}
               className="flex min-h-11 w-full cursor-pointer items-center bg-[var(--paper,#FCF8EE)] px-1 text-left hover:bg-[#efece2] aria-pressed:bg-[#efece2]">
-              <span className="w-14 shrink-0 font-semibold">{code}</span>{zh}
+              <span className="w-14 shrink-0 font-semibold">{code}</span>{name ?? zh}
             </button>
           ))}
         </div>

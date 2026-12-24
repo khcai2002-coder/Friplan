@@ -41,6 +41,7 @@ import { parseJoinHash } from './utils/invite';
 import { rememberCurrency } from './utils/defaultCurrency';
 import { pickInitialTripId, shouldShowEmptyDesk } from './utils/desk';
 import { isRealMode } from './firebase/config';
+import { useT } from './i18n';
 import { useAuth } from './firebase/AuthProvider';
 import { canReadMemo, isMemoTickedByMember, pendingConfirmation, pendingTodos, rememberPendingStops, toggleMemoForMember } from './utils/todos';
 import {
@@ -134,6 +135,7 @@ function rememberStopCurrency({ costAmount, currency }: Pick<StopInput, 'costAmo
 }
 
 export default function App({ data }: { data?: typeof import('./firebase/data') }) {
+  useT(); // Recompute ticket order and formatted amounts when the language changes.
   const { user } = useAuth();
   const uid = user?.uid;
   const autostart =
