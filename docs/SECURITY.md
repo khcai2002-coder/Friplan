@@ -8,8 +8,8 @@ This repository is public. Assume anything committed here is read by strangers.
 
 ## Access
 - [`firestore.rules`](../firestore.rules) is the only real boundary. Hiding a button is not access control.
-- What each role may do: [firestore-rules.md](firestore-rules.md). Keep the rules, that page and the [rules tests](../scripts/rules-test/README.md) in step.
-- Writes use field allowlists. Private memos are readable only by their owner, not the organizer.
+- Read what each role may do from the rules file itself. Change the [rules tests](../scripts/rules-test/README.md) together with the rules.
+- New writes must use field allowlists. Private memos are readable only by their owner, not the organizer.
 
 ## Personal data
 - Do not store passport, ID or booking reference numbers.

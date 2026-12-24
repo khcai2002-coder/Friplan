@@ -1,6 +1,6 @@
 # Friplan: design
 
-A warm paper scrapbook on a live map. Tokens live in [`src/index.css`](../src/index.css) (`@theme`); ticket styles in `ticket.css`. Use them instead of new colours or fonts.
+A warm paper scrapbook on a live map. Tokens live in [`src/index.css`](../src/index.css) (`@theme`); ticket styles in [`ticket.css`](../src/components/desk/boardingPass/ticket.css). Use them instead of new colours or fonts.
 
 ## Look
 - Cream and kraft paper, terracotta accent, espresso text, sage and soft water blue.
@@ -21,7 +21,7 @@ A warm paper scrapbook on a live map. Tokens live in [`src/index.css`](../src/in
 - One small grey hint line inside the paper, only for gestures that are not obvious.
 - Text inputs show only a caret: no focus frame.
 - Destructive actions ask first and name what will be lost.
-- Tap targets at least 44px (40px for dense map controls). Text contrast at least 4.5:1.
+- New controls: tap targets at least 44px (40px for dense map controls). A few existing ones are smaller, such as the receipt page dots (32px). Text contrast at least 4.5:1.
 - Respect reduced motion.
 
 ## Changing a screen

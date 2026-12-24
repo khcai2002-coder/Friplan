@@ -6,15 +6,20 @@ description: Check a Friplan UI change in the running app before reporting it do
 
 Do this after the last edit, before you say the change works.
 
+## Who can do what
+- Step 1 runs wherever `node_modules` is already installed. If it is missing, stop and say so: do not install.
+- Steps 2–5 need a running app and a real browser, and the rules tests need network and a JDK. A sandboxed writer that lacks these reports them as **not checked** and leaves them to a session that has them.
+
 ## 1. Automated checks
-`npm ci` (only if `node_modules` is missing), then `npm run lint`, `npm test`, `npm run build`.
+`npm run lint`, `npm test`, `npm run build`.
 These do not prove that a screen looks or behaves right.
 
 ## 2. Open the app
 - `npm run dev` serves http://localhost:3000/.
 - With no `.env`, the app runs in **demo mode**: sample trips saved in the browser's localStorage, no sign-in. `?autostart=1` skips the start screen.
+- The first visit follows the browser language. Test in 简体中文 unless the task is about another language (switch in ⚙).
 - Use a fresh browser profile (or clear localStorage) so old demo data does not hide a problem.
-- Use the browser tool you already have. Do not add a browser package to this repo. If you have no browser, stop here and report the screen as **not checked**.
+- Use the browser tool you already have. Do not add a browser package to this repo. If you have no browser, report the screen as **not checked**.
 
 ## 3. Use the feature
 - Click, type and swipe as a user would, from the desk to the changed screen. Do not set state from the console.
