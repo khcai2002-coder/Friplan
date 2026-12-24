@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { getLocale, LOCALES, resolveLocale, saveLocale, type Locale } from './locales.ts';
+import { createTranslator, loadDictionary, missingKeys } from './translate.ts';
+import { mapLabelExpression, usesNameField } from './mapLabels.ts';
+import { formatMinor, formatReceiptAmount } from '../utils/money.ts';
+import { listCurrencies, searchCurrencies } from '../utils/currencies.ts';
+
+test('a valid saved preference wins, otherwise use the first supported phone language', () => {
+  for (const { code } of LOCALES) assert.equal(resolveLocale(code, ['fr', 'th', 'en']), code);
+  assert.equal(resolveLocale('invalid', ['fr', 'ms-MY', 'en']), 'ms');
+  assert.equal(resolveLocale('toString', []), 'zh-CN');
+  assert.equal(resolveLocale(null, ['de-DE', 'fr']), 'zh-CN');
+});
+
+test('phone language tags resolve to the supported scripts and languages', () => {
+  const cases: Record<string, Locale> = {
+    'zh-TW': 'zh-Hant', 'zh-HK': 'zh-Hant', 'zh-MO': 'zh-Hant', 'zh-Hant-TW': 'zh-Hant',
+    'zh-CN': 'zh-CN', 'zh-Hans': 'zh-CN', zh: 'zh-CN', 'en-GB': 'en', 'ms-MY': 'ms',
+    ja: 'ja', 'ko-KR': 'ko', th: 'th',
+  };
+  for (const [tag, expected] of Object.entries(cases)) assert.equal(resolveLocale(null, [tag]), expected, tag);
+});
+
+test('t falls back to Chinese and substitutes named parameters literally', () => {
+  const t = createTranslator({ languageHint: '{name} ({count}) {name}' });
+  assert.equal(t('language'), '语言');
+  assert.equal(t('languageHint', { name: '$&', count: 0 }), '$& (0) $&');
+});
+
+test('report missing translation keys by locale', async () => {
+  assert.deepEqual(missingKeys({ settings: 'Settings' }), ['language', 'languageHint']);
+  const missing: Partial<Record<Locale, string[]>> = {};
+  for (const { code } of LOCALES) {
+    const keys = missingKeys(await loadDictionary(code));
+    if (keys.length) missing[code] = keys;
+  }
+  assert.deepEqual(missing, {});
+});
+
+test('map labels follow tile field priority and remain switchable', () => {
+  const expected: Record<Locale, string[]> = {
+    'zh-CN': ['name:zh', 'name', 'name_en'],
+    'zh-Hant': ['name:zh-Hant', 'name:zh', 'name', 'name_en'],
+    en: ['name:en', 'name_en', 'name'],
+    ms: ['name:en', 'name_en', 'name'],
+    ja: ['name:ja', 'name', 'name_en'],
+    ko: ['name:ko', 'name', 'name_en'],
+    th: ['name:th', 'name', 'name_en'],
+  };
+  for (const { code } of LOCALES) {
+    const expression = mapLabelExpression(code);
+    assert.deepEqual(expression, ['coalesce', ...expected[code].map(field => ['get', field])], code);
+    assert.ok(usesNameField(expression));
+  }
+  assert.equal(usesNameField(['get', 'ref']), false);
+});
+
+test('currency names and numbers follow the locale while receipt text stays fixed', t => {
+  const original = getLocale();
+  t.after(() => saveLocale(original));
+  for (const { code } of LOCALES) {
+    saveLocale(code);
+    assert.equal(formatMinor(185050, 'MYR'), 'MYR ' + (1850.5).toLocaleString(code, { minimumFractionDigits: 2 }));
+    assert.equal(formatReceiptAmount(185000, 'MYR'), '1,850 MYR');
+    assert.equal(formatReceiptAmount(185050, 'MYR'), '1,850.50 MYR');
+    const name = new Intl.DisplayNames(code, { type: 'currency' }).of('JPY')!;
+    const currencies = listCurrencies();
+    assert.equal(currencies.find(c => c.code === 'JPY')?.name, name);
+    assert.ok(searchCurrencies(currencies, name).some(c => c.code === 'JPY'));
+  }
+});

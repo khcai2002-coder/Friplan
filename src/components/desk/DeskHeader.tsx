@@ -4,6 +4,8 @@ import { historyOrder, ticketOrder } from '../../utils/ticket';
 import { canShareItinerary } from '../../utils/publicShare';
 import { canEndTrip } from '../../utils/tripRules';
 import { Folder, Settings } from 'lucide-react';
+import { useT } from '../../i18n';
+import { LOCALES, type Locale } from '../../i18n/locales';
 import { useAuth } from '../../firebase/AuthProvider';
 import { InviteLinkPanel } from './InviteLinkPanel';
 import { AccountDialog } from './AccountDialog';
@@ -76,6 +78,7 @@ export function DeskHeader({
   trip, trips, historyCount, onHistory, onRequestLockTrip, role, currentMember, onBoarding, onToggleRole,
   onDemoLogout, onCopyInviteLink, onOpenPureSharePreview, onCopyPureShareLink,
 }: HeaderActions & (TripHeaderProps | { [K in keyof TripHeaderProps]?: never })) {
+  const { t, locale, setLocale } = useT();
   const [online, setOnline] = React.useState(0);
   React.useEffect(() => {
     if (!isRealMode || !trip || !currentMember) return;
@@ -167,7 +170,7 @@ export function DeskHeader({
           {shareLink && <p className="p-3 break-all select-all">{shareLink}</p>}
         </div>
       </>}
-      <button ref={settings} type="button" aria-label="设置" popoverTarget="desk-settings"
+      <button ref={settings} type="button" aria-label={t('settings')} popoverTarget="desk-settings"
         className="size-11 shrink-0 grid place-items-center cursor-pointer rounded-xl hover:bg-cream-deep">
         <Settings size={21} />
       </button>
@@ -178,6 +181,17 @@ export function DeskHeader({
           className="block min-h-11 w-full p-2 text-left wrap-anywhere border-b border-kraft hover:bg-cream-deep cursor-pointer">
           {details}
         </button> : <div className="p-2 wrap-anywhere border-b border-kraft">{details}</div>}
+        <div className="p-2 border-b border-kraft">
+          <label htmlFor="desk-language" className="font-bold">{t('language')}</label>
+          <select id="desk-language" value={locale} aria-describedby="desk-language-hint"
+            onChange={event => setLocale(event.target.value as Locale)}
+            className="block w-full min-h-11 my-1 px-2 rounded-lg border border-kraft bg-sand hover:bg-cream-deep cursor-pointer">
+            {LOCALES.map(({ code, name }) => (
+              <option key={code} value={code} lang={code} aria-current={locale === code}>{name}</option>
+            ))}
+          </select>
+          <p id="desk-language-hint" className="text-xs text-espresso-muted">{t('languageHint')}</p>
+        </div>
         {!isRealMode && trip && <button type="button" onClick={onToggleRole} data-testid="header-role-switch"
           popoverTarget="desk-settings" popoverTargetAction="hide"
           className="block text-left w-full min-h-11 px-2 rounded-lg hover:bg-cream-deep cursor-pointer">

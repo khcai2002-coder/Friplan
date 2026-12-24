@@ -1,3 +1,4 @@
+import { getLocale } from '../i18n/locales.ts';
 import { isShelved } from './shelf.ts';
 
 const zeroDecimals = new Set('JPY KRW VND CLP ISK UGX PYG RWF XAF XOF XPF KMF GNF VUV DJF BIF'.split(' '));
@@ -37,7 +38,7 @@ export function sanitizeAmountInput(text: string, currency: string) {
 export function formatMinor(minor: number, currency: string) {
   const amount = fromMinor(minor, currency);
   const digits = Number.isInteger(amount) ? 0 : currencyDecimals(currency);
-  return currency.trim().toUpperCase() + ' ' + amount.toLocaleString('zh-CN', {
+  return currency.trim().toUpperCase() + ' ' + amount.toLocaleString(getLocale(), {
     minimumFractionDigits: digits, maximumFractionDigits: digits,
   });
 }
@@ -45,7 +46,8 @@ export function formatMinor(minor: number, currency: string) {
 export function formatReceiptAmount(minor: number, currency: string) {
   const amount = fromMinor(minor, currency);
   const digits = Number.isInteger(amount) ? 0 : currencyDecimals(currency);
-  return amount.toLocaleString('zh-CN', {
+  return amount.toLocaleString(getLocale(), {
+    numberingSystem: 'latn', useGrouping: true,
     minimumFractionDigits: digits, maximumFractionDigits: digits,
   }) + ' ' + currency.trim().toUpperCase();
 }
