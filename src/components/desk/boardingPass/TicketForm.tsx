@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { Check, Save } from 'lucide-react';
+import { useT } from '../../../i18n';
 import { isRealMode } from '../../../firebase/config';
 import type { Member } from '../../../types/trip';
 import {
@@ -17,18 +18,19 @@ import { TicketDialog } from './TicketDialog';
 function CompanionPicker({ people, onClose, onAdd }: {
   people: PastCompanion[]; onClose: () => void; onAdd: (selected: PastCompanion[]) => void;
 }) {
+  const { t } = useT();
   const [selected, setSelected] = useState<PastCompanion[]>([]);
-  if (!people.length) return <TicketDialog title="添加以前的旅伴" cancel="知道了" onClose={onClose}>
-    以前的旅伴都已经在这趟旅程里了。
+  if (!people.length) return <TicketDialog title={t('ticket.addPastCompanions')} cancel={t('ticket.gotIt')} onClose={onClose}>
+    {t('ticket.allPastCompanionsAdded')}
   </TicketDialog>;
-  return <TicketDialog title="添加以前的旅伴" onClose={onClose} disabled={!selected.length}
-    confirm={selected.length ? `添加 ${selected.length} 人` : '添加'} onConfirm={() => onAdd(selected)}>
+  return <TicketDialog title={t('ticket.addPastCompanions')} onClose={onClose} disabled={!selected.length}
+    confirm={selected.length ? t('ticket.addPeopleCount', { count: selected.length }) : t('ticket.add')} onConfirm={() => onAdd(selected)}>
     {people.map(person => {
       const checked = selected.some(p => p.key === person.key);
       return <button key={person.key} type="button" className="tk-row" aria-pressed={checked}
         onClick={() => setSelected(checked ? selected.filter(p => p.key !== person.key) : [...selected, person])}>
         <TicketAvatar person={person} />
-        <span>{person.name}<br /><span className="tk-note">一起去过或计划去：{person.tripLabels.join('、')}</span></span>
+        <span>{person.name}<br /><span className="tk-note">{t('ticket.traveledTogether', { trips: person.tripLabels.join(t('common.listSep')) })}</span></span>
         <span className="tk-check">{checked && <Check size={18} />}</span>
       </button>;
     })}
@@ -43,6 +45,7 @@ type FormProps = Pick<BoardingProps, 'trips' | 'currentMember' | 'creating' | 'o
 
 export function TicketForm({ currentMember: me, trips, creating, actions, onCreateTrip,
   onAddCompanions, onFinish, onHeight, width, onToast }: FormProps) {
+  const { t } = useT();
   // Retry companion writes against the trip already created by this form.
   const [createdId, setCreatedId] = useState<string>();
   const trip = actions?.trip ?? (createdId ? trips.find(t => t.id === createdId) : undefined);
@@ -93,12 +96,12 @@ export function TicketForm({ currentMember: me, trips, creating, actions, onCrea
     setError('');
     const dates = validateTripDates(startDate, endDate);
     if (editable) {
-      if (!destination.country) return invalid('input[required]', '请填写国家');
-      if (!startDate) return invalid('[name=start]', '请选择出发日期');
-      if (!endDate) return invalid('[name=end]', '请选择返回日期');
+      if (!destination.country) return invalid('input[required]', t('ticket.countryRequired'));
+      if (!startDate) return invalid('[name=start]', t('ticket.startDateRequired'));
+      if (!endDate) return invalid('[name=end]', t('ticket.endDateRequired'));
       if (!dates.ok) return invalid('[name=end]', dates.error);
       if (trip && dates.days < trip.daysCount && !actions?.stopsReady) {
-        return onToast('行程尚未同步完成，请稍后重试');
+        return onToast(t('ticket.syncingRetry'));
       }
       if (trip && !confirmed) {
         const { moved } = datesShrinkImpact(trip, startDate, endDate);
@@ -106,14 +109,14 @@ export function TicketForm({ currentMember: me, trips, creating, actions, onCrea
       }
     }
     if (isRealMode && added.length && isHistoryTrip({ status: 'active', endDate })) {
-      return invalid('[name=end]', '已结束的旅程不能添加旅伴');
+      return invalid('[name=end]', t('ticket.endedNoCompanions'));
     }
     setSaving(true);
     try {
       let targetId = createdId ?? trip?.id;
       if (!createdId && editable && dates.ok) {
         const input = {
-          title: title.replace(/\s+/g, ' ').trim() || (destination.city.trim() || destination.country) + '之旅',
+          title: title.replace(/\s+/g, ' ').trim() || t('ticket.defaultTitle', { place: destination.city.trim() || destination.country }),
           destination: formatDestination(destination), startDate, endDate, daysCount: dates.days,
         };
         if (!actions) {
@@ -132,15 +135,15 @@ export function TicketForm({ currentMember: me, trips, creating, actions, onCrea
         try {
           await onAddCompanions(added, targetId);
         } catch (failure) {
-          setError(failure instanceof Error ? failure.message : '添加旅伴失败，请重试');
+          setError(failure instanceof Error ? failure.message : t('ticket.addCompanionFailed'));
           return;
         }
       }
-      if (actions) onToast('已保存');
-      else if (isRealMode) onToast('新旅程已添加');
+      if (actions) onToast(t('ticket.saved'));
+      else if (isRealMode) onToast(t('ticket.tripAdded'));
       onFinish();
     } catch {
-      setError('操作失败，请重试');
+      setError(t('ticket.actionFailed'));
     } finally {
       setSaving(false);
     }
@@ -151,10 +154,10 @@ export function TicketForm({ currentMember: me, trips, creating, actions, onCrea
     setSaving(true);
     try {
       await actions.onMemberAction('leave');
-      onToast('你已退出旅程');
+      onToast(t('ticket.leftTrip'));
       onFinish();
     } catch {
-      setError('操作失败，请重试');
+      setError(t('ticket.actionFailed'));
     } finally {
       setSaving(false);
     }
@@ -163,7 +166,7 @@ export function TicketForm({ currentMember: me, trips, creating, actions, onCrea
   function remove(person: Member) {
     if (person.id === me.id) return setDialog('leave');
     setRemoved([...removed, person]);
-    onToast(`已移除 ${person.name}，保存后生效`);
+    onToast(t('ticket.removedPendingSave', { name: person.name }));
   }
 
   const canAdd = !trip || canAddCompanion(trip);
@@ -174,51 +177,51 @@ export function TicketForm({ currentMember: me, trips, creating, actions, onCrea
       onSubmit={event => { event.preventDefault(); void save(); }}>
       <div className="tk-left">
         <div className="tk-btns tk-wide">
-          <button type="button" className="tk-btn" disabled={busy} onClick={onFinish}>取消</button>
+          <button type="button" className="tk-btn" disabled={busy} onClick={onFinish}>{t('common.cancel')}</button>
           <button type="submit" className="tk-btn tk-primary" data-testid="boarding-save-meta-btn" disabled={busy}>
-            <Save size={20} />保存
+            <Save size={20} />{t('common.save')}
           </button>
         </div>
-        {!editable && <div className="tk-note tk-wide">旅程资料由发起人修改。你可以添加旅伴，或退出旅程。</div>}
+        {!editable && <div className="tk-note tk-wide">{t('ticket.organizerOnlyHint')}</div>}
         <DestinationFields value={destination} disabled={metaDisabled}
           onChange={value => setDraft({ ...draft, destination: value })} />
-        <label>出发<input name="start" type="date" data-testid="trip-meta-start-input" value={startDate}
+        <label>{t('ticket.departure')}<input name="start" type="date" data-testid="trip-meta-start-input" value={startDate}
           disabled={metaDisabled} onChange={e => setDraft({ ...draft, startDate: e.target.value })} /></label>
-        <label>返回<input name="end" type="date" data-testid="trip-meta-end-input" value={endDate}
+        <label>{t('ticket.return')}<input name="end" type="date" data-testid="trip-meta-end-input" value={endDate}
           disabled={metaDisabled} onChange={e => setDraft({ ...draft, endDate: e.target.value })} /></label>
         {error && <div className="tk-error tk-wide" role="alert">{error}</div>}
       </div>
       <div className="tk-right">
-        <label>旅程名称<textarea ref={titleBox} maxLength={24} data-testid="trip-meta-title-input"
-          disabled={metaDisabled} placeholder={(destination.city || '某地') + '之旅'} value={title}
+        <label>{t('ticket.tripName')}<textarea ref={titleBox} maxLength={24} data-testid="trip-meta-title-input"
+          disabled={metaDisabled} placeholder={destination.city ? t('ticket.defaultTitle', { place: destination.city }) : t('ticket.tripTitlePlaceholder')} value={title}
           onChange={event => setDraft({ ...draft, title: event.target.value })} /></label>
         <div className="tk-members">
           {members.map(person => {
             const self = person.id === me.id;
-            const content = <><TicketAvatar person={person} />{self ? '我' : person.name}</>;
+            const content = <><TicketAvatar person={person} />{self ? t('common.me') : person.name}</>;
             return actions && trip && canRemoveFromTicket(me, trip, person)
               ? <button type="button" key={person.id} className="tk-mm" disabled={busy}
-                  aria-label={self ? '退出旅程' : '移除' + person.name} onClick={() => remove(person)}>
+                  aria-label={self ? t('ticket.leaveTrip') : t('ticket.removePerson', { name: person.name })} onClick={() => remove(person)}>
                   {content}<u>−</u>
                 </button>
               : <div className="tk-mm" key={person.id}>{content}</div>;
           })}
           {added.map(person => isRealMode || editable ? <button type="button" key={person.key} className="tk-mm" disabled={busy}
-            aria-label={'取消添加' + person.name} onClick={() => setSelected(added.filter(p => p !== person))}>
+            aria-label={t('ticket.cancelAddPerson', { name: person.name })} onClick={() => setSelected(added.filter(p => p !== person))}>
             <TicketAvatar person={person} />{person.name}<u>−</u>
           </button> : <div key={person.key} className="tk-mm"><TicketAvatar person={person} />{person.name}</div>)}
-          {canAdd && <button type="button" className="tk-mm" aria-label="添加以前的旅伴" disabled={busy}
-            onClick={() => setDialog('picker')}><span className="tk-av tk-plus">+</span>添加</button>}
+          {canAdd && <button type="button" className="tk-mm" aria-label={t('ticket.addPastCompanions')} disabled={busy}
+            onClick={() => setDialog('picker')}><span className="tk-av tk-plus">+</span>{t('ticket.add')}</button>}
         </div>
       </div>
     </form>
     {dialog === 'picker' && <CompanionPicker onClose={close} onAdd={people => setSelected([...added, ...people])}
       people={pastCompanions(trips, trip ?? { id: createdId ?? '', members: [me], departed: [] }, me)
         .filter(p => (!isRealMode || p.viaTripId) && !added.some(a => a.key === p.key))} />}
-    {dialog === 'leave' && <TicketDialog title={`退出「${title}」？`} confirm="退出" danger onClose={close} onConfirm={leave}>
-      你添加的行程、公开待办和费用会保留，私人备忘会删除。之后要由旅伴重新加你进来。
+    {dialog === 'leave' && <TicketDialog title={t('ticket.leaveTripTitle', { title })} confirm={t('ticket.leave')} danger onClose={close} onConfirm={leave}>
+      {t('ticket.leaveTripBody')}
     </TicketDialog>}
-    {typeof dialog === 'number' && <TicketDialog title="缩短日期？" confirm="继续缩短" onClose={close}
-      onConfirm={() => save(true)}>有 {dialog} 个行程会移到「搁置的计划」。以后把日期延长，它们会自动回来。</TicketDialog>}
+    {typeof dialog === 'number' && <TicketDialog title={t('ticket.shrinkDatesTitle')} confirm={t('ticket.shrinkDatesConfirm')} onClose={close}
+      onConfirm={() => save(true)}>{t('ticket.shrinkDatesBody', { count: dialog })}</TicketDialog>}
   </>;
 }

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react';
 import { Plus, X } from 'lucide-react';
+import { useT } from '../../../i18n';
 import { ticketHint } from '../../../utils/gestureHints';
 import { isRealMode } from '../../../firebase/config';
 import { historyOrder, outsideTapAction, ticketModel, ticketOrder } from '../../../utils/ticket';
@@ -13,25 +14,27 @@ import { TicketForm } from './TicketForm';
 function Secondary({ actions, organizer, onClose }: {
   actions?: TicketActions; organizer: boolean; onClose: () => void;
 }) {
+  const { t } = useT();
   if (!actions) return null;
   const { trip } = actions;
   return <div className="tk-tools">
     {isRealMode && trip.albumUrl && <a href={trip.albumUrl} target="_blank" rel="noopener noreferrer"
-      data-testid="boarding-open-album">{trip.albumLabel || '外链团队云相册'}</a>}
+      data-testid="boarding-open-album">{trip.albumLabel || t('ticket.externalAlbum')}</a>}
     {(!isRealMode || (editable(trip) && (organizer || !trip.albumUrl))) && (
       <button disabled={isRealMode && !organizer}
         data-testid={isRealMode ? 'boarding-edit-album' : 'boarding-open-album'}
         onClick={() => { onClose(); actions.onOpenAlbumNotice(); }}>
-        {!isRealMode ? '外链团队云相册' : organizer ? '设置相册' : '暂未设置相册'}
+        {t(!isRealMode ? 'ticket.externalAlbum' : organizer ? 'ticket.setAlbum' : 'ticket.noAlbumSet')}
       </button>
     )}
-    {!isRealMode && <button data-testid="boarding-role-switch" onClick={actions.onToggleRole}>切换体验身份</button>}
+    {!isRealMode && <button data-testid="boarding-role-switch" onClick={actions.onToggleRole}>{t('ticket.switchDemoRole')}</button>}
   </div>;
 }
 
 type Swipe = { id: number; x: number; y: number; front: boolean; axis?: 'x' | 'y' };
 
 export function TicketStack(props: BoardingProps) {
+  const { t } = useT();
   const { mode, trips, currentMember: me, openingId, actions, onBrowse, onChoose, onClose, onToast, toast } = props;
   const { history, stampId } = mode;
   const { onStampFinish } = props;
@@ -167,9 +170,9 @@ export function TicketStack(props: BoardingProps) {
       await live.onDeleteTrip(front.id);
       setSlid(false);
       if (next && overlay.current?.open) onBrowse(next.id, true);
-      onToast('旅程已删除');
+      onToast(t('ticket.tripDeleted'));
     } catch {
-      onToast('删除未完成，请重试');
+      onToast(t('ticket.deleteFailed'));
     } finally {
       setDeleting(false);
     }
@@ -180,7 +183,7 @@ export function TicketStack(props: BoardingProps) {
     width={layout.w} onHeight={setFormHeight} onFinish={() => { setEditing(null); closeButton.current?.focus(); }} />;
   const hint = ticketHint(n, history, available);
   return <dialog ref={overlay} className={'tk-ui tk-overlay' + (editing ? ' tk-edit' : '')}
-    data-testid="desk-drawer-boarding" aria-label={history ? '历史旅程' : '登机牌'}
+    data-testid="desk-drawer-boarding" aria-label={t(history ? 'header.historyTrips' : 'ticket.boardingPass')}
     onCancel={e => { e.preventDefault(); close(); }}
     onPointerDown={begin} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
     onClickCapture={e => { if (moved.current && e.detail) e.stopPropagation(); }}
@@ -197,8 +200,8 @@ export function TicketStack(props: BoardingProps) {
       e.preventDefault();
       go(e.key === 'ArrowUp' ? 1 : -1);
     }}>
-    <h2>{editing ? editing === 'new' ? '新旅程' : '编辑旅程' : history ? '历史旅程' : ''}</h2>
-    <button type="button" ref={closeButton} className="tk-icon tk-close" aria-label="关闭" onClick={close}><X /></button>
+    <h2>{editing ? t(editing === 'new' ? 'ticket.newTrip' : 'ticket.editTrip') : history ? t('header.historyTrips') : ''}</h2>
+    <button type="button" ref={closeButton} className="tk-icon tk-close" aria-label={t('common.close')} onClick={close}><X /></button>
     <div className="tk-stage" style={{ ...ticketStyle(layout), height: editing ? top + h + 30 : 0 }}>
       {list.map((trip, i) => {
         const depth = (i - index + n) % n;
@@ -222,7 +225,7 @@ export function TicketStack(props: BoardingProps) {
             <TicketCard trip={trip} memberId={me.id} unit={layout.u} controls={controls}
               back={!!depth} stamp={trip.id === stampId} hint={controls && !blocked ? hint : undefined} />
             {depth > 0 && <button type="button" className="tk-hit"
-              aria-label={`切换到旅程：${label.title}`}
+              aria-label={t('ticket.switchToTrip', { title: label.title })}
               onClick={() => go(depth)} />}
           </>}
         </div>;
@@ -235,31 +238,31 @@ export function TicketStack(props: BoardingProps) {
         }}>
         {editing === 'new' ? form : <>
           <TicketPaper />
-          <button type="button" className="tk-hit" aria-label="添加新旅程" onClick={() => setEditing('new')} />
-          <span className="tk-label" style={{ height: n ? layout.ah : '100%' }}><Plus />添加新旅程</span>
+          <button type="button" className="tk-hit" aria-label={t('ticket.addNewTrip')} onClick={() => setEditing('new')} />
+          <span className="tk-label" style={{ height: n ? layout.ah : '100%' }}><Plus />{t('ticket.addNewTrip')}</span>
         </>}
       </div>}
     </div>
     {!editing && <div className="tk-controls" inert={deleting} style={{ top: controlsTop }}>
       {n > 1 && <div className="sr-only">
-        <button type="button" tabIndex={-1} disabled={blocked} onClick={() => go(1)}>上一张</button>
-        <span aria-live="polite" aria-atomic="true">第 {index + 1} 张，共 {n} 张</span>
-        <button type="button" tabIndex={-1} disabled={blocked} onClick={() => go(-1)}>下一张</button>
+        <button type="button" tabIndex={-1} disabled={blocked} onClick={() => go(1)}>{t('ticket.prevCard')}</button>
+        <span aria-live="polite" aria-atomic="true">{t('ticket.cardPosition', { index: index + 1, total: n })}</span>
+        <button type="button" tabIndex={-1} disabled={blocked} onClick={() => go(-1)}>{t('ticket.nextCard')}</button>
       </div>}
-      {loading ? <span>正在读取行程…</span> : !n && history && <span>暂无历史旅程</span>}
+      {loading ? <span>{t('ticket.loadingTrip')}</span> : !n && history && <span>{t('ticket.noHistoryTrips')}</span>}
       <Secondary actions={live} organizer={!!model?.isOrganizer} onClose={() => onChoose(front.id)} />
-      <small>版本 {__BUILD_SHA__}</small>
+      <small>{t('ticket.version', { sha: __BUILD_SHA__ })}</small>
     </div>}
     {toast && <div role="status" className="tk-toast">{toast}</div>}
-    {dialog === 'delete' && live && <TicketDialog title={`删除「${model.title}」？`} danger confirm="删除"
+    {dialog === 'delete' && live && <TicketDialog title={t('ticket.deleteTripTitle', { title: model.title })} danger confirm={t('common.delete')}
       onClose={() => setDialog(undefined)} onConfirm={remove}>
-      所有人的行程、待办、费用和投票都会一起删除，公开链接也会失效。删除后无法恢复。
+      {t('ticket.deleteTripBody')}
     </TicketDialog>}
-    {dialog === 'people' && live && <TicketDialog title={`同行的人 · ${front.members.length}`} cancel="关闭"
+    {dialog === 'people' && live && <TicketDialog title={t('ticket.companionsCount', { count: front.members.length })} cancel={t('common.close')}
       onClose={() => setDialog(undefined)}>
       {front.members.map(person => <div className="tk-row" key={person.id}>
-        <TicketAvatar person={person} /><span>{person.name}{person.id === me.id && '（我）'}</span>
-        {person.role === 'organizer' && <em>发起人</em>}
+        <TicketAvatar person={person} /><span>{person.id === me.id ? t('ticket.memberSelf', { name: person.name }) : person.name}</span>
+        {person.role === 'organizer' && <em>{t('ticket.organizer')}</em>}
       </div>)}
     </TicketDialog>}
   </dialog>;

@@ -37,6 +37,7 @@ function ModalBackdrop({
   onClose: () => void;
   children: React.ReactNode;
 }) {
+  const { t } = useT();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
@@ -61,7 +62,7 @@ function ModalBackdrop({
           <button
             type="button"
             onClick={onClose}
-            aria-label="关闭弹窗"
+            aria-label={t('modal.closeDialog')}
             className="min-h-[40px] min-w-[40px] rounded-xl flex items-center justify-center text-[#6E5D57] hover:bg-[#F5EDE0] hover:text-[#3B2E2A] cursor-pointer"
           >
             <X className="w-5 h-5" />
@@ -77,12 +78,13 @@ function CategoryPicker({ selected, onSelect }: {
   selected: StickerKey;
   onSelect: (category: ItineraryItem['category']) => void;
 }) {
+  const { t } = useT();
   const [page, setPage] = useState(() => categoryPage(selected));
   useEffect(() => { setPage(categoryPage(selected)); }, [selected]);
   const drag = React.useRef<{ id: number; x: number; y: number } | null>(null);
   const swiped = React.useRef(false);
   return (
-    <div role="group" tabIndex={0} aria-label="左右滑动或按左右方向键切换行程类型"
+    <div role="group" tabIndex={0} aria-label={t('modal.categoryPickerHint')}
       aria-keyshortcuts="ArrowLeft ArrowRight" className="touch-pan-y select-none overflow-clip pt-2"
       onKeyDown={event => {
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
@@ -128,7 +130,7 @@ function CategoryPicker({ selected, onSelect }: {
       </div>
       <div className="flex justify-center">
         {categoryPages.map((_, index) => (
-          <button key={index} type="button" aria-label={`行程类型第 ${index + 1} 页`} aria-pressed={index === page}
+          <button key={index} type="button" aria-label={t('modal.categoryPageAria', { n: index + 1 })} aria-pressed={index === page}
             onClick={() => setPage(index)} className="grid size-8 cursor-pointer place-items-center">
             <span className={`size-2 rounded-full ${index === page ? 'bg-espresso' : 'bg-espresso/20'}`} />
           </button>
@@ -148,6 +150,7 @@ export function CurrencyPicker(props: {
 }
 
 function LocalizedCurrencyPicker({ trip, currency, onSelect }: React.ComponentProps<typeof CurrencyPicker>) {
+  const { t } = useT();
   const popup = React.useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState<string | null>(null);
   const recentKey = 'friplan_recent_currencies:' + trip.id;
@@ -175,14 +178,14 @@ function LocalizedCurrencyPicker({ trip, currency, onSelect }: React.ComponentPr
   }
 
   return <>
-    <button type="button" id="item-currency" aria-haspopup="dialog" aria-label={'选择货币 ' + currency}
+    <button type="button" id="item-currency" aria-haspopup="dialog" aria-label={t('modal.selectCurrencyWithCode', { currency })}
       onClick={() => { setQuery(''); popup.current?.showModal(); }}
       className="flex min-h-11 cursor-pointer items-center">
       <span className="flex items-center gap-1 rounded-full border border-black/25 px-3 py-1 font-semibold">
         {currency}<ChevronDown size={15} />
       </span>
     </button>
-    <dialog ref={popup} aria-label="选择货币" onClose={() => setQuery(null)}
+    <dialog ref={popup} aria-label={t('modal.selectCurrency')} onClose={() => setQuery(null)}
       onKeyDown={e => {
         if (e.key === 'Escape' && !e.nativeEvent.isComposing) {
           e.preventDefault();
@@ -195,13 +198,13 @@ function LocalizedCurrencyPicker({ trip, currency, onSelect }: React.ComponentPr
       <div className="p-3">
         <label className="flex items-center gap-1 rounded-lg border border-black/25 bg-white px-2 focus-within:border-espresso">
           <Search size={17} className="shrink-0 text-neutral-500" />
-          <input type="search" aria-label="搜索货币" placeholder="搜索货币：日本 / Japan / JPY"
+          <input type="search" aria-label={t('modal.searchCurrency')} placeholder={t('modal.searchCurrencyPlaceholder')}
             className="min-h-11 min-w-0 flex-1 bg-white placeholder:text-sm" value={query ?? ''}
             onChange={e => setQuery(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }} />
         </label>
         <div key={query} className="mt-1 max-h-[min(35dvh,13.75rem)] divide-y divide-black/10 overflow-y-auto overscroll-contain">
-          {matches.length === 0 && <p className="p-3">未找到货币</p>}
+          {matches.length === 0 && <p className="p-3">{t('modal.currencyNotFound')}</p>}
           {matches.map(({ code, name, zh }) => (
             <button key={code} type="button" aria-pressed={code === currency} onClick={() => select(code)}
               className="flex min-h-11 w-full cursor-pointer items-center bg-[var(--paper,#FCF8EE)] px-1 text-left hover:bg-[#efece2] aria-pressed:bg-[#efece2]">
@@ -255,11 +258,12 @@ export function AddOrEditItemModal({
     lng: number;
   }) => void;
 }) {
+  const { t } = useT();
   const { destination } = trip;
   const openingDay = restoreGroup ? restoreDay(initialItem?.day ?? 1, trip.daysCount) : initialItem?.day ?? initialDay;
   const daysCount = Math.max(trip.daysCount, openingDay);
   const firstStop = trip.items.find(item => !item.cancelled);
-  const adder = initialItem && !restoreGroup ? stopAdder(trip, initialItem) : { member: currentMember, name: '我' };
+  const adder = initialItem && !restoreGroup ? stopAdder(trip, initialItem) : { member: currentMember, name: t('common.me') };
   const dialog = React.useRef<HTMLDialogElement>(null);
   const [title, setTitle] = useState(initialItem?.title ?? initialPlace?.name ?? '');
   const [selectedDay, setDay] = useState(openingDay);
@@ -318,7 +322,7 @@ export function AddOrEditItemModal({
   const [error, setError] = useState('');
 
   if (picking) return (
-    <ModalBackdrop title="点击地图选择落点" onClose={() => setPicking(false)}>
+    <ModalBackdrop title={t('modal.pickOnMapTitle')} onClose={() => setPicking(false)}>
       <LocationPicker point={{ lat, lng }} zoom={pinPlaced ? 16 : center?.zoom ?? (firstStop ? 13 : 1)}
         onPick={point => {
           setLat(point.lat);
@@ -338,12 +342,12 @@ export function AddOrEditItemModal({
     event.preventDefault();
     const submitMode = (event.nativeEvent as SubmitEvent).submitter?.getAttribute('value') ?? 'direct';
     if (!title.trim() || !location.trim()) {
-      setError('请搜索地点或在地图上选择');
+      setError(t('modal.locationRequired'));
       return;
     }
     const minor = parseAmountInput(costAmount, currency);
     if (minor === null) {
-      setError(`请输入非负金额，该货币最多 ${currencyDecimals(currency)} 位小数`);
+      setError(t('receipt.invalidAmount', { decimals: currencyDecimals(currency) }));
       return;
     }
 
@@ -376,37 +380,37 @@ export function AddOrEditItemModal({
   };
 
   const actions = mode === 'edit' ? ['direct'] : ['direct', 'poll'];
-  const heading = `${mode === 'edit' ? '编辑行程' : '新增行程'} · DAY ${day}`;
+  const heading = t(mode === 'edit' ? 'modal.editStopHeading' : 'modal.addStopHeading', { day });
   const field = 'block min-h-11 w-full min-w-0';
   return (
     <dialog ref={dialog} aria-label={heading} onCancel={e => { if (e.target === e.currentTarget) onClose(); }}
       onClick={event => { if (event.target === event.currentTarget) onClose(); }}
       className="planner-notebook fixed inset-0 m-auto h-[94dvh] max-h-none w-[calc(100%-1rem)] max-w-lg overflow-visible backdrop:bg-black/35 sm:h-[90dvh]">
       <form onSubmit={handleSubmit} className="flex h-full flex-col">
-        <NotebookPageHeader title={heading} closeLabel="关闭弹窗"
+        <NotebookPageHeader title={heading} closeLabel={t('modal.closeDialog')}
           onBack={() => { onClose(); onBackToPlanner?.(openingDay); }}
           onClose={() => { onClose(); onCloseNotebook(); }} />
         <div className="planner-fields flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain gap-2 pl-5 pr-3 sm:px-7">
           <div className="flex items-center gap-3">
-            <select aria-label="天数" id="item-day" value={day} onChange={e => setDay(Number(e.target.value))}
+            <select aria-label={t('modal.day')} id="item-day" value={day} onChange={e => setDay(Number(e.target.value))}
               className="h-11 cursor-pointer text-sm font-medium">
               {Array.from({ length: daysCount }, (_, i) =>
                 <option key={i} value={i + 1}>Day {i + 1}</option>)}
             </select>
             <label className="group relative flex min-w-0 flex-1 items-center gap-3">
               <AlarmClock size={22} className="shrink-0" strokeWidth={1.6} />
-              <input type="time" aria-label="选择时间" id="item-time" value={time} onChange={e => setTime(e.target.value)}
+              <input type="time" aria-label={t('modal.selectTime')} id="item-time" value={time} onChange={e => setTime(e.target.value)}
                 className={field + ' border-b border-black/20 focus:border-espresso outline-none' + (time ? '' : ' text-transparent focus:text-espresso')} />
-              {!time && <span className="pointer-events-none absolute left-9 text-neutral-500 group-focus-within:hidden">选择时间</span>}
+              {!time && <span className="pointer-events-none absolute left-9 text-neutral-500 group-focus-within:hidden">{t('modal.selectTime')}</span>}
             </label>
           </div>
           {restoreGroup ? <>
             <label className="flex items-center gap-2">
               <MapPin size={23} className="shrink-0" />
-              <input aria-label="地点" readOnly value={location} className={field} />
-              <span className="shrink-0 text-sm text-neutral-600">地点已锁定</span>
+              <input aria-label={t('modal.location')} readOnly value={location} className={field} />
+              <span className="shrink-0 text-sm text-neutral-600">{t('modal.locationLocked')}</span>
             </label>
-            <input aria-label="计划名称" placeholder="计划名称" required value={title} onChange={e => setTitle(e.target.value)}
+            <input aria-label={t('modal.planName')} placeholder={t('modal.planName')} required value={title} onChange={e => setTitle(e.target.value)}
               className={field + ' border-b border-black/20'} />
           </> : <div className="flex items-start gap-2">
             <MapPin size={23} strokeWidth={1.6} className="mt-2.5 shrink-0" />
@@ -423,7 +427,7 @@ export function AddOrEditItemModal({
                 fillPlace(place);
               }} />
             </div>
-            <button type="button" aria-label="在地图上选择" title="在地图上选择" onClick={() => setPicking(true)}
+            <button type="button" aria-label={t('modal.pickOnMap')} title={t('modal.pickOnMap')} onClick={() => setPicking(true)}
               className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl border border-espresso/30 hover:bg-black/5">
               <MapPin size={22} strokeWidth={1.6} />
             </button>
@@ -431,32 +435,32 @@ export function AddOrEditItemModal({
           <CategoryPicker selected={selectedKey}
             onSelect={value => { manualCategory.current = true; setCategory(value); }} />
           <p className="flex items-center gap-2 [overflow-wrap:anywhere]">
-            <span className="shrink-0 text-neutral-600">添加人：</span>{adder.name}
+            <span className="shrink-0 text-neutral-600">{t('modal.addedByLabel')}</span>{adder.name}
             <Avatar member={adder.member} name={adder.member?.name || adder.name} />
           </p>
-          <textarea aria-label="备注与攻略链接" id="item-desc" rows={3} className="planner-ruled-lines block w-full resize-none border-0 leading-8 shadow-none outline-none"
-            value={description} onChange={e => setDescription(e.target.value)} placeholder="写备注…" />
+          <textarea aria-label={t('modal.notesAndLinks')} id="item-desc" rows={3} className="planner-ruled-lines block w-full resize-none border-0 leading-8 shadow-none outline-none"
+            value={description} onChange={e => setDescription(e.target.value)} placeholder={t('modal.notesPlaceholder')} />
           <div className="grid grid-cols-[minmax(0,3fr)_auto_minmax(0,5fr)] items-center gap-3">
-            <input type="text" inputMode="decimal" aria-label="金额" placeholder="金额"
+            <input type="text" inputMode="decimal" aria-label={t('receipt.amount')} placeholder={t('receipt.amount')}
               value={costAmount} onChange={e => setCostAmount(sanitizeAmountInput(e.target.value, currency))}
               className={field + ' border-b border-black/20 focus:border-espresso outline-none'} />
             <CurrencyPicker trip={trip} currency={currency} onSelect={code => {
               setCurrency(code);
               setCostAmount(value => sanitizeAmountInput(value, code));
             }} />
-            <input aria-label="项目" placeholder="项目" maxLength={40} value={costName}
+            <input aria-label={t('modal.costItem')} placeholder={t('modal.costItem')} maxLength={40} value={costName}
               onChange={e => setCostName(e.target.value)}
               className={field + ' border-b border-black/20 focus:border-espresso outline-none'} />
           </div>
           {restoreGroup !== 'voteFailed' && (restoreGroup || !initialItem?.fromPollId) && (
             <div className="flex items-center gap-3">
               <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-2">
-                待确认
+                {t('stop.pendingConfirm')}
                 <input type="checkbox" role="switch" checked={!confirmed} className="peer sr-only"
                   onChange={e => { setConfirmed(!e.target.checked); if (!e.target.checked) setPendingNote(''); }} />
                 <span className="w-11 rounded-full bg-neutral-300 p-0.5 after:block after:size-5 after:rounded-full after:bg-white peer-checked:bg-[#77A990] peer-checked:after:translate-x-5 peer-focus-visible:ring-2" />
               </label>
-              {!confirmed && <input aria-label="要确认什么?" placeholder="要确认什么?" maxLength={120}
+              {!confirmed && <input aria-label={t('modal.pendingNote')} placeholder={t('modal.pendingNote')} maxLength={120}
                 className={field + ' border-b border-black/20 focus:border-espresso outline-none'} value={pendingNote} onChange={e => setPendingNote(e.target.value)} />}
             </div>
           )}
@@ -464,14 +468,14 @@ export function AddOrEditItemModal({
         </div>
         <footer className="shrink-0 px-6 pt-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-8">
           {error && <p role="alert" className="mb-2 text-sm text-red-800">{error}</p>}
-          {restoreGroup === 'voteFailed' && <p className="mb-2 text-sm">重新发起 24 小时投票，只有投票通过后，计划才会回到行程。</p>}
-          {!confirmed && mode === 'add' && <p className="mb-2 text-xs text-neutral-600">待确认仅适用于直接加入行程</p>}
+          {restoreGroup === 'voteFailed' && <p className="mb-2 text-sm">{t('modal.reopenVoteHint')}</p>}
+          {!confirmed && mode === 'add' && <p className="mb-2 text-xs text-neutral-600">{t('modal.pendingDirectOnly')}</p>}
           <div className="flex gap-3 font-semibold">
             {actions.map(action => (
               <button key={action} type="submit" value={action}
                 className={`min-h-12 flex-1 cursor-pointer rounded-xl border border-espresso ${action === 'poll'
                   ? 'order-last' : 'bg-espresso text-white'}`}>
-                {restoreGroup ? restoreLabel(restoreGroup) : mode === 'edit' ? '保存' : action === 'poll' ? '24 小时投票' : '加入行程'}
+                {restoreGroup ? restoreLabel(restoreGroup) : mode === 'edit' ? t('common.save') : action === 'poll' ? t('modal.vote24h') : t('modal.addToTrip')}
               </button>
             ))}
           </div>
@@ -490,17 +494,18 @@ export function AlbumNoticeModal({
   onClose: () => void;
   onSave?: (url: string, label: string) => Promise<void>;
 }) {
+  const { t } = useT();
   const [url, setUrl] = useState(trip.albumUrl);
   const [label, setLabel] = useState(trip.albumLabel);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   if (onSave) return (
-    <ModalBackdrop title="设置团队云相册" onClose={onClose}>
+    <ModalBackdrop title={t('modal.albumSettingsTitle')} onClose={onClose}>
       <form className="space-y-4 text-sm" onSubmit={async event => {
         event.preventDefault();
         const link = url.trim();
         if (link && !isAlbumUrl(link)) {
-          setError('请输入以 http:// 或 https:// 开头的有效链接');
+          setError(t('modal.albumInvalidUrl'));
           return;
         }
         setSaving(true);
@@ -510,27 +515,27 @@ export function AlbumNoticeModal({
           onClose();
         } catch {
           setSaving(false);
-          setError('保存失败，请稍后重试');
+          setError(t('modal.saveRetryLater'));
         }
       }}>
-        <label className="block">相册链接（留空可移除）
+        <label className="block">{t('modal.albumUrlLabel')}
           <input className="mt-1 w-full rounded-xl border p-3" inputMode="url" placeholder="https://"
             maxLength={500} value={url} onChange={event => setUrl(event.target.value)} />
         </label>
-        <label className="block">相册名称（选填）
+        <label className="block">{t('modal.albumNameLabel')}
           <input className="mt-1 w-full rounded-xl border p-3" maxLength={500}
             value={label} onChange={event => setLabel(event.target.value)} />
         </label>
         {error && <p role="alert" className="text-red-700">{error}</p>}
         <button type="submit" disabled={saving} className="w-full rounded-xl bg-[#C85A32] p-3 text-white">
-          {saving ? '保存中…' : '保存相册'}
+          {saving ? t('modal.saving') : t('modal.saveAlbum')}
         </button>
       </form>
     </ModalBackdrop>
   );
   if (!isAlbumUrl(trip.albumUrl)) return null;
   return (
-    <ModalBackdrop title="跳转外部网盘 / 共享相册" onClose={onClose}>
+    <ModalBackdrop title={t('modal.albumExternalTitle')} onClose={onClose}>
       <div className="space-y-4">
         <div className="rounded-2xl bg-[#FAF5EB] border border-dashed border-[#D98A3C]/45 p-4 space-y-2">
           <p className="text-xs font-semibold text-[#C85A32] inline-flex items-center gap-1.5">
@@ -541,7 +546,7 @@ export function AlbumNoticeModal({
             {trip.albumUrl}
           </p>
           <p className="text-xs text-[#4A3B36] leading-relaxed">
-            为保持手账轻量与离线秒开，Friplan 不提供应用内照片/视频上传与托管，请直接跳转至团队熟悉的网盘或云相册查看原图与视频。
+            {t('modal.albumNoticeBody')}
           </p>
         </div>
 
@@ -553,11 +558,11 @@ export function AlbumNoticeModal({
             onClick={onClose}
             className="sticker-btn flex-1 min-h-[44px] px-4 py-2 rounded-2xl bg-[#C85A32] text-[#FFFDF8] hover:bg-[#B44D28] inline-flex items-center justify-center gap-1.5 text-sm font-semibold"
           >
-            <span>继续前往外部相册</span>
+            <span>{t('modal.albumContinue')}</span>
             <ExternalLink className="w-4 h-4" />
           </a>
           <StickerButton variant="neutral" size="md" onClick={onClose}>
-            留在本页
+            {t('modal.stayHere')}
           </StickerButton>
         </div>
       </div>
@@ -574,16 +579,17 @@ export function LockConfirmModal({
   onClose: () => void;
   onConfirm: () => void;
 }) {
+  const { t } = useT();
   return (
-    <ModalBackdrop title="结束旅程?" onClose={onClose}>
+    <ModalBackdrop title={t('modal.endTripTitle')} onClose={onClose}>
       <div className="space-y-4">
         <div className="rounded-2xl bg-[#FAF5EB] border border-[#8F3524]/25 p-4 text-sm text-[#3B2E2A] leading-relaxed space-y-2">
           <p className="font-semibold flex items-center gap-1.5 text-[#8F3524]">
             <Lock className="w-4 h-4" />
-            即将结束「{tripTitle}」
+            {t('modal.endTripHeading', { title: tripTitle })}
           </p>
           <p className="text-xs text-[#6E5D57]">
-            结束后旅程变成历史记录，所有人只能查看，不能重新打开。
+            {t('modal.endTripBody')}
           </p>
         </div>
 
@@ -594,10 +600,10 @@ export function LockConfirmModal({
             className="flex-1"
             onClick={onConfirm}
           >
-            确认结束
+            {t('modal.confirmEndTrip')}
           </StickerButton>
           <StickerButton variant="neutral" size="md" onClick={onClose}>
-            取消
+            {t('common.cancel')}
           </StickerButton>
         </div>
       </div>

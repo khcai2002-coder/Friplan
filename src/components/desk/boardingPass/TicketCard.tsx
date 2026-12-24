@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { Ellipsis, Pencil, Trash2 } from 'lucide-react';
+import { useT } from '../../../i18n';
 import { ticketImages } from '../../../assets/ticketImages';
 import type { Member, Trip } from '../../../types/trip';
 import { canAddCompanion, canDeleteFromTicket, ticketMember, ticketModel } from '../../../utils/ticket';
@@ -45,6 +46,7 @@ type Controls = {
 export function TicketCard({ trip, memberId, unit, back, stamp, controls, hint }: {
   trip: Trip; memberId: string; unit: number; back?: boolean; stamp?: boolean; controls?: Controls; hint?: string;
 }) {
+  const { t } = useT();
   const model = ticketModel(trip, memberId);
   const { country, city, title, organizer, avatars, more } = model;
   const actions = controls && ticketActions(trip, memberId);
@@ -75,13 +77,13 @@ export function TicketCard({ trip, memberId, unit, back, stamp, controls, hint }
       {avatars.map(person => <TicketAvatar key={person.id} person={person} />)}
       {more > 0 && <span className="tk-av tk-count">+{more}</span>}
     </span>
-    <span className="tk-org">发起人 {organizer?.name}</span>
+    <span className="tk-org">{t('ticket.organizerName', { name: organizer?.name ?? '' })}</span>
   </>;
   return <>
     {controls && actions && actions.width > 0 && (
       <div className="tk-acts" inert={!controls.open} style={{ visibility: controls.x ? 'visible' : 'hidden' }}>
-        {actions.edit && <button type="button" data-testid="boarding-edit-toggle" onClick={controls.edit}><Pencil />编辑</button>}
-        {actions.del && <button type="button" className="tk-red" onClick={controls.remove}><Trash2 />删除</button>}
+        {actions.edit && <button type="button" data-testid="boarding-edit-toggle" onClick={controls.edit}><Pencil />{t('common.edit')}</button>}
+        {actions.del && <button type="button" className="tk-red" onClick={controls.remove}><Trash2 />{t('common.delete')}</button>}
       </div>
     )}
     <span className="tk-card" inert={back} style={{ transform: controls?.x ? `translateX(${controls.x}px)` : undefined }}
@@ -90,31 +92,31 @@ export function TicketCard({ trip, memberId, unit, back, stamp, controls, hint }
       }}>
       <TicketPaper />
       {controls && !controls.open && <button type="button" className="tk-hit"
-        aria-label={`进入旅程：${title}`} onClick={controls.choose} />}
+        aria-label={t('ticket.enterTrip', { title })} onClick={controls.choose} />}
       <span className="tk-main">
         <span className="tk-head" ref={head}><b>{country}</b><span>{city}</span></span>
         {controls && actions && actions.width > 0 && <button type="button" className="tk-icon tk-more"
-          aria-expanded={controls.open} aria-label={actions.edit ? actions.del ? '更多：编辑或删除' : '更多：编辑' : '更多：删除'}
+          aria-expanded={controls.open} aria-label={t(actions.edit ? actions.del ? 'ticket.moreEditOrDelete' : 'ticket.moreEdit' : 'ticket.moreDelete')}
           onClick={controls.toggle}><span><Ellipsis size={20} /></span></button>}
         <span className="tk-dates tk-fade">
-          <span><b>{model.dateStart}</b>出发</span>
+          <span><b>{model.dateStart}</b>{t('ticket.departure')}</span>
           <span><span className="tk-fly"><svg aria-hidden viewBox="0 0 24 24">
             <path d="M22 12c0-.9-.8-1.5-1.7-1.5H15L10 2H7.8l2.5 8.5H5.5L3.7 8H2l1.2 4L2 16h1.7l1.8-2.5h4.8L7.8 22H10l5-8.5h5.3c.9 0 1.7-.6 1.7-1.5z" />
-          </svg></span>{model.days} 天</span>
-          <span><b>{model.dateEnd}</b>返回</span>
+          </svg></span>{t('ticket.daysCount', { days: model.days })}</span>
+          <span><b>{model.dateEnd}</b>{t('ticket.return')}</span>
         </span>
         {hint && <span className="desk-gesture-hint">{hint}</span>}
       </span>
       <span className="tk-stub tk-fade">
         <span className="tk-ttl">{title}</span>
-        {controls ? <button type="button" className="tk-ppl" aria-label={`查看全部 ${trip.members.length} 位同行的人`}
+        {controls ? <button type="button" className="tk-ppl" aria-label={t('ticket.viewAllCompanions', { count: trip.members.length })}
           onClick={controls.people}>{people}</button> : <span className="tk-ppl">{people}</span>}
         <svg aria-hidden className="tk-bar" viewBox="0 0 100 40" preserveAspectRatio="none">
           {generateBarcodeBars(trip.id + country, 100).map(bar =>
             <rect key={bar.x} x={bar.x} width={bar.width} height="40" />)}
         </svg>
       </span>
-      {model.done && <span className={'tk-stamp tk-fade' + (stamp ? ' tk-new' : '')}>已完成</span>}
+      {model.done && <span className={'tk-stamp tk-fade' + (stamp ? ' tk-new' : '')}>{t('ticket.completed')}</span>}
     </span>
   </>;
 }
