@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { X } from 'lucide-react';
+import { useT } from '../../i18n';
 import { useAuth } from '../../firebase/AuthProvider';
 import type { AccountChange } from '../../firebase/account';
 
@@ -16,6 +17,7 @@ function PasswordField({ name, label }: { name: string; label: string }) {
 }
 
 export function AccountDialog({ name, onClose }: { name: string; onClose: () => void }) {
+  const { t } = useT();
   const dialog = useRef<HTMLDialogElement>(null);
   const { user, busy, saveAccount } = useAuth();
   const [status, setStatus] = useState<{ kind: AccountChange['kind']; message: string }>();
@@ -42,13 +44,13 @@ export function AccountDialog({ name, onClose }: { name: string; onClose: () => 
         change = { kind, currentPassword, newEmail: value('email') };
       } else {
         const password = value('password');
-        if (Array.from(password).length < 8) return report('新密码至少需要 8 个字符。');
-        if (password !== value('repeat')) return report('两次输入的密码不一致。');
+        if (Array.from(password).length < 8) return report(t('account.passwordMinLength'));
+        if (password !== value('repeat')) return report(t('account.passwordMismatch'));
         change = { kind, currentPassword, password };
       }
       form.reset();
     }
-    report('正在保存…');
+    report(t('account.saving'));
     report(await saveAccount(change));
   }
 
@@ -76,33 +78,33 @@ export function AccountDialog({ name, onClose }: { name: string; onClose: () => 
       }}>
       <div className="px-4">
         <div className="flex items-center justify-between py-2">
-          <h2 id="account-title" className="text-lg font-bold">帐号设置</h2>
-          <button type="button" className="grid size-11 place-items-center" aria-label="关闭" onClick={onClose}>
+          <h2 id="account-title" className="text-lg font-bold">{t('account.title')}</h2>
+          <button type="button" className="grid size-11 place-items-center" aria-label={t('common.close')} onClick={onClose}>
             <X size={20} />
           </button>
         </div>
         <form className={section} onSubmit={event => save(event, 'name')}>
-          <label className="block">显示名称（1 至 20 个字符）
+          <label className="block">{t('account.displayNameLabel')}
             <input className={input} name="displayName" autoComplete="nickname" defaultValue={name} required />
           </label>
-          <p className="text-espresso-muted">保存后会同步到你加入的所有行程。</p>
-          {actions('name', '保存名称')}
+          <p className="text-espresso-muted">{t('account.displayNameHint')}</p>
+          {actions('name', t('account.saveName'))}
         </form>
         {user?.capabilities.canChangeEmail ? <>
           <form className={section} onSubmit={event => save(event, 'email')}>
-            <label className="block">新邮箱
+            <label className="block">{t('account.newEmail')}
               <input className={input} type="email" name="email" autoComplete="email" required />
             </label>
-            <PasswordField name="currentPassword" label="当前密码" />
-            {actions('email', '发送验证邮件')}
+            <PasswordField name="currentPassword" label={t('account.currentPassword')} />
+            {actions('email', t('account.sendVerifyEmail'))}
           </form>
           <form className={section} onSubmit={event => save(event, 'password')}>
-            <PasswordField name="currentPassword" label="当前密码" />
-            <PasswordField name="password" label="新密码（至少 8 个字符）" />
-            <PasswordField name="repeat" label="再次输入新密码" />
-            {actions('password', '修改密码')}
+            <PasswordField name="currentPassword" label={t('account.currentPassword')} />
+            <PasswordField name="password" label={t('account.newPasswordLabel')} />
+            <PasswordField name="repeat" label={t('account.repeatPasswordLabel')} />
+            {actions('password', t('account.changePassword'))}
           </form>
-        </> : <p className={section}>邮箱和密码由 Google 帐号管理</p>}
+        </> : <p className={section}>{t('account.googleManaged')}</p>}
       </div>
     </dialog>
   );

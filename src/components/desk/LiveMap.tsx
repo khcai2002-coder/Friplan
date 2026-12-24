@@ -231,6 +231,7 @@ export function LiveMap({
   trip, memberId, mapDayFilter, onChangeMapDayFilter, selectedItemId, onSelectItem,
   onDeleteItem, onSetDayPrimaryItem, onEditItem, onCancelProposal, onOpenMemo, searchPreview, onSelectSearchPlace, availableDays, variant,
 }: LiveMapProps) {
+  const { t } = useT();
   const { container, engine, diagram } = usePaperMap(true);
   const note = useRef<HTMLDivElement>(null);
   const map = engine?.map;
@@ -328,7 +329,7 @@ export function LiveMap({
   }, [pins, selected]);
 
   return (
-    <section aria-label="行程地图" className="relative w-full h-full overflow-hidden bg-[#f3e9d2] text-[#49382c]">
+    <section aria-label={t('map.ariaLabel')} className="relative w-full h-full overflow-hidden bg-[#f3e9d2] text-[#49382c]">
       <div ref={container} inert={diagram} className="live-map desk-map isolate w-full h-full"
         style={{ visibility: diagram ? 'hidden' : undefined }} />
       {diagram && <RouteDiagram stops={displayed} selected={selected} desktop={desktop} onPick={stop => {
@@ -339,10 +340,14 @@ export function LiveMap({
         const poll = 'proposerId' in item;
         const tentative = poll || item.confirmed === false;
         const active = selected?.id === item.id;
-        const label = poll ? '投票中' : overview ? '进入' : item.time;
+        const pinAria = poll
+          ? t('map.pinPollAria', { day: item.day, title: item.title })
+          : overview
+            ? t(tentative ? 'map.pinEnterTentativeAria' : 'map.pinEnterAria', { day: item.day, title: item.title })
+            : t(tentative ? 'map.pinStopTentativeAria' : 'map.pinStopAria', { time: item.time, day: item.day, title: item.title });
         return createPortal(
           <button type="button" title={item.title} aria-pressed={active}
-            aria-label={`${label} Day ${item.day} · ${item.title}${tentative ? ' 待定' : ''}`}
+            aria-label={pinAria}
             data-testid={`map-marker-${idx + 1}`} data-day={item.day}
             onClick={() => {
               if (poll) onOpenMemo({ kind: 'poll', id: item.id });
@@ -352,7 +357,7 @@ export function LiveMap({
             className={`map-sticker-pin relative pointer-events-auto grid place-items-center cursor-pointer ${!poll && tentative ? 'map-sticker-pin--pending' : ''}`}>
             <CategorySticker category={item.category} />
             <span className="absolute -bottom-1 -left-1 rounded-full px-1.5 bg-[#624435] text-white text-[16px] leading-5 font-bold">
-              {poll ? '投票' : overview ? 'D' + item.day : `D${item.day}·${idx + 1}`}
+              {poll ? t('vote.title') : overview ? 'D' + item.day : `D${item.day}·${idx + 1}`}
             </span>
           </button>, element, item.id);
       })}
@@ -360,28 +365,28 @@ export function LiveMap({
       <div hidden={!!searchPreview} className="absolute top-3 left-1/2 -translate-x-1/2 flex justify-center gap-2 w-[calc(100%-8rem)] max-w-[424px] z-10">
         <label className="relative grid place-content-center text-center shrink-0 size-11 rounded-xl bg-[#fffaf0] shadow-md text-xs font-bold text-terracotta-dark focus-within:ring-2">
           <CalendarDays aria-hidden className="mx-auto" size={17} />
-          {overview ? '全部' : `D${mapDayFilter}`}
-          <select aria-label="选择地图天数" value={mapDayFilter} className="absolute inset-0 size-full cursor-pointer opacity-0"
+          {overview ? t('common.all') : `D${mapDayFilter}`}
+          <select aria-label={t('map.selectDay')} value={mapDayFilter} className="absolute inset-0 size-full cursor-pointer opacity-0"
             onChange={event => onChangeMapDayFilter(event.target.value === 'all' ? 'all' : Number(event.target.value))}>
-            <option value="all">全部</option>
+            <option value="all">{t('common.all')}</option>
             {availableDays.map(day => <option key={day} value={day}>Day {day}</option>)}
           </select>
         </label>
         {map && onSelectSearchPlace && <MapSearch key={trip.id} onPick={onSelectSearchPlace} />}
       </div>
       <div hidden={diagram} className="absolute bottom-14 lg:bottom-10 left-1/2 -translate-x-1/2 flex bg-[#fffaf0] rounded-xl shadow-md divide-x divide-[#49382c]/20 [&>button]:grid [&>button]:place-items-center [&>button]:size-11 [&>button]:cursor-pointer">
-        <button type="button" aria-label="放大地图" data-testid="map-zoom-in" onClick={() => map?.zoomIn()}><Plus size={19} /></button>
-        <button type="button" aria-label="缩小地图" data-testid="map-zoom-out" onClick={() => map?.zoomOut()}><Minus size={19} /></button>
-        <button type="button" aria-label="重置地图并显示全部地点" data-testid="map-zoom-reset"
+        <button type="button" aria-label={t('map.zoomIn')} data-testid="map-zoom-in" onClick={() => map?.zoomIn()}><Plus size={19} /></button>
+        <button type="button" aria-label={t('map.zoomOut')} data-testid="map-zoom-out" onClick={() => map?.zoomOut()}><Minus size={19} /></button>
+        <button type="button" aria-label={t('map.zoomReset')} data-testid="map-zoom-reset"
           onClick={() => { onSelectItem(null); if (map) fitStops(map, overview ? stops : focus, desktop, preset); }}><RotateCcw size={17} /></button>
         {!desktop && isRealMode && !overview && !selected && !searchPreview && stops.length > 0 && (
-          <a className="grid size-11 place-items-center" aria-label="打开 Google 地图"
+          <a className="grid size-11 place-items-center" aria-label={t('map.openGoogleMaps')}
             href={buildGoogleMapsDirectionsUrl(stops, trip.destination)}
             target="_blank" rel="noopener noreferrer"><ExternalLink size={18} /></a>
         )}
       </div>
       {selected && (
-        <div key={selected.id + diagram} ref={diagram ? null : note} role="dialog" aria-label={selected.title + ' 地点详情便签'}
+        <div key={selected.id + diagram} ref={diagram ? null : note} role="dialog" aria-label={t('map.stopDetailsAria', { title: selected.title })}
           style={diagram ? { left: '50%', top: 'calc(100% - 110px)', maxHeight: 'calc(100% - 220px)' } : undefined}
           className="absolute z-1 -translate-x-1/2 -translate-y-full box-border flex min-w-0 flex-col w-[calc(100%-24px)] max-w-[344px] rounded-xl shadow-xl bg-[#fffaf0] text-xs border-b-2 border-terracotta-dark">
           <span aria-hidden className="absolute top-full left-1/2 -translate-x-1/2 border-x-[11px] border-x-transparent border-t-[16px] border-t-terracotta-dark" />
@@ -391,14 +396,14 @@ export function LiveMap({
               onDeleteItem={onDeleteItem} onEditItem={onEditItem} onCancelProposal={onCancelProposal} />
           </div>
           <div className="mx-3 flex min-w-0 shrink-0 gap-2 items-center font-bold border-t border-dashed border-espresso/30">
-            <button className="grid size-11 shrink-0 place-items-center cursor-pointer" aria-label="关闭地点详情便签" onClick={() => onSelectItem(null)}><X size={18} /></button>
+            <button className="grid size-11 shrink-0 place-items-center cursor-pointer" aria-label={t('map.closeStopDetails')} onClick={() => onSelectItem(null)}><X size={18} /></button>
             <a className="inline-flex min-h-11 min-w-11 items-center gap-1 ml-auto text-[#983f2a]" target="_blank" rel="noopener noreferrer"
-              href={`https://www.google.com/maps/search/?api=1&query=${selected.lat},${selected.lng}`}>打开 Google 地图 <ExternalLink size={13} /></a>
+              href={`https://www.google.com/maps/search/?api=1&query=${selected.lat},${selected.lng}`}>{t('map.openGoogleMaps')} <ExternalLink size={13} /></a>
           </div>
         </div>
       )}
       {desktop && !diagram && !selected && <a className="absolute bottom-10 left-[calc(50%+80px)] rounded-full bg-[#fffaf0] shadow-md px-4 py-3 text-sm"
-        href={buildGoogleMapsDirectionsUrl(stops, trip.destination, isRealMode)} target="_blank" rel="noopener noreferrer">Google 地图路线</a>}
+        href={buildGoogleMapsDirectionsUrl(stops, trip.destination, isRealMode)} target="_blank" rel="noopener noreferrer">{t('map.googleMapsRoute')}</a>}
     </section>
   );
 }
@@ -407,6 +412,7 @@ export function MapSearch({ onPick, field }: {
   onPick: (place: Place) => void;
   field?: { value: string; onChange: (value: string) => void };
 }) {
+  const { t } = useT();
   const [client, setClient] = useState<ReturnType<typeof createSearchClient>>();
   const [mapQuery, setMapQuery] = useState('');
   const query = field?.value ?? mapQuery;
@@ -431,10 +437,10 @@ export function MapSearch({ onPick, field }: {
   function submit() {
     if (!client) return;
     setResults([]);
-    setMessage('搜索中…');
+    setMessage(t('map.searching'));
     client.submit(query, places => {
       setResults(places);
-      setMessage(places.length ? '' : query.trim() ? '暂无结果，请稍后重试' : '请输入地点名称');
+      setMessage(places.length ? '' : query.trim() ? t('map.noSearchResults') : t('map.enterPlaceName'));
     });
   }
   return (
@@ -442,8 +448,8 @@ export function MapSearch({ onPick, field }: {
       onBlur={e => { if (!e.currentTarget.contains(e.relatedTarget)) clear(); }}
       onKeyDown={e => { if (e.key === 'Escape' && !e.nativeEvent.isComposing) clear(); }}>
       <div className={field ? 'flex min-h-11 border-b border-black/20 focus-within:border-neutral-900' : 'contents'}>
-        <input id={field ? 'item-location' : undefined} aria-label={field ? '搜索地点' : '搜索地图地点'}
-          placeholder="搜索地点" value={query} enterKeyHint="search"
+        <input id={field ? 'item-location' : undefined} aria-label={t(field ? 'map.searchPlace' : 'map.searchMapPlace')}
+          placeholder={t('map.searchPlace')} value={query} enterKeyHint="search"
           onKeyDown={e => {  
             if (e.key === 'Enter' && !e.nativeEvent.isComposing && e.keyCode !== 229) {  
               e.preventDefault();  
@@ -458,7 +464,7 @@ export function MapSearch({ onPick, field }: {
             setMessage('');  
             client?.suggest(e.target.value, setResults);  
           }} />  
-        {client && <button type="button" onClick={submit} className="size-11 grid place-items-center" aria-label="搜索地点" onMouseDown={e => e.preventDefault()}><Search size={field ? 21 : 17} /></button>}
+        {client && <button type="button" onClick={submit} className="size-11 grid place-items-center" aria-label={t('map.searchPlace')} onMouseDown={e => e.preventDefault()}><Search size={field ? 21 : 17} /></button>}
       </div>
       {(results.length > 0 || message) && (
         <div className={`${field ? '' : 'absolute top-12'} w-full bg-[#fffaf0] rounded-xl shadow-lg max-h-[40dvh] overflow-auto overscroll-contain`}>

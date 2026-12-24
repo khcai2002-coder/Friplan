@@ -129,7 +129,7 @@ export function DeskHeader({
         Friplan
       </button>
       <span role="status" className="ml-auto min-w-0 text-right text-[11px] sm:text-sm text-[#405c3c]">
-        {!connected ? 'offline' : trip ? `${count} online · ${sync}` : ''}
+        {!connected ? t('header.offline') : trip ? (sync === 'synced' ? t('header.onlineSynced', { n: count ?? 0 }) : `${count} online · ${sync}`) : ''}
       </span>
       {onHistory && <>
         <button type="button" aria-label={t('header.tripFolder')} aria-haspopup="dialog" onClick={() => setExpanded(true)}
