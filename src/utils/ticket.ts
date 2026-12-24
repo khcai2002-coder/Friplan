@@ -111,7 +111,9 @@ export function datesShrinkImpact(trip: Trip, newStart: string, newEnd: string) 
   return { newDays, moved };
 }
 
-export type PastCompanion = Pick<Member, 'name' | 'avatarBg'> & { key: string; tripLabels: string[] };
+export type PastCompanion = Pick<Member, 'id' | 'name' | 'avatarBg'> & {
+  key: string; viaTripId: string; tripLabels: string[];
+};
 
 export function pastCompanions(allTrips: Trip[], current: Pick<Trip, 'id' | 'members' | 'departed'>, me: Member): PastCompanion[] {
   const myKey = companionKey(me);
@@ -126,7 +128,9 @@ export function pastCompanions(allTrips: Trip[], current: Pick<Trip, 'id' | 'mem
       if (excluded.has(key)) continue;
       const person = people.get(key);
       if (!person) {
-        people.set(key, { key, name: member.name, avatarBg: member.avatarBg, tripLabels: [label] });
+        people.set(key, {
+          key, id: member.id, viaTripId: trip.id, name: member.name, avatarBg: member.avatarBg, tripLabels: [label],
+        });
       } else if (person.tripLabels.length < 2 && !person.tripLabels.includes(label)) {
         person.tripLabels.push(label);
       }

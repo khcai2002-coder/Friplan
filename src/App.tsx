@@ -392,9 +392,18 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     ? { id: user.uid, name: user.displayName || '发起人', role: 'organizer', avatarBg: '#C85A32', mockEmail: '' }
     : demoMe);
 
-  const handleAddCompanions = (people: PastCompanion[], tripId = activeTrip?.id) => {
-    if (isRealMode || !tripId) return;
-    setTrips(previous => previous.map(t => t.id === tripId ? addDemoCompanions(t, people) : t));
+  const handleAddCompanions = async (people: PastCompanion[], tripId = activeTrip?.id): Promise<void> => {
+    if (!isRealMode) {
+      setTrips(previous => previous.map(t => t.id === tripId ? addDemoCompanions(t, people) : t));
+      return;
+    }
+    const result = data && tripId
+      ? await data.addCompanions({ id: tripId }, people).catch(() => null)
+      : null;
+    if (result && !result.failed) return;
+    const message = result?.added ? `有 ${result.failed} 人没有添加成功，请重试` : '添加旅伴失败，请重试';
+    showToast(message);
+    throw new Error(message);
   };
 
   const handleCreateTrip = async (input: Omit<TripMetaUpdatePayload, 'members'>) => {
@@ -405,7 +414,6 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
         const id = await data.createTrip(user, input);
         handleSelectTrip(id);
         setBoarding({ history: isHistoryTrip({ ...input, status: 'active' }) });
-        showToast('新旅程已添加');
         return id;
       } catch {
         showToast('创建行程失败，请稍后重试');

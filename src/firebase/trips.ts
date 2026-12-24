@@ -5,6 +5,8 @@ import {
   type QueryDocumentSnapshot, type Unsubscribe,
 } from 'firebase/firestore';
 import type { ItineraryItem, Member, Trip } from '../types/trip';
+import type { PastCompanion } from '../utils/ticket';
+import { companionWrites } from './companionData';
 import { buildPublicShare, type PublicShare } from '../utils/publicShare';
 import { canLeaveTrip, canRemoveMember } from '../utils/tripRules';
 import { parseJoinHash } from '../utils/invite';
@@ -73,6 +75,28 @@ export async function getInvite(token: string): Promise<Invite | null> {
   if (typeof tripId !== 'string' || !tripId || tripId.includes('/') ||
       typeof tripTitle !== 'string' || typeof organizerName !== 'string') return null;
   return { tripId, tripTitle, organizerName };
+}
+
+export async function addCompanions(
+  trip: Pick<Trip, 'id'>, people: PastCompanion[],
+): Promise<{ added: number; failed: number }> {
+  const addedBy = auth().currentUser?.uid;
+  if (!addedBy) throw new Error('请先登录');
+  const store = db();
+  let added = 0;
+  for (const person of people) {
+    try {
+      const batch = writeBatch(store);
+      const { member, pointer } = companionWrites(person, trip.id, addedBy, serverTimestamp());
+      batch.set(doc(store, 'trips', trip.id, 'members', person.id), member);
+      batch.set(doc(store, 'users', person.id, 'trips', trip.id), pointer);
+      await batch.commit();
+      added++;
+    } catch {
+      // Each companion has an independent membership and pointer batch.
+    }
+  }
+  return { added, failed: people.length - added };
 }
 
 export async function joinTrip(user: Pick<User, 'uid'>, token: string, displayName: string) {

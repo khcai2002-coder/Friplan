@@ -6,6 +6,7 @@ import {
   canAddCompanion, canEditTicketMeta, canRemoveFromTicket, datesShrinkImpact,
   pastCompanions, type PastCompanion,
 } from '../../../utils/ticket';
+import { isHistoryTrip } from '../../../utils/tripRules';
 import { validateTripDates } from '../../../utils/tripDates';
 import { formatDestination, splitDestination } from '../../../utils/tripTicketMeta';
 import { DestinationFields } from '../../DestinationFields';
@@ -42,7 +43,9 @@ type FormProps = Pick<BoardingProps, 'trips' | 'currentMember' | 'creating' | 'o
 
 export function TicketForm({ currentMember: me, trips, creating, actions, onCreateTrip,
   onAddCompanions, onFinish, onHeight, width, onToast }: FormProps) {
-  const trip = actions?.trip;
+  // Retry companion writes against the trip already created by this form.
+  const [createdId, setCreatedId] = useState<string>();
+  const trip = actions?.trip ?? (createdId ? trips.find(t => t.id === createdId) : undefined);
   const editable = !trip || canEditTicketMeta(trip, me.role);
   const form = useRef<HTMLFormElement>(null);
   const titleBox = useRef<HTMLTextAreaElement>(null);
@@ -52,7 +55,10 @@ export function TicketForm({ currentMember: me, trips, creating, actions, onCrea
   }));
   const { title, destination, startDate, endDate } = draft;
   const [removed, setRemoved] = useState<Member[]>([]);
-  const [added, setAdded] = useState<PastCompanion[]>([]);
+  const [selected, setSelected] = useState<PastCompanion[]>([]);
+  const added = isRealMode && trip
+    ? selected.filter(p => !trip.members.some(m => m.id === p.id))
+    : selected;
   const [dialog, setDialog] = useState<'leave' | 'picker' | number>();
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -99,9 +105,13 @@ export function TicketForm({ currentMember: me, trips, creating, actions, onCrea
         if (moved) return setDialog(moved);
       }
     }
+    if (isRealMode && added.length && isHistoryTrip({ status: 'active', endDate })) {
+      return invalid('[name=end]', '已结束的旅程不能添加旅伴');
+    }
     setSaving(true);
     try {
-      if (editable && dates.ok) {
+      let targetId = createdId ?? trip?.id;
+      if (!createdId && editable && dates.ok) {
         const input = {
           title: title.replace(/\s+/g, ' ').trim() || (destination.city.trim() || destination.country) + '之旅',
           destination: formatDestination(destination), startDate, endDate, daysCount: dates.days,
@@ -109,20 +119,26 @@ export function TicketForm({ currentMember: me, trips, creating, actions, onCrea
         if (!actions) {
           const id = await onCreateTrip(input);
           if (!id) return;
-          if (added.length) onAddCompanions(added, id);
-          onFinish();
-          return;
-        }
-        if (!await actions.onUpdateTripMeta({ ...input, members: actions.trip.members })) return;
+          targetId = id;
+          if (isRealMode) setCreatedId(id);
+        } else if (!await actions.onUpdateTripMeta({ ...input, members: actions.trip.members })) return;
       }
       if (actions) {
         for (const person of removed) {
           if (actions.trip.members.some(m => m.id === person.id)) await actions.onMemberAction(person);
         }
-        if (added.length) onAddCompanions(added);
-        onToast('已保存');
-        onFinish();
       }
+      if (added.length) {
+        try {
+          await onAddCompanions(added, targetId);
+        } catch (failure) {
+          setError(failure instanceof Error ? failure.message : '添加旅伴失败，请重试');
+          return;
+        }
+      }
+      if (actions) onToast('已保存');
+      else if (isRealMode) onToast('新旅程已添加');
+      onFinish();
     } catch {
       setError('操作失败，请重试');
     } finally {
@@ -150,8 +166,8 @@ export function TicketForm({ currentMember: me, trips, creating, actions, onCrea
     onToast(`已移除 ${person.name}，保存后生效`);
   }
 
-  // e7c will enable real companion writes.
-  const canAdd = !isRealMode && (!trip || canAddCompanion(trip));
+  const canAdd = !trip || canAddCompanion(trip);
+  const metaDisabled = !editable || busy || !!createdId;
   return <>
     <TicketPaper />
     <form className="tk-form" ref={form} data-testid="boarding-edit-form" noValidate
@@ -164,31 +180,31 @@ export function TicketForm({ currentMember: me, trips, creating, actions, onCrea
           </button>
         </div>
         {!editable && <div className="tk-note tk-wide">旅程资料由发起人修改。你可以添加旅伴，或退出旅程。</div>}
-        <DestinationFields value={destination} disabled={!editable || busy}
+        <DestinationFields value={destination} disabled={metaDisabled}
           onChange={value => setDraft({ ...draft, destination: value })} />
         <label>出发<input name="start" type="date" data-testid="trip-meta-start-input" value={startDate}
-          disabled={!editable || busy} onChange={e => setDraft({ ...draft, startDate: e.target.value })} /></label>
+          disabled={metaDisabled} onChange={e => setDraft({ ...draft, startDate: e.target.value })} /></label>
         <label>返回<input name="end" type="date" data-testid="trip-meta-end-input" value={endDate}
-          disabled={!editable || busy} onChange={e => setDraft({ ...draft, endDate: e.target.value })} /></label>
+          disabled={metaDisabled} onChange={e => setDraft({ ...draft, endDate: e.target.value })} /></label>
         {error && <div className="tk-error tk-wide" role="alert">{error}</div>}
       </div>
       <div className="tk-right">
         <label>旅程名称<textarea ref={titleBox} maxLength={24} data-testid="trip-meta-title-input"
-          disabled={!editable || busy} placeholder={(destination.city || '某地') + '之旅'} value={title}
+          disabled={metaDisabled} placeholder={(destination.city || '某地') + '之旅'} value={title}
           onChange={event => setDraft({ ...draft, title: event.target.value })} /></label>
         <div className="tk-members">
           {members.map(person => {
             const self = person.id === me.id;
             const content = <><TicketAvatar person={person} />{self ? '我' : person.name}</>;
-            return trip && canRemoveFromTicket(me, trip, person)
+            return actions && trip && canRemoveFromTicket(me, trip, person)
               ? <button type="button" key={person.id} className="tk-mm" disabled={busy}
                   aria-label={self ? '退出旅程' : '移除' + person.name} onClick={() => remove(person)}>
                   {content}<u>−</u>
                 </button>
               : <div className="tk-mm" key={person.id}>{content}</div>;
           })}
-          {added.map(person => editable ? <button type="button" key={person.key} className="tk-mm" disabled={busy}
-            aria-label={'取消添加' + person.name} onClick={() => setAdded(added.filter(p => p !== person))}>
+          {added.map(person => isRealMode || editable ? <button type="button" key={person.key} className="tk-mm" disabled={busy}
+            aria-label={'取消添加' + person.name} onClick={() => setSelected(added.filter(p => p !== person))}>
             <TicketAvatar person={person} />{person.name}<u>−</u>
           </button> : <div key={person.key} className="tk-mm"><TicketAvatar person={person} />{person.name}</div>)}
           {canAdd && <button type="button" className="tk-mm" aria-label="添加以前的旅伴" disabled={busy}
@@ -196,9 +212,9 @@ export function TicketForm({ currentMember: me, trips, creating, actions, onCrea
         </div>
       </div>
     </form>
-    {dialog === 'picker' && <CompanionPicker onClose={close} onAdd={people => setAdded([...added, ...people])}
-      people={pastCompanions(trips, trip ?? { id: '', members: [me], departed: [] }, me)
-        .filter(p => !added.some(a => a.key === p.key))} />}
+    {dialog === 'picker' && <CompanionPicker onClose={close} onAdd={people => setSelected([...added, ...people])}
+      people={pastCompanions(trips, trip ?? { id: createdId ?? '', members: [me], departed: [] }, me)
+        .filter(p => (!isRealMode || p.viaTripId) && !added.some(a => a.key === p.key))} />}
     {dialog === 'leave' && <TicketDialog title={`退出「${title}」？`} confirm="退出" danger onClose={close} onConfirm={leave}>
       你添加的行程、公开待办和费用会保留，私人备忘会删除。之后要由旅伴重新加你进来。
     </TicketDialog>}
