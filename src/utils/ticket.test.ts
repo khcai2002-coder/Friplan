@@ -187,8 +187,17 @@ test('companions use the latest shared names and two distinct places, excluding 
   const unrelated = { ...trip, id: 'other', members: [{ ...sam, id: 'x' }] };
   const trips = [current, oldest, older, unrelated, recent, { ...recent, id: 'again' }];
   assert.deepEqual(pastCompanions(trips, current, organizer), [
-    { key: 'd', name: 'Ada', avatarBg: ada.avatarBg, tripLabels: ['京都', '法国'] },
-    { key: 'e', name: 'Sam', avatarBg: sam.avatarBg, tripLabels: ['法国', '泰国'] },
+    { key: 'd', id: 'd', viaTripId: 'next', name: 'Ada', avatarBg: ada.avatarBg, tripLabels: ['京都', '法国'] },
+    { key: 'e', id: 'e', viaTripId: 'past', name: 'Sam', avatarBg: sam.avatarBg, tripLabels: ['法国', '泰国'] },
+  ]);
+});
+
+test('deleting trips offer no companions and leave older shared trips as the source', () => {
+  const current = { ...trip, members: [organizer] };
+  const deleting = { ...trip, id: 'deleting', deleting: true };
+  const older = { ...past, members: [organizer, friend] };
+  assert.deepEqual(pastCompanions([deleting, older], current, organizer), [
+    { key: friend.id, id: friend.id, viaTripId: older.id, name: friend.name, avatarBg: friend.avatarBg, tripLabels: ['京都'] },
   ]);
 });
 

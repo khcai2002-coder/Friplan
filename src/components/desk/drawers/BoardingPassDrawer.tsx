@@ -36,7 +36,7 @@ export interface BoardingProps {
   onBrowse: (id: string, afterRemoval?: boolean) => void;
   onChoose: (id: string) => void;
   onCreateTrip: (input: Omit<TripMetaUpdatePayload, 'members'>) => Promise<string | undefined>;
-  onAddCompanions: (people: PastCompanion[], tripId?: string) => void;
+  onAddCompanions: (people: PastCompanion[], tripId?: string) => Promise<void>;
   onClose: () => void;
   onStampFinish: () => void;
 }
