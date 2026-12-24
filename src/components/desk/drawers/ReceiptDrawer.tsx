@@ -4,6 +4,7 @@ import { currencyDecimals, formatMinor, fromMinor, parseAmountInput, sanitizeAmo
 import type { StandaloneCost } from '../../../types/trip';
 import type { CostChange } from '../../../firebase/costData';
 import { CurrencyPicker } from '../../Modals';
+import { defaultCurrency, rememberCurrency } from '../../../utils/defaultCurrency';
 import type { DrawerProps } from '../DeskModuleDrawers';
 
 const arrowClass = 'size-11 shrink-0 rounded-full text-3xl leading-none cursor-pointer enabled:hover:bg-[#F5EDDC] disabled:pointer-events-none disabled:opacity-30';
@@ -16,7 +17,7 @@ function CostForm({ trip, availableDays, onCostChange, cost, initialDay, close, 
   }) {
   const [name, setName] = useState(cost?.name ?? '');
   const [day, setDay] = useState(cost?.day ?? initialDay);
-  const [currency, setCurrency] = useState(cost?.currency ?? trip.costs[0]?.currency ?? trip.items[0]?.currency.trim().toUpperCase() ?? 'EUR');
+  const [currency, setCurrency] = useState(() => cost?.currency ?? defaultCurrency(trip.destination));
   const [amount, setAmount] = useState(cost ? String(fromMinor(cost.amountMinor, currency)) : '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -26,6 +27,7 @@ function CostForm({ trip, availableDays, onCostChange, cost, initialDay, close, 
     setError('');
     try {
       await onCostChange(change);
+      if (change.kind !== 'delete') rememberCurrency(change.input.currency);
       close();
     } catch {
       if (change.kind === 'delete') onDeleteError();

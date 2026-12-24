@@ -38,6 +38,7 @@ import { DeskModuleDrawers } from './components/desk/DeskModuleDrawers';
 import type { BoardingMode, TicketActions } from './components/desk/drawers/BoardingPassDrawer';
 import { LoginTripListScreen } from './components/LoginTripListScreen';
 import { parseJoinHash } from './utils/invite';
+import { rememberCurrency } from './utils/defaultCurrency';
 import { pickInitialTripId, shouldShowEmptyDesk } from './utils/desk';
 import { isRealMode } from './firebase/config';
 import { useAuth } from './firebase/AuthProvider';
@@ -126,6 +127,10 @@ function loadInitialTrips(): Trip[] {
     // Ignore storage errors in restricted environments
   }
   return INITIAL_TRIPS.map(normalizeTripData);
+}
+
+function rememberStopCurrency({ costAmount, currency }: Pick<StopInput, 'costAmount' | 'currency'>) {
+  if (costAmount > 0) rememberCurrency(currency);
 }
 
 export default function App({ data }: { data?: typeof import('./firebase/data') }) {
@@ -608,14 +613,17 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   const handlePollChange = (item: ItineraryItem, input: PollChangeInput) => {
     const pollId = item.fromPollId;
     if (!pollId || !currentMember || !canChangeAdoptedStop(activeTrip, item, currentMember.id)) return;
-    const success = input.kind === 'cancel' ? '已放入「搁置的计划」' : '已修改此提议';
+    const onSuccess = () => {
+      if (input.kind === 'edit') rememberStopCurrency(input);
+      showToast(input.kind === 'cancel' ? '已放入「搁置的计划」' : '已修改此提议');
+    };
     if (input.kind === 'edit') {
       setItemModalState(s => ({ ...s, open: false }));
       if (input.day !== item.day) setMapDayFilter(input.day);
     }
     if (isRealMode) {
       data?.addPollChange(activeTrip.id, pollId, currentMember, input)
-        .then(() => showToast(success))
+        .then(onSuccess)
         .catch(error => showToast(`提议操作失败（${error.code ?? 'unknown'}）`));
       return;
     }
@@ -626,7 +634,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       polls: trip.polls.map(poll => poll.id === pollId
         ? { ...poll, changes: [...(poll.changes ?? []), change] } : poll),
     }));
-    showToast(success);
+    onSuccess();
   };
 
   const handleSaveDirectItem = (
@@ -642,7 +650,10 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       if (!data) return;
       setItemModalState(s => ({ ...s, open: false }));
       data.saveItem(activeTrip.id, payload, currentMember.id, target?.day)
-        .then(() => showToast(payload.id ? '已更新日程详情' : '已添加景点'))
+        .then(() => {
+          rememberStopCurrency(payload);
+          showToast(payload.id ? '已更新日程详情' : '已添加景点');
+        })
         .catch(() => showToast('保存景点失败，请稍后重试'));
       return;
     }
@@ -675,6 +686,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       };
     });
     setItemModalState((s) => ({ ...s, open: false }));
+    rememberStopCurrency(payload);
     showToast(payload.id ? '已更新日程详情' : `已添加「${payload.title}」至行程与预算`);
   };
 
@@ -685,6 +697,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       setItemModalState(s => ({ ...s, open: false }));
       data.createPoll(activeTrip.id, proposal, currentMember, activeTrip.members)
         .then(async pollId => {
+          rememberStopCurrency(proposal);
           try {
             await data.castVote(activeTrip.id, pollId, currentMember.id, 'yes');
             showToast('已发起 24 小时投票，可在「备忘录」中查看');
@@ -712,6 +725,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       return applyPollVote(next, poll.id, currentMember.id, 'yes', now).trip;
     });
     setItemModalState((s) => ({ ...s, open: false }));
+    rememberStopCurrency(proposal);
     showToast(`已发起 24 小时投票「${proposal.title}」，可在「备忘录」查看`);
   };
 
@@ -730,7 +744,10 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           if (!data) return;
           const result = await data.revivePoll(activeTrip, poll, currentMember);
           if (!result) return showToast(conflict);
-          if (result === 'auto-vote-failed') return showToast('提议已创建，自动赞成失败，请在「备忘录」中投票');
+          if (result === 'auto-vote-failed') {
+            rememberStopCurrency(payload);
+            return showToast('提议已创建，自动赞成失败，请在「备忘录」中投票');
+          }
         } else {
           updateActiveTrip(trip => demoShelf.revivePoll(trip, poll, currentMember));
         }
@@ -743,6 +760,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           updateActiveTrip(trip => demoShelf[method](trip, entry, payload, currentMember.id));
         }
       }
+      rememberStopCurrency(payload);
       showToast(vote ? isRealMode ? '已发起 24 小时投票，可在「备忘录」中查看'
         : `已发起 24 小时投票「${payload.title}」，可在「备忘录」查看` : '已恢复计划');
     } catch (error) {

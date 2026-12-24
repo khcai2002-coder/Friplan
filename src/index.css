@@ -1,5 +1,13 @@
 @import "tailwindcss";
 
+:is(textarea, input:not(
+  [type=checkbox], [type=radio], [type=range], [type=button], [type=submit],
+  [type=reset], [type=file], [type=color], [type=image]
+)):focus {
+  outline: none;
+  box-shadow: none;
+}
+
 @theme {
   --color-cream: #F5EDDC;
   --color-cream-deep: #ECE1CA;

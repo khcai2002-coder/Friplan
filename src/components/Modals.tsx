@@ -6,6 +6,7 @@ import { stopFields } from '../search/providers';
 import { isRealMode } from '../firebase/config';
 import { createSearchClient, readSearchConfig } from '../search/client';
 import { splitDestination } from '../utils/tripTicketMeta';
+import { defaultCurrency } from '../utils/defaultCurrency';
 import { currencyDecimals, fromMinor, parseAmountInput, sanitizeAmountInput, toMinor } from '../utils/money';
 import { listCurrencies, prioritizeCurrencies, searchCurrencies } from '../utils/currencies';
 import React, { useEffect, useState } from 'react';
@@ -184,12 +185,12 @@ export function CurrencyPicker({ trip, currency, onSelect }: {
         }
       }}
       onClick={e => { if (e.target === e.currentTarget) popup.current?.close(); }}
-      className="m-auto w-[calc(100%-2rem)] max-w-xs rounded-2xl border border-black/15 bg-[var(--paper)] text-espresso shadow-xl backdrop:bg-black/10">
+      className="m-auto w-[calc(100%-2rem)] max-w-xs rounded-2xl border border-black/15 bg-[var(--paper,#FCF8EE)] font-sans text-base font-normal text-espresso opacity-100 shadow-xl backdrop:bg-black/10">
       <div className="p-3">
         <label className="flex items-center gap-1 rounded-lg border border-black/25 bg-white px-2 focus-within:border-espresso">
           <Search size={17} className="shrink-0 text-neutral-500" />
           <input type="search" aria-label="搜索货币" placeholder="搜索货币：日本 / Japan / JPY"
-            className="min-h-11 min-w-0 flex-1 outline-none placeholder:text-sm" value={query ?? ''}
+            className="min-h-11 min-w-0 flex-1 bg-white placeholder:text-sm" value={query ?? ''}
             onChange={e => setQuery(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') e.preventDefault(); }} />
         </label>
@@ -197,7 +198,7 @@ export function CurrencyPicker({ trip, currency, onSelect }: {
           {matches.length === 0 && <p className="p-3">未找到货币</p>}
           {matches.map(({ code, zh }) => (
             <button key={code} type="button" aria-pressed={code === currency} onClick={() => select(code)}
-              className="flex min-h-11 w-full cursor-pointer items-center px-1 text-left hover:bg-black/5 aria-pressed:bg-black/5">
+              className="flex min-h-11 w-full cursor-pointer items-center bg-[var(--paper,#FCF8EE)] px-1 text-left hover:bg-[#efece2] aria-pressed:bg-[#efece2]">
               <span className="w-14 shrink-0 font-semibold">{code}</span>{zh}
             </button>
           ))}
@@ -302,7 +303,7 @@ export function AddOrEditItemModal({
   const [costAmount, setCostAmount] = useState(
     initialItem ? String(fromMinor(toMinor(initialItem.costAmount, initialItem.currency), initialItem.currency)) : ''
   );
-  const [currency, setCurrency] = useState(initialItem?.currency ?? 'EUR');
+  const [currency, setCurrency] = useState(() => initialItem?.currency ?? defaultCurrency(trip.destination));
   const [confirmed, setConfirmed] = useState<boolean>(
     initialItem?.confirmed !== false
   );
