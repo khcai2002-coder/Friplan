@@ -1,0 +1,2 @@
+Source: https://github.com/firebase/agent-skills/tree/6bacac67107360520b53232f54c1cd44e373a813/skills/firestore-rules-creation (official Firebase repo, Google LLC). Pinned commit 6bacac67107360520b53232f54c1cd44e373a813, the folder holds only SKILL.md; copied byte for byte, read in full before install on 2026-12-24.
+Friplan rule: the writer never deploys rules; ignore the skill lines about deploying or dry-run deploys. Rules go live only through the owner-approved agy deploy.
