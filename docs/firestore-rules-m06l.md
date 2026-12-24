@@ -27,7 +27,8 @@ Each cell lists the **only** actors allowed. A dash denies everyone. All other a
 | List public shares | — | — | — |
 | Create or replace valid public share | — | Organizer | — |
 | Delete public share | Organizer | Organizer | Organizer |
-| Read, list or write users/{uid}/trips pointers, including after trip deletion | Owner | Owner | Owner |
+| Read, list, update or delete users/{uid}/trips pointers, including after trip deletion | Owner | Owner | Owner |
+| Create a pointer | Owner or member adding that companion to this trip in the same batch | Owner | Owner |
 | Get config/search | Signed in | Signed in | Signed in |
 | List or write search config | — | — | — |
 
@@ -40,6 +41,7 @@ A share requires exactly title and destination (strings up to 120 characters), s
 | Operation | Active | History | Deleting |
 | --- | --- | --- | --- |
 | Join as friend with matching invite, no departure record left after batch | Joining user | — | — |
+| [Add a companion](firestore-rules.md#added-companions) from another shared trip, with no departure record here | Member | — | — |
 | Change only own displayName | Member | — | — |
 | Change another name, role or any other member field | — | — | — |
 | Delete friend membership and create matching departure record together | Friend themself or organizer | — | — |

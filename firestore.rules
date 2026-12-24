@@ -353,6 +353,26 @@ service cloud.firestore {
       }
 
       match /members/{uid} {
+        function sharedCompanion(via, member) {
+          let companion = /databases/$(database)/documents/trips/$(via)/members/$(uid);
+          let profile = get(companion);
+          return tripData(via).get('deleting', false) != true
+            && exists(/databases/$(database)/documents/trips/$(via)/members/$(request.auth.uid))
+            && exists(companion)
+            && member.displayName == profile.data.displayName && member.avatarBg == profile.data.avatarBg;
+        }
+
+        function validCompanion(member) {
+          let fields = ['displayName', 'role', 'avatarBg', 'joinedAt', 'addedBy', 'viaTripId'];
+          let removed = /databases/$(database)/documents/trips/$(tripId)/removedMembers/$(uid);
+          return member.keys().hasOnly(fields) && member.keys().hasAll(fields)
+            && member.role == 'friend' && member.addedBy == request.auth.uid && member.joinedAt == request.time
+            && member.displayName is string && member.avatarBg is string
+            && member.viaTripId is string && member.viaTripId.matches('^[^/]+$') && member.viaTripId != tripId
+            && !exists(removed) && !existsAfter(removed)
+            && sharedCompanion(member.viaTripId, member);
+        }
+
         allow read: if isMember(tripId);
         allow create: if signedIn() && uid == request.auth.uid && (
           (request.resource.data.role == 'organizer'
@@ -363,6 +383,8 @@ service cloud.firestore {
             && !existsAfter(/databases/$(database)/documents/trips/$(tripId)/removedMembers/$(uid))
             && inviteMatches(tripId, request.resource.data.inviteToken))
         );
+        allow create: if signedIn() && uid != request.auth.uid && activeMember()
+          && validCompanion(request.resource.data);
         allow update: if activeMember() && uid == request.auth.uid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName']);
         allow delete: if (organizerDeleting(tripId)
@@ -430,7 +452,15 @@ service cloud.firestore {
     }
 
     match /users/{uid}/trips/{tripId} {
+      function newCompanionPointer(entry) {
+        let member = /databases/$(database)/documents/trips/$(tripId)/members/$(uid);
+        return entry.keys().hasOnly(['tripId', 'role', 'joinedAt'])
+          && entry.tripId == tripId && entry.role == 'friend' && entry.joinedAt == request.time
+          && !exists(member) && existsAfter(member) && getAfter(member).data.addedBy == request.auth.uid;
+      }
+
       allow read, write: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn() && uid != request.auth.uid && newCompanionPointer(request.resource.data);
     }
 
     // All operations without an explicit allow are denied.

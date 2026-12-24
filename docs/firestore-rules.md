@@ -4,13 +4,24 @@ The app uses the signed-in account's member record for its role on each trip.
 The [Firestore rules](../firestore.rules) enforce access even for requests made outside the app.
 
 - **Trips.** Only members can read a trip. The creator must sign in and set `organizerUid` to their own UID. Only that organizer can change the title, destination, start and end dates, day count, status, or album fields. Optional `albumUrl` and `albumLabel` must be strings of at most 500 characters each on creation and update. The label is plain text. The URL must be empty or begin with `http://` or `https://` and contain no whitespace. The organizer UID and invite token stay fixed. Nobody can delete a trip.
-- **Members.** Only members can read the roster. Each person creates their own record. The organizer must create theirs in the same batch as the trip. A friend needs a current invite for that exact trip. Members can change only their own `displayName`. Nobody can delete a member.
+- **Members.** Only members can read the roster. The organizer creates their own record with the trip. Friends can join an active trip with its invite or be added by a current member [as a companion](#added-companions). On an active trip, members can change only their own `displayName`. Friends can leave and the organizer can remove them. Both actions require a departure record.
 - **Presence.** Members can read `trips/{tripId}/presence/{uid}`. On active trips they can create or update only their own document with exactly one field, `lastSeen`, set to the server timestamp. Nobody can delete it. The visible desk writes on open and at most once per minute. The header counts timestamps within the last 120 seconds. Hidden pages, locked trips and demo mode send no heartbeats.
 - **Stops.** Only members can read `trips/{tripId}/items/{itemId}`. While active, members can add stops under their own UID and change either `completed` or `isDayPrimary` alone on any stop. Only the member who added a stop can otherwise edit, confirm or delete it. This restriction also applies to the organizer. The rules require the [stop fields](m-04.md#design-decisions) with their expected types and allow an optional `costName` string of up to 40 characters and an optional boolean `isDayPrimary` (missing means false). Switching the all-days map anchor sets the new stop and clears the previous anchor for that day in one batch. The app lets any member select a confirmed, non-cancelled stop that did not come from a poll. The rules reject extra fields. Both `addedBy` and `createdAt` are immutable. Locked trips allow reads only for stops.
 - **Invites.** Anyone signed in can look up a known token. Only the trip organizer can create or delete an invite or update its `tripTitle` string. The app saves a rename and the invite title in one batch. Nobody can list invites.
-- **Trip lists.** Each account alone can read and write its own `users/{uid}/trips` entries. These shortcuts grant no trip access or role.
+- **Trip lists.** Accounts can read and write their own `users/{uid}/trips` entries. Only the owner can read, list, replace, edit or delete them. A member adding a companion can create the matching entry in the same batch. These shortcuts grant no trip access or role.
 - **Search.** Signed-in users can get `config/search`. Clients cannot list configs or write this document. Set `enabled` to false to hide search or `typing` to false to disable suggestions only. Missing settings default to enabled.
 - **Other paths.** All access is denied.
+
+## Added companions
+
+Any current member, including the organizer, can add a friend to an active trip. Both people must still belong to a different trip named by `viaTripId`. That trip may be in history. Neither trip may be deleting.
+
+| Request | Result |
+| --- | --- |
+| Add a new friend | Copy the friend's name and avatar exactly from the other roster. Include only those two strings, the friend role, server join time, the caller's UID and the other trip ID. |
+| Add yourself, a stranger, an existing member or someone who left or was removed | Denied. A departed friend can still use the invite to rejoin and clear their departure record. |
+| Add a trip to the friend's list | The same caller must create the membership in this batch. Only the matching trip ID, friend role and server join time are allowed. An existing entry blocks the batch. Membership alone is allowed, but the caller cannot add the entry later. |
+| Follow the other trip ID from the roster | The ID grants no access to the other trip, roster or stops. Anyone who knows the ID can already read a published share. Nobody can list shares. |
 
 ## Polls
 

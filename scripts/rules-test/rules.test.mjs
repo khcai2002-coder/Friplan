@@ -450,3 +450,236 @@ test('locked, past and deleting trips refuse shelving, restoration and revival',
     await assertFails(setDoc(doc(org, 'trips/T/polls/revive-pollM1'), revived('org')));
   }
 });
+
+// ---------- added companions ----------
+async function seedCompanions(state) {
+  await seed(state);
+  await env.withSecurityRulesDisabled(async ctx => {
+    const s = ctx.firestore();
+    const b = writeBatch(s);
+    // V is in history. m2 belongs only to T, out only to V, and gone left T.
+    for (const [id, roster] of [['V', ['org', 'm1', 'c1', 'c2', 'out', 'gone']], ['W', ['other', 'stranger']]]) {
+      b.set(doc(s, 'trips/' + id), { organizerUid: roster[0], status: 'locked', endDate: '2020-01-02' });
+      for (const uid of roster) {
+        b.set(doc(s, `trips/${id}/members/${uid}`), {
+          displayName: uid, avatarBg: '#abc', role: uid === roster[0] ? 'organizer' : 'friend',
+        });
+      }
+    }
+    b.set(doc(s, 'trips/V/items/stop'), item('org'));
+    await b.commit();
+  });
+}
+
+const companion = (addedBy = 'm1', uid = 'c1', viaTripId = 'V') => ({
+  displayName: uid, avatarBg: '#abc', role: 'friend', joinedAt: ts(), addedBy, viaTripId,
+});
+const pointer = (tripId = 'T') => ({ tripId, role: 'friend', joinedAt: ts() });
+
+function addBatch(s, addedBy = 'm1', uid = 'c1', entry = pointer()) {
+  const b = writeBatch(s);
+  b.set(doc(s, 'trips/T/members/' + uid), companion(addedBy, uid));
+  b.set(doc(s, 'users/' + uid + '/trips/T'), entry);
+  return b;
+}
+
+test('companions: a member adds a friend who can read, leave and refuse another addition', async () => {
+  await seedCompanions();
+  await assertSucceeds(addBatch(db('m1')).commit());
+  const s = db('c1');
+  await assertSucceeds(getDoc(doc(s, 'trips/T')));
+  await assertSucceeds(getDocs(collection(s, 'trips/T/members')));
+  await assertSucceeds(getDocs(collection(s, 'trips/T/items')));
+  const b = writeBatch(s);
+  b.delete(doc(s, 'trips/T/members/c1'));
+  b.set(doc(s, 'trips/T/removedMembers/c1'), { displayName: 'c1', avatarBg: '#abc', removedAt: ts(), by: 'c1' });
+  await assertSucceeds(b.commit());
+  await assertSucceeds(deleteDoc(doc(s, 'users/c1/trips/T')));
+  await assertFails(getDoc(doc(s, 'trips/T')));
+  await assertFails(addBatch(db('m1')).commit());
+});
+
+test('companions: organizer can add a friend, and an existing member cannot be added again', async () => {
+  await seedCompanions();
+  await assertSucceeds(addBatch(db('org'), 'org').commit());
+  await assertFails(setDoc(doc(db('m1'), 'trips/T/members/c1'), companion()));
+});
+
+test('companions: two friends in separate batches get their own trip entries', async () => {
+  await seedCompanions();
+  const s = db('m1');
+  for (const uid of ['c1', 'c2']) {
+    await assertSucceeds(addBatch(s, 'm1', uid).commit());
+    const snap = await assertSucceeds(getDoc(doc(db(uid), 'users/' + uid + '/trips/T')));
+    if (!snap.exists() || snap.data().tripId !== 'T') throw new Error('missing companion pointer');
+  }
+});
+
+test('companions: both people must belong to the named trip', async () => {
+  await seedCompanions();
+  const s = db('m1');
+  await assertFails(setDoc(doc(s, 'trips/T/members/stranger'), companion('m1', 'stranger', 'W')));
+  await assertFails(setDoc(doc(s, 'trips/T/members/stranger'), companion('m1', 'stranger', 'V')));
+  await assertFails(setDoc(doc(db('m2'), 'trips/T/members/c1'), companion('m2')));
+  await env.withSecurityRulesDisabled(async ctx => {
+    const admin = ctx.firestore();
+    await deleteDoc(doc(admin, 'trips/V/members/c1'));
+    await setDoc(doc(admin, 'trips/V/removedMembers/c1'), {
+      displayName: 'c1', avatarBg: '#abc', removedAt: new Date(), by: 'org',
+    });
+  });
+  await assertFails(setDoc(doc(s, 'trips/T/members/c1'), companion()));
+});
+
+test('companions: a different, valid trip ID is required and deletion blocks its use', async () => {
+  await seedCompanions();
+  const ref = doc(db('m1'), 'trips/T/members/c1');
+  for (const via of ['T', 42, '', 'V/members/c1']) {
+    await assertFails(setDoc(ref, companion('m1', 'c1', via)));
+  }
+  await assertSucceeds(updateDoc(doc(db('org'), 'trips/V'), { deleting: true }));
+  await assertFails(setDoc(ref, companion()));
+});
+
+test('companions: outsiders, former members and self-joins without an invite are denied', async () => {
+  await seedCompanions();
+  for (const uid of ['out', 'gone']) {
+    await assertFails(setDoc(doc(db(uid), 'trips/T/members/c1'), companion(uid)));
+  }
+  await assertFails(setDoc(doc(db('c1'), 'trips/T/members/c1'), companion('c1')));
+  await assertFails(setDoc(doc(db(null), 'trips/T/members/c1'), companion()));
+});
+
+test('companions: removal blocks adding but the same person can rejoin by invite', async () => {
+  await seedCompanions();
+  await assertFails(addBatch(db('m1'), 'm1', 'gone').commit());
+  const s = db('gone');
+  const b = writeBatch(s);
+  b.delete(doc(s, 'trips/T/removedMembers/gone'));
+  b.set(doc(s, 'trips/T/members/gone'), {
+    displayName: 'gone', avatarBg: '#5A7D66', role: 'friend', joinedAt: ts(), inviteToken: 'tok',
+  });
+  b.set(doc(s, 'users/gone/trips/T'), pointer());
+  await assertSucceeds(b.commit());
+  await assertSucceeds(getDoc(doc(s, 'trips/T')));
+});
+
+test('companions: locked, past and deleting trips refuse additions even by the organizer', async () => {
+  for (const state of [{ status: 'locked' }, { endDate: '2020-01-02' }, { deleting: true }]) {
+    await seedCompanions(state);
+    await assertFails(addBatch(db('org'), 'org').commit());
+  }
+});
+
+test('companions: require all six fields, correct attribution, server time and matching profile', async () => {
+  await seedCompanions();
+  const ref = doc(db('m1'), 'trips/T/members/c1');
+  for (const patch of [
+    { addedBy: 'org' }, { role: 'organizer' }, { extra: true }, { joinedAt: new Date(0) },
+    { displayName: 'someone' }, { avatarBg: '#def' },
+  ]) await assertFails(setDoc(ref, { ...companion(), ...patch }));
+  for (const key of Object.keys(companion())) {
+    const data = companion();
+    delete data[key];
+    await assertFails(setDoc(ref, data));
+  }
+});
+
+test('companions: even matching profile values must be strings', async () => {
+  await seedCompanions();
+  for (const patch of [{ displayName: 42 }, { avatarBg: false }]) {
+    await env.withSecurityRulesDisabled(ctx => updateDoc(doc(ctx.firestore(), 'trips/V/members/c1'), {
+      displayName: 'c1', avatarBg: '#abc', ...patch,
+    }));
+    await assertFails(setDoc(doc(db('m1'), 'trips/T/members/c1'), { ...companion(), ...patch }));
+  }
+});
+
+test('companions: membership alone is allowed, a pointer alone or added later is denied', async () => {
+  await seedCompanions();
+  const s = db('m1');
+  const ref = doc(s, 'users/c1/trips/T');
+  await assertFails(setDoc(ref, pointer()));
+  await assertSucceeds(setDoc(doc(s, 'trips/T/members/c1'), companion()));
+  await assertFails(setDoc(ref, pointer()));
+  await assertFails(setDoc(doc(db('org'), ref.path), pointer()));
+});
+
+test('companions: pointer must match the trip, friend role, server time and exact fields', async () => {
+  await seedCompanions();
+  const s = db('m1');
+  for (const patch of [
+    { tripId: 'W' }, { role: 'organizer' }, { extra: true }, { joinedAt: new Date(0) },
+  ]) await assertFails(addBatch(s, 'm1', 'c1', { ...pointer(), ...patch }).commit());
+  for (const key of Object.keys(pointer())) {
+    const entry = pointer();
+    delete entry[key];
+    await assertFails(addBatch(s, 'm1', 'c1', entry).commit());
+  }
+  await assertSucceeds(addBatch(s).commit());
+});
+
+test('companions: a valid addition cannot include a pointer for another trip or person', async () => {
+  await seedCompanions();
+  const s = db('m1');
+  const wrongTrip = addBatch(s);
+  wrongTrip.set(doc(s, 'users/c1/trips/W'), pointer('W'));
+  await assertFails(wrongTrip.commit());
+  const wrongUser = addBatch(s);
+  wrongUser.set(doc(s, 'users/c2/trips/T'), pointer());
+  await assertFails(wrongUser.commit());
+  await assertSucceeds(addBatch(s).commit());
+});
+
+test('companions: an existing pointer blocks the batch even when membership is missing', async () => {
+  await seedCompanions();
+  const owner = doc(db('c1'), 'users/c1/trips/T');
+  await assertSucceeds(setDoc(owner, pointer()));
+  await assertFails(addBatch(db('m1')).commit());
+  await assertFails(getDoc(doc(db('c1'), 'trips/T')));
+  await assertSucceeds(deleteDoc(owner));
+  await assertSucceeds(addBatch(db('m1')).commit());
+});
+
+test('companions: only the owner can read, list, overwrite, edit or delete existing pointers', async () => {
+  await seedCompanions();
+  const s = db('m1');
+  const owner = db('c1');
+  await assertSucceeds(setDoc(doc(owner, 'users/c1/trips/V'), pointer('V')));
+  await assertSucceeds(addBatch(s).commit());
+  await assertFails(getDocs(collection(s, 'users/c1/trips')));
+  await assertSucceeds(getDocs(collection(owner, 'users/c1/trips')));
+  for (const id of ['T', 'V']) {
+    const ref = doc(s, 'users/c1/trips/' + id);
+    await assertFails(getDoc(ref));
+    await assertFails(setDoc(ref, pointer(id)));
+    await assertFails(updateDoc(ref, { role: 'organizer' }));
+    await assertFails(deleteDoc(ref));
+    const own = doc(owner, ref.path);
+    await assertSucceeds(getDoc(own));
+    await assertSucceeds(setDoc(own, pointer(id)));
+    await assertSucceeds(updateDoc(own, { note: 'mine' }));
+    await assertSucceeds(deleteDoc(own));
+  }
+});
+
+test('companions: viaTripId grants no access to V and does not change public share permissions', async () => {
+  await seedCompanions();
+  const s = db('m2');
+  await assertSucceeds(setDoc(doc(db('org'), 'publicShares/V'), share({ title: 'V' })));
+  // Published shares are already readable by ID, even signed out.
+  await assertSucceeds(getDoc(doc(db(null), 'publicShares/V')));
+  await assertSucceeds(getDoc(doc(s, 'publicShares/V')));
+  await assertSucceeds(addBatch(db('m1')).commit());
+  const member = await assertSucceeds(getDoc(doc(s, 'trips/T/members/c1')));
+  if (member.data().viaTripId !== 'V') throw new Error('missing source trip');
+  await assertFails(getDoc(doc(s, 'trips/V')));
+  await assertFails(getDoc(doc(s, 'trips/V/members/c1')));
+  await assertFails(getDocs(collection(s, 'trips/V/members')));
+  await assertFails(getDoc(doc(s, 'trips/V/items/stop')));
+  await assertFails(getDocs(collection(s, 'trips/V/items')));
+  await assertSucceeds(getDoc(doc(s, 'publicShares/V')));
+  await assertFails(getDocs(collection(s, 'publicShares')));
+  await assertFails(setDoc(doc(s, 'publicShares/V'), share()));
+  await assertFails(deleteDoc(doc(s, 'publicShares/V')));
+});
