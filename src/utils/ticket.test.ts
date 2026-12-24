@@ -192,6 +192,15 @@ test('companions use the latest shared names and two distinct places, excluding 
   ]);
 });
 
+test('deleting trips offer no companions and leave older shared trips as the source', () => {
+  const current = { ...trip, members: [organizer] };
+  const deleting = { ...trip, id: 'deleting', deleting: true };
+  const older = { ...past, members: [organizer, friend] };
+  assert.deepEqual(pastCompanions([deleting, older], current, organizer), [
+    { key: friend.id, id: friend.id, viaTripId: older.id, name: friend.name, avatarBg: friend.avatarBg, tripLabels: ['京都'] },
+  ]);
+});
+
 test('a new demo id still finds the same person across active and history tickets', () => {
   const shared = { ...past, members: [organizer, friend] };
   const current = { ...trip, members: [{ ...friend, role: 'organizer' as const }] };

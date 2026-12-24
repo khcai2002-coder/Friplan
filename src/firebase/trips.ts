@@ -86,8 +86,13 @@ export async function addCompanions(
   let added = 0;
   for (const person of people) {
     try {
+      const { viaTripId } = person;
+      const source = await getDocFromServer(doc(store, 'trips', viaTripId, 'members', person.id));
+      const { displayName, avatarBg } = source.data() ?? {};
+      if (typeof displayName !== 'string' || typeof avatarBg !== 'string') continue;
+      const profile = { displayName, avatarBg, viaTripId };
       const batch = writeBatch(store);
-      const { member, pointer } = companionWrites(person, trip.id, addedBy, serverTimestamp());
+      const { member, pointer } = companionWrites(profile, trip.id, addedBy, serverTimestamp());
       batch.set(doc(store, 'trips', trip.id, 'members', person.id), member);
       batch.set(doc(store, 'users', person.id, 'trips', trip.id), pointer);
       await batch.commit();

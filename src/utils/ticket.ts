@@ -118,7 +118,7 @@ export type PastCompanion = Pick<Member, 'id' | 'name' | 'avatarBg'> & {
 export function pastCompanions(allTrips: Trip[], current: Pick<Trip, 'id' | 'members' | 'departed'>, me: Member): PastCompanion[] {
   const myKey = companionKey(me);
   const excluded = new Set([me, ...current.members, ...current.departed].map(companionKey));
-  const shared = allTrips.filter(t => t.id !== current.id && t.members.some(m => companionKey(m) === myKey));
+  const shared = allTrips.filter(t => !t.deleting && t.id !== current.id && t.members.some(m => companionKey(m) === myKey));
   const people = new Map<string, PastCompanion>();
   for (const trip of shared.sort(newestReturn)) {
     const { city, country } = getTicketCountryMeta(trip.destination);

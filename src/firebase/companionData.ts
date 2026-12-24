@@ -1,10 +1,10 @@
-import type { PastCompanion } from '../utils/ticket';
+type CompanionProfile = { displayName: string; avatarBg: string; viaTripId: string };
 
-export function companionWrites<T>(person: PastCompanion, tripId: string, addedBy: string, joinedAt: T) {
+export function companionWrites<T>(profile: CompanionProfile, tripId: string, addedBy: string, joinedAt: T) {
   return {
     member: {
-      displayName: person.name.trim().slice(0, 40), role: 'friend', avatarBg: person.avatarBg,
-      joinedAt, addedBy, viaTripId: person.viaTripId,
+      displayName: profile.displayName, role: 'friend', avatarBg: profile.avatarBg,
+      joinedAt, addedBy, viaTripId: profile.viaTripId,
     },
     pointer: { tripId, role: 'friend', joinedAt },
   };
