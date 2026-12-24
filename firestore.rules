@@ -200,6 +200,32 @@ service cloud.firestore {
         allow delete: if organizerDeleting(tripId);
       }
 
+      match /costs/{costId} {
+        // Standalone costs use integer minor units. Day zero is before the trip.
+        function validCost(cost) {
+          let fields = ['name', 'amountMinor', 'currency', 'day', 'addedBy', 'createdAt'];
+          return cost.keys().hasAll(fields) && cost.keys().hasOnly(fields)
+            && cost.name is string && cost.name.size() >= 1 && cost.name.size() <= 40
+            && cost.amountMinor is int && cost.amountMinor >= 0 && cost.amountMinor <= 999999999999
+            && cost.currency is string && cost.currency.size() == 3 && cost.currency.matches('^[A-Z]{3}$')
+            && cost.day is int && (cost.day == 0 || (cost.day >= 1 && cost.day <= tripData(tripId).daysCount))
+            && cost.addedBy is string && cost.addedBy.size() >= 1 && cost.addedBy.size() <= 128
+            && cost.createdAt is timestamp;
+        }
+
+        function canManage() {
+          return resource.data.addedBy == request.auth.uid
+            || (tripData(tripId).organizerUid == request.auth.uid && departed(tripId, resource.data.addedBy));
+        }
+
+        allow read: if isMember(tripId);
+        allow create: if activeMember() && validCost(request.resource.data)
+          && request.resource.data.addedBy == request.auth.uid && request.resource.data.createdAt == request.time;
+        allow update: if activeMember() && canManage() && validCost(request.resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'amountMinor', 'currency', 'day']);
+        allow delete: if organizerDeleting(tripId) || (activeMember() && canManage());
+      }
+
       function validMemoFields(m) {
         let reminder = m.get('reminderTime', '');
         return m.text is string && m.text.size() <= 200

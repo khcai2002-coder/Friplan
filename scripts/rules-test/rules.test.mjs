@@ -683,3 +683,134 @@ test('companions: viaTripId grants no access to V and does not change public sha
   await assertFails(setDoc(doc(s, 'publicShares/V'), share()));
   await assertFails(deleteDoc(doc(s, 'publicShares/V')));
 });
+
+// ---------- standalone costs ----------
+const cost = (addedBy, extra = {}) => ({
+  name: 'Lunch', amountMinor: 1250, currency: 'MYR', day: 3, addedBy, createdAt: ts(), ...extra,
+});
+
+async function seedCosts(state) {
+  await seed(state);
+  await env.withSecurityRulesDisabled(async ctx => {
+    const s = ctx.firestore();
+    await setDoc(doc(s, 'trips/T/costs/byM1'), cost('m1'));
+    await setDoc(doc(s, 'trips/T/costs/byGone'), cost('gone'));
+  });
+}
+
+test('costs: members create before and during the trip, read each other’s costs and manage their own', async () => {
+  await seed();
+  const s = db('m1');
+  const ref = doc(s, 'trips/T/costs/lunch');
+  await assertSucceeds(setDoc(doc(s, 'trips/T/costs/pre'), cost('m1', { name: 'X', day: 0, amountMinor: 0 })));
+  await assertSucceeds(setDoc(ref, cost('m1')));
+  await assertSucceeds(getDoc(doc(db('m2'), ref.path)));
+  await assertSucceeds(getDocs(collection(db('org'), 'trips/T/costs')));
+  await assertSucceeds(updateDoc(ref, { name: 'x'.repeat(40), amountMinor: 999999999999, currency: 'JPY', day: 31 }));
+  await assertSucceeds(deleteDoc(ref));
+});
+
+test('costs: signed-out users, outsiders and departed members cannot read or write', async () => {
+  await seedCosts();
+  for (const uid of [null, 'out', 'gone']) {
+    const s = db(uid);
+    const ref = doc(s, 'trips/T/costs/byGone');
+    await assertFails(getDoc(ref));
+    await assertFails(getDocs(collection(s, 'trips/T/costs')));
+    await assertFails(setDoc(doc(s, 'trips/T/costs/new'), cost(uid ?? 'm1')));
+    await assertFails(updateDoc(ref, { day: 1 }));
+    await assertFails(deleteDoc(ref));
+  }
+});
+
+test('costs: require the caller’s UID and server time on create and keep both fixed', async () => {
+  await seed();
+  const ref = doc(db('m1'), 'trips/T/costs/new');
+  await assertFails(setDoc(ref, cost('m2')));
+  await assertFails(setDoc(ref, cost('m1', { createdAt: new Date(0) })));
+  await assertSucceeds(setDoc(ref, cost('m1')));
+  await assertFails(updateDoc(ref, { addedBy: 'org' }));
+  await assertFails(updateDoc(ref, { createdAt: new Date(0) }));
+});
+
+test('costs: validate all six fields on both create and update', async () => {
+  await seedCosts();
+  const s = db('m1');
+  const fresh = doc(s, 'trips/T/costs/new');
+  const existing = doc(s, 'trips/T/costs/byM1');
+  for (const patch of [
+    { extra: true }, { name: '' }, { name: 'x'.repeat(41) }, { name: 42 },
+    { amountMinor: 1.5 }, { amountMinor: -1 }, { amountMinor: 1000000000000 }, { amountMinor: '100' },
+    { currency: 'myr' }, { currency: 'MY' }, { currency: 'MYRR' }, { currency: 'US1' }, { currency: 123 },
+    { day: -1 }, { day: 32 }, { day: 1.5 }, { day: '3' },
+  ]) {
+    await assertFails(setDoc(fresh, cost('m1', patch)));
+    await assertFails(updateDoc(existing, patch));
+  }
+  const saved = (await assertSucceeds(getDoc(existing))).data();
+  for (const key of Object.keys(saved)) {
+    const create = cost('m1');
+    const replace = { ...saved };
+    delete create[key];
+    delete replace[key];
+    await assertFails(setDoc(fresh, create));
+    await assertFails(setDoc(existing, replace));
+  }
+});
+
+test('costs: shortening a trip requires a valid day even when editing only the name', async () => {
+  await seedCosts();
+  await assertSucceeds(updateDoc(doc(db('org'), 'trips/T'), { daysCount: 2 }));
+  const ref = doc(db('m1'), 'trips/T/costs/byM1');
+  await assertFails(updateDoc(ref, { name: 'Dinner' }));
+  await assertSucceeds(updateDoc(ref, { day: 0 }));
+});
+
+test('costs: peers and the organizer cannot edit or delete a current member’s cost', async () => {
+  await seedCosts();
+  for (const uid of ['m2', 'org']) {
+    const ref = doc(db(uid), 'trips/T/costs/byM1');
+    await assertFails(updateDoc(ref, { name: 'Dinner' }));
+    await assertFails(deleteDoc(ref));
+  }
+});
+
+test('costs: only the organizer can manage a departed member’s cost', async () => {
+  await seedCosts();
+  const ref = doc(db('org'), 'trips/T/costs/byGone');
+  const peer = doc(db('m2'), ref.path);
+  await assertFails(updateDoc(peer, { amountMinor: 500 }));
+  await assertFails(deleteDoc(peer));
+  await assertFails(updateDoc(ref, { addedBy: 'org' }));
+  await assertSucceeds(updateDoc(ref, { amountMinor: 500 }));
+  await assertSucceeds(deleteDoc(ref));
+});
+
+test('costs: locked and past-return trips stay readable but refuse all writes', async () => {
+  for (const state of [{ status: 'locked' }, { endDate: '2020-01-02' }]) {
+    await seedCosts(state);
+    for (const [uid, id] of [['m1', 'byM1'], ['org', 'byGone']]) {
+      const s = db(uid);
+      const ref = doc(s, 'trips/T/costs/' + id);
+      await assertSucceeds(getDoc(ref));
+      await assertFails(setDoc(doc(s, 'trips/T/costs/new'), cost(uid)));
+      await assertFails(updateDoc(ref, { day: 1 }));
+      await assertFails(deleteDoc(ref));
+    }
+  }
+});
+
+test('costs: during trip deletion only the organizer can read and clean up', async () => {
+  await seedCosts({ deleting: true });
+  const org = db('org');
+  const member = db('m1');
+  const own = doc(member, 'trips/T/costs/byM1');
+  await assertFails(getDoc(own));
+  await assertFails(setDoc(doc(member, 'trips/T/costs/new'), cost('m1')));
+  await assertFails(updateDoc(own, { day: 1 }));
+  await assertFails(deleteDoc(own));
+  await assertSucceeds(getDocs(collection(org, 'trips/T/costs')));
+  await assertFails(setDoc(doc(org, 'trips/T/costs/new'), cost('org')));
+  await assertFails(updateDoc(doc(org, 'trips/T/costs/byGone'), { day: 1 }));
+  await assertSucceeds(deleteDoc(doc(org, own.path)));
+});

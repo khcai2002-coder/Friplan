@@ -1,6 +1,6 @@
 # Firestore rules tests (manual, not part of CI)
 
-47 cases against `firestore.rules` in the local Firestore emulator (demo project id, never touches the live project).
+56 cases against `firestore.rules` in the local Firestore emulator (demo project id, never touches the live project).
 Needs JDK 21+ and network once (the emulator jar is cached by firebase-tools). Run outside the repo so no packages are added here:
 
 ```powershell
