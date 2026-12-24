@@ -1,0 +1,93 @@
+# PR guard (workflow v3). Copied into a project as .github/workflows/guard.yml (setup, or scripts/sync-v3.ps1).
+# FAILS on a committed secret-type file or a newly skipped/focused test. WARNS (the job still passes) on a large
+# change, a sensitive path, a changed/deleted old test or a possible skip option: the merge step shows these to the
+# owner first. It catches honest mistakes, not every skip form; gitleaks (ci.yml) checks file contents and history.
+# It reads the diff only and runs no project code. tools/test-guard.sh in the hub tests the script below.
+name: Guard
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Check the change
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          limit=400
+          tests='(^|/)(tests?|__tests__|specs?|androidTest)/|\.(test|spec)\.[cm]?[jt]sx?$|(^|/)(test|test-[^/]*|[^/]*[-_]test)\.[cm]?[jt]sx?$|Tests?\.(kt|java)$|(^|/)(test_[^/]*|conftest)\.py$|_test\.py$'
+          code='\.([cm]?[jt]sx?|kt|java|py)$'
+          end='([^A-Za-z0-9_]|$)'
+          # A call (or a tagged template), not a property such as result.test.skip.
+          skips="(^|[^A-Za-z0-9_.])(it|test|describe|suite)(\.[A-Za-z]+)*\.(skip|only|todo|fixme)(\.[A-Za-z]+)* *[(<\`]"
+          skips="$skips|(^|[^A-Za-z0-9_.])(x(it|test|describe)|(t|ctx|context)\.(skip|todo)) *\("
+          skips="$skips|@(Ignore|Disabled)$end|@(pytest\.mark|unittest)\.(skip|skipif|skipIf|xfail)$end"
+          skips="$skips|(^|[^A-Za-z0-9_])(pytest\.(skip|xfail)|self\.skipTest) *\(|raise +(unittest\.)?SkipTest"
+          # Forms a line search cannot judge: warned, not failed.
+          maybe="(^|[{,(]) *(skip|todo) *: *(true|!|['\"\`])|(^|[{,(]) *only *: *true|\.(runIf|skipIf) *\(|^ *\.(skip|only|todo) *\("
+          fixtures='(^|/)(fixtures|__fixtures__|testdata)/'   # sample files there only warn, unless named like a test
+          named='\.(test|spec)\.[cm]?[jt]sx?$|Tests?\.(kt|java)$|(^|/)test_[^/]*\.py$|_test\.py$'
+          forbidden='(^|/)(\.env(\..*)?|local\.properties|\.npmrc|\.netrc|id_rsa|id_ed25519|credentials\.json|client_secret[^/]*\.json|service-account[^/]*\.json|[^/]*\.(jks|keystore|p12|pfx|key))$'
+          allowed='(^|/)(\.env\.(example|sample|template)|app/debug\.keystore)$'
+          sensitive='^\.(github|claude)/|(^|/)(\.gitignore|\.gitattributes|package\.json|firebase\.json|AndroidManifest\.xml)$|\.(rules|pem)$|\.gradle(\.kts)?$'
+          uncounted='(^|/)(package-lock\.json|[^/]*\.lock|pnpm-lock\.yaml)$|^docs/|\.md$'
+
+          fail=0; lines=0; hit=''; old=''; unsure=''
+          # A file name must not be able to start a new annotation line.
+          clean() { local s=${1//$'\n'/ }; s=${s//$'\r'/ }; printf '%s' "${s//%/%25}"; }
+          flag() { local m; m=$(clean "$2"); echo "::warning title=Guard: $1::$m"; echo "- **$1:** \`${m//\`/\'}\`" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"; }
+          stop() { local m; m=$(clean "$2"); echo "::error title=Guard: $1::$m"; echo "- **$1 (failed):** \`${m//\`/\'}\`" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"; fail=1; }
+          is() { grep -qE "$1" <<< "$2"; }
+          is_test() { is "$tests" "$1" && ! is '^docs/' "$1"; }
+
+          mb=$(git merge-base "$BASE" "$HEAD")
+          list=$(mktemp)
+          git diff -M --numstat -z "$mb" "$HEAD" > "$list"
+          while IFS= read -r -d '' rec; do
+            add=${rec%%$'\t'*}; rec=${rec#*$'\t'}; del=${rec%%$'\t'*}; file=${rec#*$'\t'}; from=$file
+            if [ -z "$file" ]; then IFS= read -r -d '' from; IFS= read -r -d '' file; fi   # a rename: old name, new name
+            exists=0; git cat-file -e "$HEAD:$file" 2>/dev/null && exists=1
+            if [ "$add" != "-" ] && ! is "$uncounted" "$file"; then lines=$((lines + add + del)); fi
+            if [ "$exists" = 1 ]; then
+              bad=0
+              if grep -qiE '(^|/)\.logs/' <<< "$file"; then bad=1
+              elif grep -qiE "$forbidden" <<< "$file" && ! grep -qiE "$allowed" <<< "$file"; then bad=1
+              elif grep -qiE '\.pem$' <<< "$file" && git cat-file blob "$HEAD:$file" | grep -a 'PRIVATE KEY' > /dev/null; then bad=1
+              fi
+              [ "$bad" = 0 ] || stop "file that must never be committed" "$file"
+            fi
+            if grep -qiE "$sensitive" <<< "$file"; then hit="$hit $file"; elif grep -qiE "$sensitive" <<< "$from"; then hit="$hit $from"; fi
+            if is_test "$from" && git cat-file -e "$mb:$from" 2>/dev/null; then
+              # Any rename counts: the new name may no longer be picked up by the test runner.
+              if [ "$exists" = 0 ] || [ "$del" != 0 ] || [ "$from" != "$file" ]; then old="$old $from"; fi
+            fi
+            if [ "$exists" = 1 ] && is_test "$file" && is "$code" "$file"; then
+              diff=$(git diff -M --text -U0 "$mb" "$HEAD" -- ":(literal)$from" ":(literal)$file")
+              # Added lines only, without comment lines.
+              new=$(sed -n '/^@@/,$p' <<< "$diff" | sed -n 's/^+//p' | { grep -avE '^[[:space:]]*(//|/\*|\*|#)' || true; })
+              sample=0; if is "$fixtures" "$file" && ! is "$named" "$file"; then sample=1; fi
+              if grep -qaE "$skips" <<< "$new"; then
+                if [ "$sample" = 0 ]; then stop "test newly skipped or focused" "$file"; else unsure="$unsure $file"; fi
+              elif grep -qaE "$maybe" <<< "$new"; then unsure="$unsure $file"; fi
+            fi
+          done < "$list"
+
+          [ "$lines" -le "$limit" ] || flag "large change" "$lines changed lines (limit $limit, docs and lock files not counted)"
+          [ -z "$hit" ] || flag "sensitive files changed" "${hit# }"
+          [ -z "$old" ] || flag "existing tests changed or deleted" "${old# }"
+          [ -z "$unsure" ] || flag "a test may be skipped or limited" "${unsure# }"
+          echo "guard: $lines counted lines, failed=$fail"
+          exit $fail
