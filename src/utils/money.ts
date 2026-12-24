@@ -42,6 +42,14 @@ export function formatMinor(minor: number, currency: string) {
   });
 }
 
+export function formatReceiptAmount(minor: number, currency: string) {
+  const amount = fromMinor(minor, currency);
+  const digits = Number.isInteger(amount) ? 0 : currencyDecimals(currency);
+  return amount.toLocaleString('zh-CN', {
+    minimumFractionDigits: digits, maximumFractionDigits: digits,
+  }) + ' ' + currency.trim().toUpperCase();
+}
+
 export function parseCents(value: string | number) {
   return parseAmountInput(String(value), 'EUR');
 }

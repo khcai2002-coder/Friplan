@@ -1,4 +1,4 @@
-import { formatMinor } from '../../utils/money';
+import { formatReceiptAmount } from '../../utils/money';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Paperclip, Square } from 'lucide-react';
 import type { Member, MemoItem, Trip } from '../../types/trip';
@@ -70,31 +70,45 @@ function tripDetails({ trip, mapDayFilter, currentMember, onToggleMemo }: DeskOb
         </span>
       </>
     ),
-    receipt: (
-      <>
-        <span aria-hidden className="receipt-jagged-top absolute inset-x-0 -top-1.5" />
-        <span aria-hidden className="receipt-jagged-bottom absolute inset-x-0 -bottom-1.5" />
-        <span key={mapDayFilter} className={`${preview} ${items.length ? '' : 'flex flex-col'}`}>
-          {!items.length && <span className="block max-lg:mt-auto">暂无费用</span>}
-          {items.map(item => (
-            <span key={("amountMinor" in item.source ? "cost-" : "stop-") + item.source.id} className="flex justify-between gap-1">
-              <span className="truncate" title={item.name}>{item.name}</span>
-              <span className="max-w-2/3 shrink-0 truncate">{formatMinor(item.amountMinor, item.currency)}</span>
-            </span>
-          ))}
-        </span>
+    receipt: <ReceiptPreview page={mapDayFilter} items={items} totals={totals} />,
+  };
+}
+
+function ReceiptPreview({ page, items = [], totals = [] }: {
+  page: number | 'all';
+  items?: ReturnType<typeof getReceiptPage>['rows'];
+  totals?: ReturnType<typeof getReceiptPage>['totals'];
+}) {
+  return (
+    <span className="receipt-sheet flex h-full w-full flex-col px-2 lg:px-4 font-sans text-neutral-950">
+      <span className="shrink-0 pt-1 lg:pt-3 text-right lg:text-center">
+        <span className="block text-[10px] lg:text-sm tracking-[0.3em] text-neutral-600">发票</span>
+        <span className="block truncate text-lg lg:text-3xl font-bold">{page === 'all' ? '全部' : `Day ${page}`}</span>
+      </span>
+      <span className="receipt-dashes my-1 lg:my-3 shrink-0" />
+      <span key={page} className={`${scroll} leading-5 lg:leading-7`}>
+        {!items.length && <span className="block text-right lg:text-center text-neutral-500">暂无费用</span>}
+        {items.map(item => (
+          <span key={('amountMinor' in item.source ? 'cost-' : 'stop-') + item.source.id} className="flex justify-between gap-1">
+            <span className="truncate" title={item.name}>{item.name}</span>
+            <span className="max-w-[80%] shrink-0 text-right font-mono wrap-anywhere">{formatReceiptAmount(item.amountMinor, item.currency)}</span>
+          </span>
+        ))}
         {!!totals.length && (
-          <span className={`${scroll} mt-auto max-h-[41px] shrink-0 border-t border-dashed border-espresso/40 leading-5`}>
-            {totals.map(({ currency, amountMinor }) => (
-              <span key={currency}>
-                <span className="flex justify-between font-bold">总计 <span className="truncate">{formatMinor(amountMinor, currency)}</span></span>
+          <>
+            <span className="receipt-dashes block my-1 lg:my-3" />
+            {totals.map(({ currency, amountMinor }, index) => (
+              <span key={currency} className="flex justify-between gap-1 font-mono font-bold">
+                <span>{index === 0 && 'TOTAL'}</span>
+                <span className="min-w-0 text-right wrap-anywhere">{formatReceiptAmount(amountMinor, currency)}</span>
               </span>
             ))}
-          </span>
+            <span className="receipt-dashes block my-1 lg:my-3" />
+          </>
         )}
-      </>
-    ),
-  };
+      </span>
+    </span>
+  );
 }
 
 function PlannerCard({ shelf, trip, desktop, availableDays, mapDayFilter, activeDrawer, onChangeDay, onOpen }: DeskObjectsProps) {
@@ -144,7 +158,7 @@ export function DeskObjects(props: DeskObjectsProps | { desktop: boolean; onCrea
   const scrolled = useRef(false);
   const details = empty ? {
     memo: '暂无待办',
-    receipt: '暂无预算',
+    receipt: <ReceiptPreview page="all" />,
   } : tripDetails(props);
   const scope = empty || props.mapDayFilter === 'all' ? '全部' : `Day ${props.mapDayFilter}`;
   const [wide] = useState(() => window.matchMedia('(min-width: 720px)'));
@@ -160,7 +174,7 @@ export function DeskObjects(props: DeskObjectsProps | { desktop: boolean; onCrea
       position: 'right-0 top-0 lg:right-6', paper: 'memo-sticky-paper memo-curled-corner rounded-sm',
     },
     { id: 'planner', label: '日程', ...bottomCards.planner },
-    { id: 'receipt', label: empty || !desktop ? '预算' : `预算 · ${scope}`, ...bottomCards.receipt },
+    { id: 'receipt', label: empty || !desktop ? '预算' : `预算 · ${scope}`, position: bottomCards.receipt.position, paper: `${bottomCards.receipt.paper} receipt-shadow` },
   ] as const;
 
   return (
@@ -193,9 +207,9 @@ export function DeskObjects(props: DeskObjectsProps | { desktop: boolean; onCrea
           data-testid={`${desktop ? 'desk-object' : 'mobile-edge'}-${id}`}
           onClick={empty ? undefined : () => props.onOpen(id)}
           className={`${card} ${position} ${paper} enabled:cursor-pointer focus-visible:-outline-offset-2 ${!empty && props.activeDrawer === id ? 'opacity-0' : ''}`}>
-          <span className={heading}>
+          {id === 'receipt' ? <span className="sr-only">{label}</span> : <span className={heading}>
             <span className="truncate">{label}</span>
-          </span>
+          </span>}
           {id === 'planner' ? '暂无日程' : details[id]}
         </button>
       ))}

@@ -28,7 +28,7 @@ import {
 } from './data/mockTrips';
 import {
   applyPollVote,
-  canDeleteMemo, canEndTrip, canLeaveTrip, canManageItem, canManageMemo, canRemoveMember,
+  canDeleteMemo, canEditStop, canEndTrip, canLeaveTrip, canManageItem, canManageMemo, canRemoveMember,
   canTickMemo, editable, isHistoryTrip, removeDemoMember,
   dayPrimaryChanges,
   sortItineraryItems,
@@ -577,9 +577,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
 
   const { restore } = itemModalState;
   const editingItem = !restore ? deskItems.find(item => item.id === itemModalState.editingItem?.id) : undefined;
-  const canEditItem = !!editingItem && (editingItem.fromPollId
-    ? canChangeAdoptedStop(activeTrip, editingItem, currentMember.id)
-    : canManageItem(activeTrip, editingItem, currentMember.id));
+  const canEditItem = !!editingItem && canEditStop(activeTrip, editingItem, currentMember.id);
   const showItemForm = screen === 'P2' && itemModalState.open &&
     (restore || itemModalState.mode === 'add' ? editable(activeTrip) : canEditItem);
 

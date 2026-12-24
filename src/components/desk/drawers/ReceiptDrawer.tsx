@@ -1,26 +1,30 @@
-import { useMemo, useState } from 'react';
-import { canManageItem, editable, getReceiptPage, receiptPages, stopAdderLabel } from '../../../utils/tripRules';
-import { currencyDecimals, formatMinor, fromMinor, parseAmountInput, sanitizeAmountInput } from '../../../utils/money';
-import type { StandaloneCost } from '../../../types/trip';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import {
+  canEditStop, canManageItem, editable, getReceiptGroups, receiptPages, resolveSwipe, stopAdderLabel,
+} from '../../../utils/tripRules';
+import { currencyDecimals, formatReceiptAmount, fromMinor, parseAmountInput, sanitizeAmountInput } from '../../../utils/money';
+import type { ItineraryItem, StandaloneCost } from '../../../types/trip';
 import type { CostChange } from '../../../firebase/costData';
 import { CurrencyPicker } from '../../Modals';
 import { defaultCurrency, rememberCurrency } from '../../../utils/defaultCurrency';
 import type { DrawerProps } from '../DeskModuleDrawers';
 
-const arrowClass = 'size-11 shrink-0 rounded-full text-3xl leading-none cursor-pointer enabled:hover:bg-[#F5EDDC] disabled:pointer-events-none disabled:opacity-30';
+const pageLabel = (day: number | 'all') => day === 'all' ? '全部' : day === 0 ? '行前' : `Day ${day}`;
 
-const pageLabel = (day: number | 'all') => day === 'all' ? '全部' : day === 0 ? '行前' : `第${day}天`;
-
-function CostForm({ trip, availableDays, onCostChange, cost, initialDay, close, onDeleteError }:
-  Pick<DrawerProps, 'trip' | 'availableDays' | 'onCostChange'> & {
-    cost?: StandaloneCost; initialDay: number; close: () => void; onDeleteError: () => void;
+function CostForm({ trip, onCostChange, cost, day, close, onDeleteError, deleteError }:
+  Pick<DrawerProps, 'trip' | 'onCostChange'> & {
+    cost?: StandaloneCost; day: number; close: () => void;
+    onDeleteError: () => void; deleteError: boolean;
   }) {
   const [name, setName] = useState(cost?.name ?? '');
-  const [day, setDay] = useState(cost?.day ?? initialDay);
   const [currency, setCurrency] = useState(() => cost?.currency ?? defaultCurrency(trip.destination));
   const [amount, setAmount] = useState(cost ? String(fromMinor(cost.amountMinor, currency)) : '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const form = useRef<HTMLFormElement>(null);
+  useLayoutEffect(() => {
+    form.current?.scrollIntoView({ block: 'nearest' });
+  }, []);
 
   async function write(change: CostChange) {
     setBusy(true);
@@ -39,27 +43,26 @@ function CostForm({ trip, availableDays, onCostChange, cost, initialDay, close, 
   function save() {
     const amountMinor = parseAmountInput(amount, currency);
     if (!name.trim()) return setError('请输入费用名称');
-    if (day > trip.daysCount) return setError('请重新选择日期');
     if (amountMinor === null) return setError(`请输入非负金额，该货币最多 ${currencyDecimals(currency)} 位小数`);
     const input = { name: name.trim(), day, amountMinor, currency };
     void write(cost ? { kind: 'update', id: cost.id, input } : { kind: 'add', input });
   }
 
-  return <form onSubmit={event => { event.preventDefault(); save(); }}>
-    <fieldset disabled={busy} className="grid min-w-0 grid-cols-[1fr_auto] items-center gap-2 py-3 text-sm">
-      <input aria-label="费用名称" placeholder="费用名称" maxLength={40} value={name}
-        onChange={e => setName(e.target.value)} className="min-w-0 border-b py-2" />
-      <select aria-label="费用日期" value={day} onChange={e => setDay(Number(e.target.value))}>
-        {[0, ...availableDays].map(d => <option key={d} value={d}>{pageLabel(d)}</option>)}
-      </select>
+  return <form ref={form} onFocus={event => event.currentTarget.scrollIntoView({ block: 'nearest' })}
+    onSubmit={event => { event.preventDefault(); save(); }}>
+    <fieldset disabled={busy} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 py-2 text-base">
+      <input autoFocus aria-label="费用名称" placeholder="费用名称" maxLength={40} value={name}
+        onChange={e => setName(e.target.value)} className="col-span-2 min-w-0 border-b border-dashed border-espresso/30 py-2" />
       <input aria-label="金额" type="text" inputMode="decimal" placeholder="金额" value={amount}
-        onChange={e => setAmount(sanitizeAmountInput(e.target.value, currency))} className="min-w-0 border-b py-2" />
+        onChange={e => setAmount(sanitizeAmountInput(e.target.value, currency))} className="min-w-0 border-b border-dashed border-espresso/30 py-2 font-mono" />
       <CurrencyPicker trip={trip} currency={currency} onSelect={code => {
         setCurrency(code);
         setAmount(value => sanitizeAmountInput(value, code));
       }} />
-      {error && <p role="alert" className="col-span-2 text-terracotta-dark">{error}</p>}
-      <div className="col-span-2 flex gap-5 py-2 font-bold">
+      {!busy && (error || deleteError) && <p role="alert" className="col-span-2 text-terracotta-dark">
+        {error || '删除失败，请重试'}
+      </p>}
+      <div className="col-span-2 flex gap-5 text-sm font-bold [&>button]:min-h-11 [&>button]:cursor-pointer">
         <button type="submit">{busy ? '处理中…' : '保存'}</button>
         <button type="button" onClick={close}>取消</button>
         {cost && <button type="button" className="ml-auto text-terracotta-dark" onClick={() => {
@@ -71,125 +74,162 @@ function CostForm({ trip, availableDays, onCostChange, cost, initialDay, close, 
 }
 
 export function ReceiptDrawer({
-  shell,
-  availableDays,
-  mapDayFilter, currentMember, onCostChange,
-  onChangeMapDayFilter,
-  trip,
-  onClose,
-  onFocusMapItem,
+  shell, availableDays, mapDayFilter, onChangeMapDayFilter, trip, currentMember, onCostChange, onEditItem, onClose,
 }: DrawerProps) {
   const [before, setBefore] = useState(false);
+  const [editing, setEditing] = useState<{ key: string; deleteError?: boolean } | null>(null);
+  const start = useRef<{ id: number; x: number; y: number } | null>(null);
+  const swiped = useRef(false);
+  const paper = useRef<HTMLDivElement>(null);
   const page = before ? 0 : mapDayFilter;
-  const [editing, setEditing] = useState<string | null>(null);
-  const [deleteError, setDeleteError] = useState(false);
-  function navigate(next: number | 'all') {
+  const activeDot = useRef<HTMLButtonElement>(null);
+  // Long trips can have more dots than fit in the fixed footer.
+  useLayoutEffect(() => {
+    const dots = activeDot.current?.parentElement;
+    if (dots && dots.scrollHeight > dots.clientHeight) activeDot.current?.scrollIntoView({ block: 'nearest' });
+  }, [page]);
+  const pages = receiptPages(availableDays);
+  const index = pages.indexOf(page);
+  const open = !!shell;
+  const receipt = useMemo(() => open && getReceiptGroups(trip.items, page, trip.daysCount, trip.costs),
+    [open, trip.items, page, trip.daysCount, trip.costs]);
+
+  if (!shell || !receipt) return null;
+  const { groups, pageTotals } = receipt;
+  const canEdit = (source: ItineraryItem | StandaloneCost) => 'amountMinor' in source
+    ? canManageItem(trip, source, currentMember.id) : canEditStop(trip, source, currentMember.id);
+  const hasEditableRow = groups.some(group => group.rows.some(row => canEdit(row.source)));
+  const formProps = {
+    trip, onCostChange,
+    // A failed deletion can remove and then restore the row in the live collection.
+    deleteError: !!editing?.deleteError,
+    onDeleteError: () => setEditing(current => current && current === editing ? { ...current, deleteError: true } : current),
+    close: () => {
+      if (paper.current?.querySelector('form:focus-within')) paper.current.focus({ preventScroll: true });
+      setEditing(current => current === editing ? null : current);
+    },
+  };
+
+  function navigate(next: number | 'all' | undefined) {
+    if (next === undefined || next === page) return;
+    paper.current?.focus({ preventScroll: true });
     setEditing(null);
-    setDeleteError(false);
     setBefore(next === 0);
     if (next !== 0) onChangeMapDayFilter(next);
   }
-  const formProps = {
-    trip, availableDays, onCostChange, initialDay: page === 'all' ? 0 : page,
-    close: () => { setEditing(null); setDeleteError(false); },
-    onDeleteError: () => setDeleteError(true),
-  };
-  const pages = receiptPages(availableDays);
-  const index = pages.indexOf(page);
-  const { rows, totals } = useMemo(
-    () => getReceiptPage(trip.items, page, trip.daysCount, trip.costs),
-    [trip.items, page, trip.daysCount, trip.costs]
-  );
-
-  if (!shell) return null;
 
   return shell.render(
-    <div
-      onClick={(e) => e.stopPropagation()}
-      className={`${shell.originAnim} w-full max-w-md text-[#49382C]`}
+    <div ref={paper} tabIndex={-1}
+      className={`${shell.originAnim} receipt-shadow w-[min(92vw,26rem)] font-sans text-neutral-950 outline-none`}
+      onKeyDown={event => {
+        if ((event.target as Element).closest('form') || event.altKey || event.ctrlKey || event.metaKey) return;
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+          event.preventDefault();
+          navigate(pages[index + (event.key === 'ArrowLeft' ? -1 : 1)]);
+        }
+      }}
+      onPointerDown={event => {
+        swiped.current = false;
+        const target = event.target as Element;
+        if (!event.isPrimary || event.button !== 0 || target.closest('form')) return;
+        start.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
+        target.setPointerCapture(event.pointerId);
+      }}
+      onPointerCancel={() => {
+        start.current = null;
+        swiped.current = false;
+      }}
+      onPointerUp={event => {
+        const from = start.current;
+        start.current = null;
+        if (!from || from.id !== event.pointerId) return;
+        const step = resolveSwipe(event.clientX - from.x, event.clientY - from.y);
+        if (!step) return;
+        swiped.current = true;
+        navigate(pages[index + step]);
+      }}
+      onClickCapture={event => {
+        if (swiped.current && event.detail) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }}
     >
-      <div aria-hidden="true" className="receipt-jagged-top" />
-      <div className="flex max-h-[84dvh] flex-col overflow-hidden border-x border-[#D8C4A4] bg-[#FBF8F1] shadow-[0_26px_64px_rgba(73,56,44,0.34)]">
-        <header className="flex shrink-0 items-center gap-2 border-b border-dashed border-[#D8C4A4] px-3 py-2">
-          <button
-            type="button"
-            aria-label="上一页"
-            disabled={index === 0}
-            onClick={() => navigate(pages[index - 1])}
-            className={arrowClass}
-          >
-            ‹
-          </button>
-          <div className="min-w-0 flex-1 text-center">
-            <h2 className="font-serif text-lg font-bold">预算明细</h2>
-            <p className="truncate text-xs">{trip.title}</p>
+      <div className="receipt-sheet touch-pan-y">
+        <div className="receipt-column flex h-[min(88dvh,46rem)] flex-col px-[8%] pt-[9%] pb-4">
+          <header className="relative shrink-0 text-center">
+            <div className="receipt-close absolute -top-6 -right-5">{shell.closeButton}</div>
+            <p className="pl-[0.3em] text-xl tracking-[0.3em] text-neutral-600">发票</p>
+            <h2 aria-live="polite" className="mt-2 text-[clamp(2.25rem,12vw,3.25rem)] leading-tight font-bold">{pageLabel(page)}</h2>
+            <div className="receipt-dashes mt-6 mb-4" />
+          </header>
+          <div key={page} className="no-scrollbar min-h-0 flex-1 touch-pan-y overflow-y-auto overscroll-contain">
+            {!pageTotals.length && <p className="my-3 text-center text-sm text-neutral-500">暂无费用</p>}
+            {groups.map(({ day, rows }, i) => (
+              <section key={day} className="text-[clamp(1rem,5.4vw,1.375rem)]">
+                {i > 0 && <div className="receipt-dashes receipt-dashes-short my-3" />}
+                {page === 'all' && <h3 className="text-xs text-neutral-500">{pageLabel(day)}</h3>}
+                {rows.map(({ source, name, amountMinor, currency }) => {
+                  const cost = 'amountMinor' in source ? source : undefined;
+                  const key = (cost ? 'cost-' : 'stop-') + source.id;
+                  const manage = canEdit(source);
+                  if (cost && manage && editing?.key === key) {
+                    return <CostForm key={key} {...formProps} cost={cost} day={day} />;
+                  }
+                  const departed = cost && !trip.members.some(m => m.id === cost.addedBy)
+                    && trip.departed.some(m => m.id === cost.addedBy);
+                  const content = <>
+                    <span className="min-w-0">
+                      <span className="line-clamp-2 wrap-anywhere">{name}</span>
+                      {departed && <span className="block truncate text-xs text-neutral-500">
+                        {stopAdderLabel({ addedBy: cost.addedBy, createdBy: '' }, trip)}
+                      </span>}
+                    </span>
+                    <span className="max-w-[80%] shrink-0 text-right font-mono wrap-anywhere">{formatReceiptAmount(amountMinor, currency)}</span>
+                  </>;
+                  const rowClass = 'flex min-h-10 w-full items-baseline justify-between gap-2 py-1 text-left';
+                  if (!manage) return <div key={key} className={rowClass}>{content}</div>;
+                  return <button key={key} type="button" className={rowClass + ' cursor-pointer hover:bg-black/5'}
+                    onClick={() => {
+                      if ('amountMinor' in source) return setEditing({ key });
+                      onEditItem(source);
+                      onClose();
+                    }}>{content}</button>;
+                })}
+                {editable(trip) && (editing?.key === `add-${day}` ? <CostForm {...formProps} day={day} /> :
+                  <button type="button" className="min-h-10 w-full cursor-pointer py-1 text-left text-neutral-500 hover:text-neutral-800"
+                    onClick={() => setEditing({ key: `add-${day}` })}>+ 添加预算</button>)}
+              </section>
+            ))}
           </div>
-          <button
-            type="button"
-            aria-label="下一页"
-            disabled={index === pages.length - 1}
-            onClick={() => navigate(pages[index + 1])}
-            className={arrowClass}
-          >
-            ›
-          </button>
-        </header>
-
-        <div className="flex shrink-0 items-start justify-between px-5 py-3">
-          <div aria-live="polite">
-            <h3 className="font-serif text-3xl font-bold">
-              {pageLabel(page)}
-            </h3>
-            <p className="mt-1 text-xs">共 {rows.length} 笔</p>
-          </div>
-          {deleteError && <p role="alert" className="text-terracotta-dark">删除失败，请重试</p>}
-          {shell.closeButton}
-        </div>
-
-        <div key={page} className="min-h-0 divide-y divide-dashed divide-[#D8C4A4] overflow-y-auto overscroll-contain px-5">
-          {editable(trip) && (editing === '' ? <CostForm {...formProps} /> :
-            <button type="button" className="w-full py-3 text-sm font-bold" onClick={() => setEditing('')}>添加费用</button>)}
-          {rows.map(({ source, currency, amountMinor, name }) => {
-            const cost = 'amountMinor' in source ? source : undefined;
-            const key = (cost ? 'cost-' : 'stop-') + source.id;
-            const manage = cost && canManageItem(trip, cost, currentMember.id);
-            if (manage && editing === cost.id) return <CostForm key={key} {...formProps} cost={cost} />;
-            return <button key={key} type="button" disabled={!!cost && !manage}
-              onClick={() => {
-                if (cost) return setEditing(cost.id);
-                onFocusMapItem(source.id, source.day);
-                onClose();
-              }}
-              className="flex w-full items-center justify-between gap-2 py-3 text-left enabled:cursor-pointer enabled:hover:bg-[#F5EDDC]">
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-bold">{name}</span>
-                <span className="block truncate text-xs">
-                  {page === 'all' && pageLabel(source.day) + ' · '}
-                  {'location' in source ? source.location : stopAdderLabel({ addedBy: source.addedBy, createdBy: '' }, trip)}
-                  {manage && ' · 编辑'}
-                </span>
-              </span>
-              <span className="shrink-0 font-mono text-sm font-bold tabular-nums">{formatMinor(amountMinor, currency)}</span>
-            </button>;
-          })}
-        </div>
-
-        <footer className="shrink-0 border-t border-[#D8C4A4]">
-          {totals.length > 0 && (
-            <div className="max-h-[25dvh] space-y-1 overflow-y-auto border-b border-[#D8C4A4] bg-[#F5EDDC] px-5 py-3">
-              {totals.map(({ currency, amountMinor }) => (
-                <div key={currency} className="flex items-baseline justify-between gap-2 font-bold">
-                  <span className="text-sm">{currency} 合计</span>
-                  <span className="font-mono tabular-nums">
-                    {formatMinor(amountMinor, currency)}
-                  </span>
+          <div className="receipt-bottom shrink-0">
+            {pageTotals.length > 0 && <>
+              <div className="receipt-dashes my-4" />
+              <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-2 font-mono text-[clamp(1.125rem,6vw,1.5rem)] leading-snug font-bold">
+                <span>TOTAL</span>
+                <div className="no-scrollbar max-h-[3lh] touch-pan-y overflow-y-auto overscroll-contain text-right wrap-anywhere">
+                  {pageTotals.map(({ currency, amountMinor }) => (
+                    <div key={currency}>{formatReceiptAmount(amountMinor, currency)}</div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          )}
-        </footer>
+              </div>
+            </>}
+            <div className="receipt-dashes my-4" />
+            <footer data-editing={editing !== null} className="text-center">
+              <p className="text-base text-neutral-700">省下的钱也是旅费</p>
+              <p className="mt-2 text-xs text-neutral-500">{hasEditableRow ? '左右滑换天 · 点一行修改' : '左右滑换天'}</p>
+              <div className="mt-1 flex max-h-24 flex-wrap justify-center overflow-hidden">
+                {pages.map((day, i) => (
+                  <button type="button" key={day} ref={page === day ? activeDot : null} aria-label={`第 ${i + 1} 页`} aria-current={page === day ? 'page' : undefined}
+                    onClick={() => navigate(day)} className="grid size-8 cursor-pointer place-items-center">
+                    <span className={`size-2.5 rounded-full border-2 ${page === day ? 'border-neutral-700 bg-neutral-700' : 'border-neutral-400'}`} />
+                  </button>
+                ))}
+              </div>
+            </footer>
+          </div>
+        </div>
       </div>
-      <div aria-hidden="true" className="receipt-jagged-bottom" />
     </div>
   );
 }
