@@ -135,7 +135,7 @@ export function getReceiptGroups(items: ItineraryItem[], page: 'all' | number, d
     else group.totals.push({ currency: row.currency, amountMinor: row.amountMinor });
   }
   for (const group of groups) group.totals.sort((a, b) => b.amountMinor - a.amountMinor);
-  return { groups, pageTotals };
+  return { groups: groups.filter(group => group.day === 0 || group.rows.length > 0), pageTotals };
 }
 
 /**

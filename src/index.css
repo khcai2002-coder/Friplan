@@ -155,7 +155,9 @@
 
 .receipt-sheet {
   padding-block: 6px;
-  background: #faf7ee url("./assets/receipt/paper.jpg") center / 100% 100% no-repeat;
+  background:
+    linear-gradient(rgb(255 252 245 / 55%), rgb(255 252 245 / 55%)),
+    #faf7ee url("./assets/receipt/paper.jpg") center / 100% 100% no-repeat;
   mask:
     conic-gradient(from 140deg at 50% 0, black 80deg, transparent 0) top / 10px 6px repeat-x,
     linear-gradient(black 0 0) center / 100% calc(100% - 12px) no-repeat,

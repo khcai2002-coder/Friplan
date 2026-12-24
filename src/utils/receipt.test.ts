@@ -21,10 +21,11 @@ const costs: StandaloneCost[] = [
   { id: 'later', day: 4, name: '酒店', amountMinor: 500, currency: 'MYR', addedBy: organizer.id },
 ];
 
-test('all receipt groups retain empty days and combine stop and standalone amounts by currency', () => {
+test('all receipt groups keep pre-trip, omit empty days and combine stop and standalone amounts by currency', () => {
   const { groups, pageTotals } = getReceiptGroups(items, 'all', 3, costs);
-  assert.deepEqual(groups.map(g => g.day), [0, 1, 2, 3]);
-  assert.deepEqual(groups.map(g => g.rows.map(r => r.name)), [['往返机票'], ['车票', '餐厅'], ['门票'], []]);
+  assert.deepEqual(groups.map(g => g.day), [0, 1, 2]);
+  assert.deepEqual(groups.map(g => g.rows.map(r => r.name)), [['往返机票'], ['车票', '餐厅'], ['门票']]);
+  assert.deepEqual(getReceiptGroups([], 'all', 3).groups, [{ day: 0, rows: [], totals: [] }]);
   assert.deepEqual(groups[1].totals, [{ currency: 'EUR', amountMinor: 12300 }]);
   assert.deepEqual(pageTotals, [{ currency: 'MYR', amountMinor: 185000 }, { currency: 'EUR', amountMinor: 13800 }]);
   assert.deepEqual(groups.flatMap(g => g.rows), getReceiptPage(items, 'all', 3, costs).rows);

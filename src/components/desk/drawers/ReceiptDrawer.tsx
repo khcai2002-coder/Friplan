@@ -47,9 +47,9 @@ function CostForm({ trip, onCostChange, cost, day, close, onDeleteError, deleteE
   return <form onSubmit={event => { event.preventDefault(); save(); }}>
     <fieldset disabled={busy} className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 py-2 text-base">
       <input autoFocus aria-label="费用名称" placeholder="费用名称" maxLength={40} value={name}
-        onChange={e => setName(e.target.value)} className="col-span-2 min-w-0 py-2" />
+        onChange={e => setName(e.target.value)} className="col-span-2 min-w-0 border-b border-dashed border-espresso/30 py-2" />
       <input aria-label="金额" type="text" inputMode="decimal" placeholder="金额" value={amount}
-        onChange={e => setAmount(sanitizeAmountInput(e.target.value, currency))} className="min-w-0 py-2 font-mono" />
+        onChange={e => setAmount(sanitizeAmountInput(e.target.value, currency))} className="min-w-0 border-b border-dashed border-espresso/30 py-2 font-mono" />
       <CurrencyPicker trip={trip} currency={currency} onSelect={code => {
         setCurrency(code);
         setAmount(value => sanitizeAmountInput(value, code));
