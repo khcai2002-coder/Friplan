@@ -160,6 +160,16 @@ export interface MemoItem extends Partial<MemoOwners> {
   ownerId?: string;
 }
 
+export interface StandaloneCost {
+  id: string;
+  name: string;
+  amountMinor: number;
+  currency: string;
+  day: number;
+  addedBy: string;
+  createdAt?: number;
+}
+
 export interface Trip {
   id: string;
   title: string;
@@ -179,6 +189,7 @@ export interface Trip {
   inviteCode: string;
   members: Member[];
   items: ItineraryItem[];
+  costs: StandaloneCost[];
   polls: PollProposal[];
   pollSync?: 'syncing' | 'synced' | 'error';
   memos: MemoItem[];

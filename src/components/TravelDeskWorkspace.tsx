@@ -1,3 +1,4 @@
+import type { CostChange } from '../firebase/costData';
 import type { ShelfEntry } from '../utils/shelf';
 import type { ShelfSections } from '../utils/shelfUi';
 import { useEffect, useMemo, useState, type ComponentProps } from 'react';
@@ -67,6 +68,7 @@ interface TravelDeskWorkspaceProps {
   onCopyInviteLink: (link: string) => Promise<boolean>;
   trips: Trip[];
   onRequestLockTrip: () => void;
+  onCostChange: (change: CostChange) => Promise<void>;
   onEditMemo: (memo: MemoItem, text: string) => void;
   onShare: () => void;
   onCopyPureShareLink: () => Promise<string | undefined>;
@@ -132,7 +134,7 @@ export function TravelDeskWorkspace({
   onDemoLogout,
   onToggleRole,
   onCopyInviteLink,
-  onRequestLockTrip, trips, onEditMemo, onShare, onCopyPureShareLink,
+  onRequestLockTrip, trips, onCostChange, onEditMemo, onShare, onCopyPureShareLink,
   onOpenAddItem,
   onEditItem,
   onCancelProposal,
@@ -366,6 +368,7 @@ export function TravelDeskWorkspace({
         mapDayFilter={mapDayFilter}
         onChangeMapDayFilter={handleChangeMapDayFilter}
         onClose={handleCloseDrawer}
+        onCostChange={onCostChange}
         onEditMemo={onEditMemo}
         onOpenAddItem={(day) => onOpenAddItem(day ?? (mapDayFilter === 'all' ? 1 : mapDayFilter))}
         onEditItem={onEditItem}

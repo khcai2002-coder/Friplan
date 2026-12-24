@@ -52,6 +52,6 @@ export function docToTrip(
         avatarBg: avatarBg || '#5A7D66', mockEmail: '',
       };
     }),
-    items: [], polls: [], memos: [],
+    items: [], costs: [], polls: [], memos: [],
   };
 }

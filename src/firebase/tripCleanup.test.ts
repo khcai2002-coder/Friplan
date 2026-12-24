@@ -33,6 +33,7 @@ test('deletion revokes links, drains pages and children, then atomically removes
     ...['memos/m', 'memos/m/done/u', 'polls/p', 'polls/p/votes/u', 'polls/p/comments/c',
       'polls/p/changes/a', 'presence/u', 'members/u', 'removedMembers/w'].map(p => root + '/' + p),
     ...Array.from({ length: 401 }, (_, i) => root + '/items/' + i),
+    ...Array.from({ length: 401 }, (_, i) => root + '/costs/' + i),
     ...Array.from({ length: 400 }, (_, i) => root + '/members/' + i),
   ]);
   await deleteTripTree(store, 't', 'u', 'i', false);
@@ -43,6 +44,7 @@ test('deletion revokes links, drains pages and children, then atomically removes
     'memos/m/done/u', 'memos/m', 'polls/p/votes/u', 'polls/p/comments/c',
     'polls/p/changes/a', 'polls/p', 'presence/u',
   ].map(p => root + '/' + p));
+  assert.deepEqual(batches.slice(10, 12).map(page => page.length), [400, 1]);
   assert.deepEqual(batches.slice(-6, -4).map(page => page.length), [399, 1]);
   assert.deepEqual(batches.slice(-4), [[root + '/removedMembers/w'], [root + '/members/u', root], [personal], [pointer]]);
 });

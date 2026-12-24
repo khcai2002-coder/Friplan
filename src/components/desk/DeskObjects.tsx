@@ -1,10 +1,11 @@
+import { formatMinor } from '../../utils/money';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { Paperclip, Square } from 'lucide-react';
 import type { Member, MemoItem, Trip } from '../../types/trip';
 import { bottomCards, plannerDayLabel } from '../../utils/desk';
 import { usePlannerNavigation, type PlannerShelf } from './PlannerNavigation';
 import {
-  formatCurrencyAmount, getReceiptPage, myOpenTaskRows, plannerRows, receiptLabel, taskBadgeText,
+  getReceiptPage, myOpenTaskRows, plannerRows, taskBadgeText,
 } from '../../utils/tripRules';
 import { ticketSize } from '../../utils/ticketLayout';
 import { TicketCard, TicketPaper, ticketStyle } from './boardingPass/TicketCard';
@@ -33,7 +34,7 @@ const preview = `desk-preview flex-1 ${scroll}`;
 function tripDetails({ trip, mapDayFilter, currentMember, onToggleMemo }: DeskObjectsProps) {
   const rows = myOpenTaskRows(trip, currentMember.id);
   const openTasks = rows.length;
-  const { items, totals } = getReceiptPage(trip.items, mapDayFilter, trip.members.length);
+  const { rows: items, totals } = getReceiptPage(trip.items, mapDayFilter, trip.daysCount, trip.costs);
   return {
     memo: (
       <>
@@ -76,18 +77,17 @@ function tripDetails({ trip, mapDayFilter, currentMember, onToggleMemo }: DeskOb
         <span key={mapDayFilter} className={`${preview} ${items.length ? '' : 'flex flex-col'}`}>
           {!items.length && <span className="block max-lg:mt-auto">暂无费用</span>}
           {items.map(item => (
-            <span key={item.id} className="flex justify-between gap-1">
-              <span className="truncate" title={receiptLabel(item)}>{receiptLabel(item)}</span>
-              <span className="max-w-2/3 shrink-0 truncate">{formatCurrencyAmount(item.currency.trim(), item.costAmount)}</span>
+            <span key={("amountMinor" in item.source ? "cost-" : "stop-") + item.source.id} className="flex justify-between gap-1">
+              <span className="truncate" title={item.name}>{item.name}</span>
+              <span className="max-w-2/3 shrink-0 truncate">{formatMinor(item.amountMinor, item.currency)}</span>
             </span>
           ))}
         </span>
         {!!totals.length && (
           <span className={`${scroll} mt-auto max-h-[41px] shrink-0 border-t border-dashed border-espresso/40 leading-5`}>
-            {totals.map(({ currency, total, perPerson }) => (
+            {totals.map(({ currency, amountMinor }) => (
               <span key={currency}>
-                <span className="flex justify-between font-bold">总计 <span className="truncate">{formatCurrencyAmount(currency, total)}</span></span>
-                <span className="flex justify-between text-terracotta-dark">人均 <span className="truncate">{formatCurrencyAmount(currency, perPerson)}</span></span>
+                <span className="flex justify-between font-bold">总计 <span className="truncate">{formatMinor(amountMinor, currency)}</span></span>
               </span>
             ))}
           </span>

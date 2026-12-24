@@ -6,7 +6,7 @@ import { stopFields } from '../search/providers';
 import { isRealMode } from '../firebase/config';
 import { createSearchClient, readSearchConfig } from '../search/client';
 import { splitDestination } from '../utils/tripTicketMeta';
-import { parseCents } from '../utils/money';
+import { currencyDecimals, fromMinor, parseAmountInput, sanitizeAmountInput, toMinor } from '../utils/money';
 import { listCurrencies, prioritizeCurrencies, searchCurrencies } from '../utils/currencies';
 import React, { useEffect, useState } from 'react';
 import {
@@ -136,7 +136,7 @@ function CategoryPicker({ selected, onSelect }: {
   );
 }
 
-function CurrencyPicker({ trip, currency, onSelect }: {
+export function CurrencyPicker({ trip, currency, onSelect }: {
   trip: Trip;
   currency: string;
   onSelect: (code: string) => void;
@@ -300,7 +300,7 @@ export function AddOrEditItemModal({
   }, [picked, fillPlace]);
   const [costName, setCostName] = useState(initialItem?.costName ?? '');
   const [costAmount, setCostAmount] = useState(
-    initialItem ? String(initialItem.costAmount) : ''
+    initialItem ? String(fromMinor(toMinor(initialItem.costAmount, initialItem.currency), initialItem.currency)) : ''
   );
   const [currency, setCurrency] = useState(initialItem?.currency ?? 'EUR');
   const [confirmed, setConfirmed] = useState<boolean>(
@@ -334,9 +334,9 @@ export function AddOrEditItemModal({
       setError('请搜索地点或在地图上选择');
       return;
     }
-    const cents = parseCents(costAmount);
-    if (cents === null) {
-      setError('请输入非负预算金额，最多保留两位小数');
+    const minor = parseAmountInput(costAmount, currency);
+    if (minor === null) {
+      setError(`请输入非负金额，该货币最多 ${currencyDecimals(currency)} 位小数`);
       return;
     }
 
@@ -347,7 +347,7 @@ export function AddOrEditItemModal({
       location: restoreGroup ? location : location.trim(),
       description: description.trim(),
       costName: costName.trim(),
-      costAmount: cents / 100,
+      costAmount: fromMinor(minor, currency),
       currency: currency.trim().toUpperCase() || 'EUR',
       category,
       ...(initialItem?.icon && { icon: initialItem.icon }),
@@ -430,10 +430,13 @@ export function AddOrEditItemModal({
           <textarea aria-label="备注与攻略链接" id="item-desc" rows={3} className="planner-ruled-lines block w-full resize-none border-0 leading-8 shadow-none outline-none"
             value={description} onChange={e => setDescription(e.target.value)} placeholder="写备注…" />
           <div className="grid grid-cols-[minmax(0,3fr)_auto_minmax(0,5fr)] items-center gap-3">
-            <input type="number" inputMode="decimal" min="0" step="0.01" aria-label="金额" placeholder="金额"
-              value={costAmount} onChange={e => setCostAmount(e.target.value)}
+            <input type="text" inputMode="decimal" aria-label="金额" placeholder="金额"
+              value={costAmount} onChange={e => setCostAmount(sanitizeAmountInput(e.target.value, currency))}
               className={field + ' border-b border-black/20 focus:border-espresso outline-none'} />
-            <CurrencyPicker trip={trip} currency={currency} onSelect={setCurrency} />
+            <CurrencyPicker trip={trip} currency={currency} onSelect={code => {
+              setCurrency(code);
+              setCostAmount(value => sanitizeAmountInput(value, code));
+            }} />
             <input aria-label="项目" placeholder="项目" maxLength={40} value={costName}
               onChange={e => setCostName(e.target.value)}
               className={field + ' border-b border-black/20 focus:border-espresso outline-none'} />

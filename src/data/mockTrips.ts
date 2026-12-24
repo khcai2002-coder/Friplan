@@ -205,6 +205,7 @@ export const INITIAL_TRIPS: (Omit<Trip, 'polls'> & { polls: LegacyPoll[] })[] = 
         createdBy: '浩子',
       },
     ],
+    costs: [],
     polls: [
       {
         id: 'poll-belem-tart',
@@ -497,6 +498,7 @@ export const INITIAL_TRIPS: (Omit<Trip, 'polls'> & { polls: LegacyPoll[] })[] = 
         createdBy: '思琪',
       },
     ],
+    costs: [],
     polls: [
       {
         id: 'poll-kyo-night',
@@ -658,6 +660,7 @@ export const INITIAL_TRIPS: (Omit<Trip, 'polls'> & { polls: LegacyPoll[] })[] = 
         createdBy: '浩子',
       },
     ],
+    costs: [],
     polls: [
       {
         id: 'poll-png-done',

@@ -1,3 +1,4 @@
+import { costToDocData, type CostChange } from './firebase/costData';
 import { buildAdoptedItem, canChangeAdoptedStop, evaluatePoll, mergeAdoptedItems, presentPoll, restorePoll } from './utils/polls';
 import { isTripAccessLost } from './firebase/tripData';
 import { dayMoveFields, type StopInput } from './firebase/itemData';
@@ -64,6 +65,7 @@ function normalizeTripData(trip: SavedTrip): Trip {
   return {
     ...trip,
     isHistory: isHistoryTrip(trip),
+    costs: trip.costs ?? [],
     departed: trip.departed ?? [],
     items: (trip.items ?? []).map(item => {
       const fromPollId = seededPolls.get(item.id);
@@ -211,8 +213,8 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
         return incoming.map(trip => {
           const old = local.get(trip.id);
           if (!old) return trip;
-          const { items, polls, dailyNotes } = old;
-          return { ...trip, items, polls, dailyNotes };
+          const { items, costs, polls, dailyNotes } = old;
+          return { ...trip, items, costs, polls, dailyNotes };
         });
       });
     }, () => {
@@ -331,6 +333,16 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     };
   }, [data, openTripId, uid]);
 
+  useEffect(() => {
+    if (!data || !openTripId || !uid) return;
+    const replaceCosts = (costs: Trip['costs']) => setTrips(previous =>
+      previous.map(trip => trip.id === openTripId ? { ...trip, costs } : trip));
+    return data.subscribeCosts(openTripId, replaceCosts, code => {
+      replaceCosts([]);
+      if (!isTripAccessLost(code)) setToast('无法读取费用，请稍后重试');
+    });
+  }, [data, openTripId, uid]);
+
   const [memoSnapshot, setMemoSnapshot] = useState<{ tripId: string; uid: string; rows: MemoItem[] }>();
   useEffect(() => {
     if (!data || !openTripId || !uid) return;
@@ -350,6 +362,31 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       prev.map((t) => (t.id === activeTrip?.id ? updater(t) : t))
     );
   };
+
+  async function handleCostChange(change: CostChange) {
+    if (!activeTrip || !currentMember || !editable(activeTrip)) throw new Error('行程不可修改');
+    const { id, costs } = activeTrip;
+    const actor = currentMember.id;
+    if (change.kind !== 'add') {
+      const cost = costs.find(c => c.id === change.id);
+      if (!cost || !canManageItem(activeTrip, cost, actor)) throw new Error('无法修改费用');
+    }
+    if (isRealMode) {
+      if (!data || !uid) throw new Error('请重新登录');
+      if (change.kind === 'add') return data.addCost(id, change.input, uid);
+      if (change.kind === 'update') return data.updateCost(id, change.id, change.input);
+      return data.deleteCost(id, change.id);
+    }
+    if (change.kind === 'add') {
+      const now = Date.now();
+      const cost = { id: `cost-${now}`, ...costToDocData(change.input, actor, now) };
+      updateActiveTrip(t => ({ ...t, costs: [...t.costs, cost] }));
+    } else {
+      updateActiveTrip(t => ({ ...t, costs: change.kind === 'delete'
+        ? t.costs.filter(c => c.id !== change.id)
+        : t.costs.map(c => c.id === change.id ? { ...c, ...change.input } : c) }));
+    }
+  }
 
   const copyTextSafely = async (text: string, successMessage: string | null, failureMessage?: string) => {
     try {
@@ -454,6 +491,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           createdBy: me.name,
         },
       ] : [],
+      costs: [],
       polls: [],
       memos: [
         {
@@ -1021,6 +1059,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           trips={trips}
           boarding={!!boarding}
           onBoarding={openBoarding}
+          onCostChange={handleCostChange}
           onEditMemo={handleEditMemo}
           onShare={() => setScreen('PURE_SHARE')}
           onCopyPureShareLink={copyPureShareLink}
