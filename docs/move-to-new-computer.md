@@ -1,14 +1,25 @@
 # Move Friplan to a new computer
 
-Written 2026-12-24 for a possible move from the Windows laptop to a Mac. Nothing here has been tried on a Mac yet. Do the ai-dev-hq guide first: it covers the shared rules, scripts and AI tools.
+Written 2026-12-24 for a possible move from the Windows laptop to a Mac mini. The new-computer steps are for macOS only. Nothing here has been tried on a Mac yet. Do the ai-dev-hq guide first: it covers the shared rules, scripts and AI tools.
 
-This repo is public. Keep key values, account names, email addresses and private paths out of this file.
+This repo is public. Keep key values, email addresses and private paths out of this file. The GitHub account name appears only as part of the repo addresses.
 
 The live app does not depend on this computer. GitHub builds the preview site, and Firebase holds the accounts and trips. The move only affects where Friplan is developed.
 
 ## 1. Before you leave the old computer
 
-- In `C:\ai-dev\friplan`, `git status` shows no changes and every branch you still need is on GitHub. `git branch -vv` lists local branches. One without a name in square brackets has no matching branch on GitHub.
+- Everything is on GitHub. In `C:\ai-dev\friplan`, run these and read the results:
+
+  ```
+  git fetch --prune
+  git status --short
+  git log --branches --not --remotes --oneline
+  git stash list
+  ```
+
+  - All of them should print nothing.
+  - `git log` lists commits that exist only on this computer. Push them, or check on GitHub that their pull request was merged. Squash-merged branches can still show up here.
+  - `git stash list` can hold half-finished work, because the writer script stashes failed runs by itself. Look at each one, for example with `git stash show -p -u 'stash@{0}'`, and commit and push what you need. Stashes are never pushed.
 - No writer or controller session is running.
 - Copy the items in section 4 while the old computer still works.
 - Scheduled tasks to switch off: none.
@@ -28,7 +39,14 @@ Versions were read on the old computer on 2026-12-24. Newer versions should be f
 | Firebase CLI | 16.0.1 | `npm install -g firebase-tools` | `npm install -g firebase-tools` | Google account that owns the Firebase project: `firebase login` |
 | Java (JDK), only for the Firestore rules tests | not recorded, the tests need 21 or newer | Installer from adoptium.net | Installer from adoptium.net | none |
 
-Python is not needed. CI uses Node 22, so that version also works.
+Python is not needed. CI uses Node 22, so that version also works. The macOS install commands for Codex, Antigravity and Claude Code come from each vendor's own README or setup page. Check that page again on moving day.
+
+Then tell Git who you are. Read the current values on the old computer with `git config --global user.name` and `git config --global user.email`, and set the same ones on the new computer. Don't write them in this file.
+
+```bash
+git config --global user.name "YOUR NAME"
+git config --global user.email "YOUR EMAIL"
+```
 
 ## 3. Get the code
 
@@ -64,6 +82,7 @@ This list is incomplete. The full set of laptop-only settings could not be read 
 | --- | --- | --- |
 | `.env` | Connects a local build to Firebase. Without it the app runs in demo mode. | Recreate, see section 5 |
 | `.git/hooks/pre-push` | Blocks unsafe pushes | Recreate, see section 3 |
+| `.claude/settings.local.json`, if there is one | Extra permissions added on this computer only | Read it before retiring the old computer. Add only what you still need on the new one, because it may contain Windows paths. |
 | `.logs/` | Prompts, reviews and tool output | Not needed, except the next row |
 | `.logs/assets-src/` | Original sticker images, read by `scripts/compress-stickers.ps1` | Copy. The finished stickers are already in `src/assets/stickers/`. |
 | `C:\ai-dev\emu-test` | Work folder for the Firestore rules tests | Recreate, see section 8 |
