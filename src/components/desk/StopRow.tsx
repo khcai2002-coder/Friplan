@@ -1,5 +1,6 @@
 import { useRef, type ReactNode } from 'react';
 import { AlarmClock, MapPin, Pencil, Star, Trash2 } from 'lucide-react';
+import { useT } from '../../i18n';
 import type { ItineraryItem, Member, PollProposal, Trip } from '../../types/trip';
 import { editable as tripEditable, canManageItem, stopAdderLabel, extractTextSegments } from '../../utils/tripRules';
 import { canChangeAdoptedStop } from '../../utils/polls';
@@ -14,10 +15,12 @@ export function stopAdder(trip: Trip, item: ItineraryItem | PollProposal) {
   return { id, member, name: stopAdderLabel({ addedBy: id, createdBy: poll ? item.proposerName : item.createdBy }, trip) };
 }
 
-export function Avatar({ member, name = member?.name || '旅伴' }: { member?: Pick<Member, 'name' | 'avatarBg'>; name?: string }) {
-  return <span role="img" aria-label={name} title={name} style={{ backgroundColor: member?.avatarBg }}
+export function Avatar({ member, name }: { member?: Pick<Member, 'name' | 'avatarBg'>; name?: string }) {
+  const { t } = useT();
+  const label = name ?? (member?.name || t('common.companion'));
+  return <span role="img" aria-label={label} title={label} style={{ backgroundColor: member?.avatarBg }}
     className="grid size-7 shrink-0 place-items-center rounded-full bg-neutral-500 text-xs text-white">
-    {Array.from(name)[0]}
+    {Array.from(label)[0]}
   </span>;
 }
 
@@ -47,6 +50,7 @@ export function NotebookEntry({ item, member, name, status, actions, onFocus }: 
   actions?: ReactNode;
   onFocus?: () => void;
 }) {
+  const { t } = useT();
   const place = <>
     <span className="grid h-(--rule-step) shrink-0 place-items-center"><MapPin size={20} strokeWidth={1.6} /></span>
     <span className="min-w-0">{item.title || item.location}</span>
@@ -67,7 +71,7 @@ export function NotebookEntry({ item, member, name, status, actions, onFocus }: 
         ? <button type="button" title={item.location} onClick={onFocus} className="flex max-w-full cursor-pointer gap-2 text-left">{place}</button>
         : <h3 title={item.location} className="flex gap-2">{place}</h3>}
       <p className="flex items-end gap-2">
-        <span className="min-w-0">添加人：{name}</span>
+        <span className="min-w-0">{t('stop.addedBy', { name })}</span>
         <span className="grid h-(--rule-step) shrink-0 place-items-center"><Avatar member={member} name={name} /></span>
       </p>
       <Notes text={item.description} notebook />
@@ -88,6 +92,7 @@ const action = 'stop-action grid size-11 place-items-center rounded-full enabled
 
 export function StopRow({ trip, item, memberId, primary, notebook, onFocus, onOpenMemo, onEditItem,
   onDeleteItem, onSetDayPrimaryItem, onCancelProposal }: StopRowProps) {
+  const { t } = useT();
   const poll = 'proposerId' in item;
   const pending = !poll && !item.fromPollId && item.confirmed === false;
   const canPin = !poll && !item.fromPollId && tripEditable(trip);
@@ -98,21 +103,21 @@ export function StopRow({ trip, item, memberId, primary, notebook, onFocus, onOp
     <button type="button" className={notebook ? 'cursor-pointer' : 'min-h-11 cursor-pointer'}
       onClick={() => onOpenMemo({ kind: poll ? 'poll' : 'pending', id: item.id })}>
       <span className={`whitespace-nowrap rounded-full px-2 ${notebook ? '' : 'py-1 text-sm font-medium'} ${poll ? 'bg-blue-100 text-blue-900' : 'bg-amber-100 text-amber-900'}`}>
-        {poll ? '待投票' : '待确认'}
+        {t(poll ? 'stop.pendingVote' : 'stop.pendingConfirm')}
       </span>
     </button>
   ) : null;
   const actions = !poll && (
     <div className="ml-auto flex shrink-0">
       {!pending && (!item.fromPollId || primary) && (
-        <button type="button" aria-pressed={primary} aria-label="设为当天地图主位置"
+        <button type="button" aria-pressed={primary} aria-label={t('stop.setDayPrimary')}
           data-testid={`set-day-primary-${item.id}`} className={action}
           disabled={!canPin} onClick={() => onSetDayPrimaryItem(item.day, item.id)}>
           <Star size={20} className={primary ? 'fill-amber-400 text-amber-600' : canPin ? '' : 'text-neutral-400'} />
         </button>
       )}
       {editable && <>
-        <button type="button" className={action} aria-label="编辑" onClick={() => onEditItem(item)}>
+        <button type="button" className={action} aria-label={t('common.edit')} onClick={() => onEditItem(item)}>
           <Pencil size={19} />
         </button>
         <DeleteButton title={item.title} variant="icon" cancelProposal={!!item.fromPollId}
@@ -143,7 +148,7 @@ export function StopRow({ trip, item, memberId, primary, notebook, onFocus, onOp
         : <div title={item.location} className={placeClass}>{place}</div>}
       <p className="flex items-center gap-2 py-1 text-sm text-neutral-600">
         <Avatar member={adder} name={name} />
-        <span className="min-w-0 flex-1">添加人：{name}</span>
+        <span className="min-w-0 flex-1">{t('stop.addedBy', { name })}</span>
         <CategorySticker category={item.category} className="size-9" />
       </p>
       <Notes text={item.description} />
@@ -154,8 +159,9 @@ export function StopRow({ trip, item, memberId, primary, notebook, onFocus, onOp
 export function DeleteButton({ title, onDelete, variant, cancelProposal }: {
   title: string; onDelete: () => void; variant?: 'icon' | 'memo'; cancelProposal?: boolean;
 }) {
+  const { t } = useT();
   const dialog = useRef<HTMLDialogElement>(null);
-  const label = cancelProposal ? '取消此提议' : '删除';
+  const label = t(cancelProposal ? 'stop.cancelProposal' : 'common.delete');
   const memo = variant === 'memo';
   const style = memo ? 'flex h-full w-20 items-center justify-center gap-1 bg-red-600 text-white cursor-pointer'
     : variant === 'icon' ? action : 'min-h-11 min-w-11 text-terracotta-dark cursor-pointer';
@@ -164,16 +170,16 @@ export function DeleteButton({ title, onDelete, variant, cancelProposal }: {
       {variant !== 'icon' && label}
       {variant && <Trash2 size={memo ? 17 : 20} />}
     </button>
-    <dialog ref={dialog} aria-label={memo ? '删除事项' : cancelProposal ? label : '删除景点'}
+    <dialog ref={dialog} aria-label={memo ? t('stop.deleteMemoTitle') : cancelProposal ? label : t('stop.deleteStopTitle')}
       onCancel={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}
       className="m-auto w-72 rounded-xl bg-sand p-4 text-sm text-espresso shadow-xl backdrop:bg-black/40">
       <p className="[overflow-wrap:anywhere]">{cancelProposal
-        ? `确定取消「${title}」？将放入「搁置的计划」，之后可以恢复。`
-        : memo ? `确定删除「${title}」？` : `确定删除「${title}」？将放入「搁置的计划」，之后可以恢复。`}</p>
+        ? t('stop.confirmCancelProposal', { title })
+        : memo ? t('stop.confirmDeleteMemo', { title }) : t('stop.confirmDeleteStop', { title })}</p>
       <div className="mt-3 flex justify-end gap-3">
-        <button type="button" className="min-h-11 px-3 cursor-pointer" onClick={() => dialog.current?.close()}>取消</button>
+        <button type="button" className="min-h-11 px-3 cursor-pointer" onClick={() => dialog.current?.close()}>{t('common.cancel')}</button>
         <button type="button" className="min-h-11 rounded-lg bg-terracotta-dark px-3 text-white cursor-pointer"
-          onClick={() => { dialog.current?.close(); onDelete(); }}>{cancelProposal ? '确认取消' : '确认删除'}</button>
+          onClick={() => { dialog.current?.close(); onDelete(); }}>{t(cancelProposal ? 'stop.confirmCancel' : 'stop.confirmDelete')}</button>
       </div>
     </dialog>
   </>;

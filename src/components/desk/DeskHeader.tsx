@@ -97,7 +97,7 @@ export function DeskHeader({
   const { user, signOut, busy, error } = useAuth();
   const [accountOpen, setAccountOpen] = React.useState(false);
   const settings = React.useRef<HTMLButtonElement>(null);
-  const accountName = user?.displayName || currentMember?.name || '我的账号';
+  const accountName = user?.displayName || currentMember?.name || t('header.myAccount');
   const details = <>
     <strong>{accountName}</strong>
     <span className="block text-xs text-espresso-muted">{isRealMode ? user?.email : currentMember?.mockEmail}</span>
@@ -123,7 +123,7 @@ export function DeskHeader({
   return (
     <header className="relative z-30 flex items-center gap-1 sm:gap-3 min-h-15 shrink-0 px-2 sm:px-5 bg-[#FAF5E8] border-b border-espresso/20 text-espresso">
       <button type="button" onClick={onBoarding} data-testid="header-brand-back"
-        disabled={!onBoarding} aria-label="返回全部行程列表" title="返回全部行程列表"
+        disabled={!onBoarding} aria-label={t('header.backToTrips')} title={t('header.backToTrips')}
         className="flex items-center shrink-0 min-h-11 gap-1 font-serif font-bold sm:text-xl enabled:cursor-pointer">
         <VintageCompassLogo className="size-7 sm:size-9" />
         Friplan
@@ -132,17 +132,17 @@ export function DeskHeader({
         {!connected ? 'offline' : trip ? `${count} online · ${sync}` : ''}
       </span>
       {onHistory && <>
-        <button type="button" aria-label="旅程文件夹" aria-haspopup="dialog" onClick={() => setExpanded(true)}
+        <button type="button" aria-label={t('header.tripFolder')} aria-haspopup="dialog" onClick={() => setExpanded(true)}
           className="size-11 shrink-0 grid place-items-center cursor-pointer rounded-xl hover:bg-cream-deep">
           <Folder size={21} />
         </button>
-        {expanded && <TicketDialog title="旅程文件夹" cancel="关闭" onClose={() => setExpanded(false)}>
+        {expanded && <TicketDialog title={t('header.tripFolder')} cancel={t('common.close')} onClose={() => setExpanded(false)}>
           <button type="button" className="tk-row" onClick={() => { setExpanded(false); onHistory(); }}>
-            {trip?.isHistory ? '未完成旅程' : '历史旅程'}<em>{folderCount} 趟</em>
+            {t(trip?.isHistory ? 'header.activeTrips' : 'header.historyTrips')}<em>{t('header.tripCount', { count: folderCount ?? '' })}</em>
           </button>
           {trip && canEndTrip(role, trip) && <button type="button" className="tk-row"
             onClick={() => { setExpanded(false); onRequestLockTrip(); }}>
-            <span className="shrink-0 font-bold text-terracotta-dark">结束旅程</span><em>{trip.title}</em>
+            <span className="shrink-0 font-bold text-terracotta-dark">{t('header.endTrip')}</span><em>{trip.title}</em>
           </button>}
         </TicketDialog>}
       </>}
@@ -154,9 +154,9 @@ export function DeskHeader({
         <div id="desk-share" popover="auto" className={`${panel} w-80 divide-y divide-kraft`}>
           {active && (role === 'organizer' && trip.inviteCode
             ? <InviteLinkPanel trip={trip} role={role} testId="header-copy-invite" onCopyInviteLink={onCopyInviteLink} />
-            : <p className="p-4">请联系行程发起人获取邀请链接。</p>)}
+            : <p className="p-4">{t('header.askOrganizerForInvite')}</p>)}
           <button type="button" className="block w-full min-h-11 px-4 text-left cursor-pointer" onClick={onOpenPureSharePreview}>
-            纯行程只读预览
+            {t('header.readOnlyPreview')}
           </button>
           {(!isRealMode || trip.isHistory) && <button type="button"
             className="block w-full min-h-11 px-4 text-left enabled:cursor-pointer"
@@ -165,7 +165,8 @@ export function DeskHeader({
               try { setShareLink(await onCopyPureShareLink()); }
               finally { setPublishing(false); }
             }}>
-            {publishing ? '正在生成链接…' : '复制纯行程链接'}{!isRealMode && '（示例）'}
+            {t(publishing ? (isRealMode ? 'header.generatingLink' : 'header.generatingDemoLink')
+              : (isRealMode ? 'header.copyShareLink' : 'header.copyDemoShareLink'))}
           </button>}
           {shareLink && <p className="p-3 break-all select-all">{shareLink}</p>}
         </div>
@@ -195,11 +196,11 @@ export function DeskHeader({
         {!isRealMode && trip && <button type="button" onClick={onToggleRole} data-testid="header-role-switch"
           popoverTarget="desk-settings" popoverTargetAction="hide"
           className="block text-left w-full min-h-11 px-2 rounded-lg hover:bg-cream-deep cursor-pointer">
-          切换为{role === 'organizer' ? '同行朋友' : '发起人'}
+          {t(role === 'organizer' ? 'header.switchToMember' : 'header.switchToOrganizer')}
         </button>}
         <button type="button" onClick={isRealMode ? signOut : onDemoLogout} disabled={busy}
           className="block text-left w-full min-h-11 px-2 rounded-lg hover:bg-cream-deep text-terracotta-dark cursor-pointer">
-          退出登录
+          {t('header.signOut')}
         </button>
         {error && <p role="alert" className="p-2 text-red-800">{error}</p>}
       </div>
