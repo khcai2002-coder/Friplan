@@ -10,6 +10,7 @@ import { CalendarDays, ExternalLink, Minus, Plus, RotateCcw, Search, X } from 'l
 import { useT } from '../../i18n';
 import { mapLabelExpression, usesNameField } from '../../i18n/mapLabels';
 import { initialMapView } from '../../utils/mapCenter';
+import { dayPickerOptions } from '../../utils/dayPicker';
 import { getDestinationPreset } from '../../data/destinations';
 import { splitDestination } from '../../utils/tripTicketMeta';
 import type { ItineraryItem, Trip } from '../../types/trip';
@@ -237,6 +238,7 @@ export function LiveMap({
   const map = engine?.map;
   const desktop = variant === 'desktop';
   const overview = mapDayFilter === 'all';
+  const dayPicker = dayPickerOptions(mapDayFilter, availableDays);
 
   usePreviewPin(engine, searchPreview);
   const displayed = useMemo(() => getMapDisplayItems(trip.items, mapDayFilter), [trip.items, mapDayFilter]);
@@ -366,10 +368,12 @@ export function LiveMap({
         <label className="relative grid place-content-center text-center shrink-0 size-11 rounded-xl bg-[#fffaf0] shadow-md text-xs font-bold text-terracotta-dark focus-within:ring-2">
           <CalendarDays aria-hidden className="mx-auto" size={17} />
           {overview ? t('common.all') : `D${mapDayFilter}`}
-          <select aria-label={t('map.selectDay')} value={mapDayFilter} className="absolute inset-0 size-full cursor-pointer opacity-0"
+          <select aria-label={t('map.selectDay')} value={dayPicker.value} className="absolute inset-0 size-full cursor-pointer opacity-0"
             onChange={event => onChangeMapDayFilter(event.target.value === 'all' ? 'all' : Number(event.target.value))}>
-            <option value="all">{t('common.all')}</option>
-            {availableDays.map(day => <option key={day} value={day}>Day {day}</option>)}
+            {dayPicker.placeholder && <option value="" disabled hidden />}
+            {dayPicker.options.map(option => (
+              <option key={option} value={String(option)}>{option === 'all' ? t('common.all') : `Day ${option}`}</option>
+            ))}
           </select>
         </label>
         {map && onSelectSearchPlace && <MapSearch key={trip.id} onPick={onSelectSearchPlace} />}
