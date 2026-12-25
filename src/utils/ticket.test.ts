@@ -7,7 +7,7 @@ import { buildAdoptedItem, presentPoll } from './polls.ts';
 import {
   canAddCompanion, canDeleteFromTicket, canEditTicketMeta, canRemoveFromTicket, companionKey,
   datesShrinkImpact, dayCountOf, historyOrder, outsideTapAction, pastCompanions, pickTripAfterHistory, pickTripAfterRemoval,
-  pickDeskTrip, ticketMember, ticketModel, ticketOrder,
+  pickDeskTrip, shortenDatesReady, ticketMember, ticketModel, ticketOrder,
 } from './ticket.ts';
 import { removeDemoMember } from './tripRules.ts';
 
@@ -259,4 +259,24 @@ test('demo companions get new friend ids and stay excluded after removal, with a
   assert.equal(ended.isHistory, true);
   assert.equal(addDemoCompanions(ended, people), ended);
   assert.deepEqual(deleteDemoTrip([trip, ended], trip.id), [ended]);
+});
+
+test('shortening dates waits for stops, costs, and polls in real mode but not demo mode', () => {
+  const ready = {
+    isRealMode: true, tripId: 'now', syncedItemsId: 'now', costsSyncedId: 'now', pollSync: 'synced' as const,
+  };
+  assert.equal(shortenDatesReady({
+    isRealMode: false, tripId: 'now', syncedItemsId: '', costsSyncedId: '', pollSync: undefined,
+  }), true);
+  assert.equal(shortenDatesReady({
+    isRealMode: false, tripId: 'now', syncedItemsId: '', costsSyncedId: '', pollSync: 'error',
+  }), true);
+  assert.equal(shortenDatesReady(ready), true);
+  assert.equal(shortenDatesReady({ ...ready, costsSyncedId: '' }), false);
+  assert.equal(shortenDatesReady({ ...ready, costsSyncedId: 'other' }), false);
+  assert.equal(shortenDatesReady({ ...ready, syncedItemsId: '' }), false);
+  assert.equal(shortenDatesReady({ ...ready, syncedItemsId: 'other' }), false);
+  assert.equal(shortenDatesReady({ ...ready, pollSync: undefined }), false);
+  assert.equal(shortenDatesReady({ ...ready, pollSync: 'syncing' }), false);
+  assert.equal(shortenDatesReady({ ...ready, pollSync: 'error' }), false);
 });

@@ -121,6 +121,16 @@ export function datesShrinkImpact(trip: Trip, newStart: string, newEnd: string) 
   return { newDays, moved, hiddenCosts };
 }
 
+export function shortenDatesReady({ isRealMode, tripId, syncedItemsId, costsSyncedId, pollSync }: {
+  isRealMode: boolean;
+  tripId: string;
+  syncedItemsId: string;
+  costsSyncedId: string;
+  pollSync: Trip['pollSync'];
+}): boolean {
+  return !isRealMode || (syncedItemsId === tripId && costsSyncedId === tripId && pollSync === 'synced');
+}
+
 export function resolveSavedTripTitle(
   title: string,
   destination: Pick<Destination, 'country' | 'city'>,
