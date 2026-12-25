@@ -22,3 +22,19 @@ export function costDocToCost(snapshot: { id: string; data(): Record<string, any
 export function costsServerConfirmed(metadata: { fromCache: boolean; hasPendingWrites: boolean }) {
   return !metadata.fromCache && !metadata.hasPendingWrites;
 }
+
+export function deliverCostsSnapshot(
+  snapshot: {
+    docs: readonly { id: string; data(): Record<string, any> }[];
+    metadata: { fromCache: boolean; hasPendingWrites: boolean };
+  },
+  receive: (rows: StandaloneCost[], serverConfirmed: boolean) => void,
+  pending?: () => void,
+) {
+  // Keep the editor mounted until a move or deletion is acknowledged.
+  if (snapshot.metadata.hasPendingWrites) {
+    pending?.();
+    return;
+  }
+  receive(snapshot.docs.map(costDocToCost), costsServerConfirmed(snapshot.metadata));
+}

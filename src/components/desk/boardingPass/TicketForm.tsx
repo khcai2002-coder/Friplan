@@ -5,7 +5,7 @@ import { isRealMode } from '../../../firebase/config';
 import type { Member } from '../../../types/trip';
 import {
   canAddCompanion, canEditTicketMeta, canRemoveFromTicket, datesShrinkImpact,
-  pastCompanions, resolveSavedTripTitle, type PastCompanion,
+  pastCompanions, resolveSavedTripTitle, shrinkImpactChanged, type PastCompanion, type ShrinkImpact,
 } from '../../../utils/ticket';
 import { isHistoryTrip } from '../../../utils/tripRules';
 import { validateTripDates } from '../../../utils/tripDates';
@@ -63,7 +63,7 @@ export function TicketForm({ currentMember: me, trips, creating, actions, onCrea
   const added = isRealMode && trip
     ? selected.filter(p => !trip.members.some(m => m.id === p.id))
     : selected;
-  const [dialog, setDialog] = useState<'leave' | 'picker' | { moved: number; hiddenCosts: number }>();
+  const [dialog, setDialog] = useState<'leave' | 'picker' | ShrinkImpact>();
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const busy = saving || creating;
@@ -104,9 +104,16 @@ export function TicketForm({ currentMember: me, trips, creating, actions, onCrea
       if (trip && dates.days < trip.daysCount && !actions?.stopsReady) {
         return onToast(t('ticket.syncingRetry'));
       }
-      if (trip && !confirmed) {
+      if (trip) {
         const { moved, hiddenCosts } = datesShrinkImpact(trip, startDate, endDate);
-        if (moved || hiddenCosts) return setDialog({ moved, hiddenCosts });
+        if (!confirmed) {
+          if (moved || hiddenCosts) return setDialog({ moved, hiddenCosts });
+        } else {
+          const shown = typeof dialog === 'object' ? dialog : { moved: 0, hiddenCosts: 0 };
+          if (shrinkImpactChanged(shown, { moved, hiddenCosts })) {
+            return setDialog({ moved, hiddenCosts });
+          }
+        }
       }
     }
     if (isRealMode && added.length && isHistoryTrip({ status: 'active', endDate })) {

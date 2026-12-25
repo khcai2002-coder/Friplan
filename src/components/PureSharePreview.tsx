@@ -39,19 +39,19 @@ export function PureSharePreview({ data, onBack }: PureSharePreviewProps) {
   return (
     <div className="min-h-screen pb-16">
       {/* Compact Sticky Return Bar */}
-      <header className="sticky top-0 z-30 h-14 bg-[#FAF5EB]/95 backdrop-blur-md border-b border-dashed border-[#3B2E2A]/20 px-4">
-        <div className="max-w-4xl mx-auto h-full flex items-center justify-between gap-3">
+      <header className="sticky top-0 z-30 min-h-14 bg-[#FAF5EB]/95 backdrop-blur-md border-b border-dashed border-[#3B2E2A]/20 px-4">
+        <div className="max-w-4xl mx-auto min-h-14 py-1 flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={onBack}
-            className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-[#3B2E2A] hover:bg-[#F5EDE0] inline-flex items-center gap-1.5 cursor-pointer"
+            className="min-h-[44px] shrink-0 px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-[#3B2E2A] hover:bg-[#F5EDE0] inline-flex items-center gap-1.5 cursor-pointer"
           >
-            <ArrowLeft className="w-4 h-4 text-[#A44421]" />
+            <ArrowLeft className="w-4 h-4 shrink-0 text-[#A44421]" />
             <span>{t('share.backToTrip')}</span>
           </button>
 
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#355240] whitespace-nowrap">
-            <ShieldCheck className="w-4 h-4" />
+          <span className="inline-flex min-w-0 items-center gap-1.5 text-right text-xs font-semibold leading-tight text-[#355240] [overflow-wrap:anywhere]">
+            <ShieldCheck className="w-4 h-4 shrink-0" />
             <span>{t('header.readOnlyPreview')}</span>
           </span>
         </div>
@@ -110,11 +110,11 @@ export function PureSharePreview({ data, onBack }: PureSharePreviewProps) {
                           <h3 className="text-sm sm:text-base font-bold text-[#3B2E2A]">
                             {idx + 1}. {item.title}
                           </h3>
-                          <p className="text-xs text-[#6E5D57] mt-0.5 flex items-center gap-1">
+                          <p className="text-xs text-[#6E5D57] mt-0.5 flex flex-wrap items-center gap-x-1 gap-y-0.5 [overflow-wrap:anywhere]">
                             <MapPin className="w-3.5 h-3.5 text-[#D98A3C] shrink-0" />
-                            <span>{item.location}</span>
+                            <span className="min-w-0">{item.location}</span>
                             <span aria-hidden="true">·</span>
-                            <span>{categoryLabel(item.category)}</span>
+                            <span className="min-w-0">{categoryLabel(item.category)}</span>
                           </p>
                         </div>
                       </div>

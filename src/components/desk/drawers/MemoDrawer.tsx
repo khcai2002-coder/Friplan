@@ -253,11 +253,11 @@ export function MemoDrawer(actions: DrawerProps) {
       className={`${shell.originAnim} memo-sticky-paper relative flex h-[92dvh] min-w-0 w-full max-w-lg flex-col rounded-sm px-4 text-neutral-900 sm:px-6`}>
       <header className="flex min-h-16 shrink-0 items-center gap-3 border-b border-espresso/20">
         <h2 className="text-2xl font-bold">TO DO</h2>
-        <div className="flex rounded-full bg-black/10 p-0.5">
+        <div className="flex min-w-0 rounded-full bg-black/10 p-0.5">
           {(['public', 'private'] as const).map(side => (
             <button key={side} type="button" aria-pressed={scope === side}
               onClick={() => { setScope(side); setRevealed(undefined); }}
-              className="min-h-9 cursor-pointer rounded-full px-3 text-sm aria-pressed:bg-neutral-900 aria-pressed:text-white">
+              className="min-h-9 min-w-0 cursor-pointer rounded-full px-3 text-sm leading-tight [overflow-wrap:anywhere] aria-pressed:bg-neutral-900 aria-pressed:text-white">
               {t(side === 'public' ? 'memo.public' : 'memo.private')}
             </button>
           ))}

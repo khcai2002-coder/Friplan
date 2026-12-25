@@ -7,7 +7,7 @@ import { buildAdoptedItem, presentPoll } from './polls.ts';
 import {
   canAddCompanion, canDeleteFromTicket, canEditTicketMeta, canRemoveFromTicket, companionKey,
   datesShrinkImpact, dayCountOf, historyOrder, outsideTapAction, pastCompanions, pickTripAfterHistory, pickTripAfterRemoval,
-  pickDeskTrip, shortenDatesReady, ticketMember, ticketModel, ticketOrder,
+  pickDeskTrip, shortenDatesReady, shrinkImpactChanged, ticketMember, ticketModel, ticketOrder,
 } from './ticket.ts';
 import { removeDemoMember } from './tripRules.ts';
 
@@ -279,4 +279,14 @@ test('shortening dates waits for stops, costs, and polls in real mode but not de
   assert.equal(shortenDatesReady({ ...ready, pollSync: undefined }), false);
   assert.equal(shortenDatesReady({ ...ready, pollSync: 'syncing' }), false);
   assert.equal(shortenDatesReady({ ...ready, pollSync: 'error' }), false);
+});
+
+test('shrinkImpactChanged re-prompts when nonzero shrink impact differs from shown counts', () => {
+  assert.equal(shrinkImpactChanged({ moved: 1, hiddenCosts: 2 }, { moved: 1, hiddenCosts: 2 }), false);
+  assert.equal(shrinkImpactChanged({ moved: 1, hiddenCosts: 2 }, { moved: 2, hiddenCosts: 2 }), true);
+  assert.equal(shrinkImpactChanged({ moved: 2, hiddenCosts: 0 }, { moved: 1, hiddenCosts: 0 }), true);
+  assert.equal(shrinkImpactChanged({ moved: 1, hiddenCosts: 2 }, { moved: 1, hiddenCosts: 3 }), true);
+  assert.equal(shrinkImpactChanged({ moved: 0, hiddenCosts: 2 }, { moved: 0, hiddenCosts: 1 }), true);
+  assert.equal(shrinkImpactChanged({ moved: 1, hiddenCosts: 2 }, { moved: 0, hiddenCosts: 0 }), false);
+  assert.equal(shrinkImpactChanged({ moved: 0, hiddenCosts: 0 }, { moved: 0, hiddenCosts: 0 }), false);
 });

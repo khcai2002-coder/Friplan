@@ -24,6 +24,7 @@ import {
 import type { ItineraryIconKey, ItineraryItem, Member, Trip } from '../types/trip';
 import { categoryLabel, categoryPage, categoryPages, normalizeCategory, stepCategoryPage, swipeDirection, type StickerKey } from '../utils/categories';
 import { CategorySticker } from './ItineraryIcons';
+import { FitLabel } from './FitLabel';
 import { getDestinationPreset } from '../data/destinations';
 import { Avatar, DeleteButton, stopAdder } from './desk/StopRow';
 import { NotebookPageHeader, StickerButton } from './NotebookDecor';
@@ -122,7 +123,7 @@ function CategoryPicker({ selected, onSelect }: {
                   ? 'border-amber-500 bg-[#FDE7B8]' : 'border-espresso/25 hover:bg-espresso/5'}`}>
                   <CategorySticker category={opt.category} className="size-full min-h-0 min-w-0" />
                 </span>
-                {categoryLabel(opt.category)}
+                <FitLabel text={categoryLabel(opt.category)} />
               </button>
             ))}
           </div>
