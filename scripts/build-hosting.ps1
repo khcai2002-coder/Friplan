@@ -9,6 +9,75 @@ function Fail([string]$Message) {
     exit 1
 }
 
+function Parse-EnvFile([string]$Path) {
+    $map = @{}
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        return $map
+    }
+    foreach ($line in Get-Content -LiteralPath $Path -Encoding UTF8) {
+        if ($null -eq $line) { continue }
+        $trimmed = $line.Trim()
+        if ($trimmed.Length -eq 0 -or $trimmed.StartsWith('#')) { continue }
+        $eq = $trimmed.IndexOf('=')
+        if ($eq -le 0) { continue }
+        $key = $trimmed.Substring(0, $eq).Trim()
+        if ($key -match '^export\s+(.+)$') {
+            $key = $Matches[1].Trim()
+        }
+        if ([string]::IsNullOrWhiteSpace($key)) { continue }
+
+        $rawVal = $trimmed.Substring($eq + 1)
+        $val = $rawVal.Trim()
+
+        $matchedQuoted = $false
+        if ($val.Length -ge 2) {
+            if ($val[0] -eq '"' -and $val -match '^"((?:\\.|[^"\\])*)"(?:\s*(?:#.*)?)?$') {
+                $val = $Matches[1]
+                $matchedQuoted = $true
+            } elseif ($val[0] -eq "'" -and $val -match '^''([^'']*)''(?:\s*(?:#.*)?)?$') {
+                $val = $Matches[1]
+                $matchedQuoted = $true
+            } elseif ($val[0] -eq '`' -and $val -match '^`([^`]*)`(?:\s*(?:#.*)?)?$') {
+                $val = $Matches[1]
+                $matchedQuoted = $true
+            }
+        }
+        if (-not $matchedQuoted) {
+            if ($val.StartsWith('#')) {
+                $val = ''
+            } else {
+                $commentMatch = [regex]::Match($rawVal, '\s#')
+                if ($commentMatch.Success) {
+                    $val = $rawVal.Substring(0, $commentMatch.Index).Trim()
+                }
+            }
+        }
+
+        $map[$key] = $val
+    }
+    return $map
+}
+
+function Find-TestBannerEnvFile([string]$RootDir, [hashtable]$DotEnvMap = $null) {
+    $viteEnvFiles = @(
+        '.env',
+        '.env.local',
+        '.env.production',
+        '.env.production.local'
+    )
+    foreach ($envFile in $viteEnvFiles) {
+        $fileMap = if ($envFile -eq '.env' -and $null -ne $DotEnvMap) {
+            $DotEnvMap
+        } else {
+            Parse-EnvFile (Join-Path $RootDir $envFile)
+        }
+        if ($fileMap.ContainsKey('VITE_TEST_BANNER_URL') -and -not [string]::IsNullOrWhiteSpace($fileMap['VITE_TEST_BANNER_URL'])) {
+            return $envFile
+        }
+    }
+    return $null
+}
+
 $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root
 try {
@@ -45,23 +114,7 @@ try {
         Fail 'Missing .env file in repository root.'
     }
 
-    $envMap = @{}
-    foreach ($line in Get-Content -LiteralPath $envPath -Encoding UTF8) {
-        $trimmed = $line.Trim()
-        if ($trimmed.Length -eq 0 -or $trimmed.StartsWith('#')) { continue }
-        $eq = $trimmed.IndexOf('=')
-        if ($eq -le 0) { continue }
-        $key = $trimmed.Substring(0, $eq).Trim()
-        $val = $trimmed.Substring($eq + 1).Trim()
-        if ($val.Length -ge 2) {
-            $first = $val[0]
-            $last = $val[$val.Length - 1]
-            if (($first -eq '"' -and $last -eq '"') -or ($first -eq "'" -and $last -eq "'")) {
-                $val = $val.Substring(1, $val.Length - 2)
-            }
-        }
-        $envMap[$key] = $val
-    }
+    $envMap = Parse-EnvFile $envPath
 
     $requiredKeys = @(
         'VITE_FIREBASE_API_KEY',
@@ -78,8 +131,9 @@ try {
         }
     }
 
-    if ($envMap.ContainsKey('VITE_TEST_BANNER_URL') -and -not [string]::IsNullOrWhiteSpace($envMap['VITE_TEST_BANNER_URL'])) {
-        Fail 'Remove VITE_TEST_BANNER_URL from .env before building Hosting.'
+    $bannerEnvFile = Find-TestBannerEnvFile -RootDir $root -DotEnvMap $envMap
+    if ($null -ne $bannerEnvFile) {
+        Fail "Remove VITE_TEST_BANNER_URL from $bannerEnvFile before building Hosting."
     }
 
     foreach ($key in $requiredKeys) {

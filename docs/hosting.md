@@ -7,7 +7,7 @@
 Hash routing (`#/join/...`, `#/share/...`) is used, so `firebase.json` has no rewrites and no `firestore` block (Firestore rules are deployed separately).
 
 ## Build and deploy
-Requires a clean checkout of `main` matching `origin/main` and a git-ignored `.env` at the repo root containing all six `VITE_FIREBASE_*` keys.
+Requires a clean checkout of `main` matching `origin/main` and a git-ignored `.env` at the repo root containing all six `VITE_FIREBASE_*` keys (and rejects a non-empty `VITE_TEST_BANNER_URL` in `.env`, `.env.local`, `.env.production`, or `.env.production.local`).
 
 1. Build locally (defaults `VITE_FIREBASE_AUTH_DOMAIN` to `friplan.web.app` and never sets `VITE_TEST_BANNER_URL`):
    ```powershell
