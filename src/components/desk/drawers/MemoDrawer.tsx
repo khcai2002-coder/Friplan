@@ -71,6 +71,7 @@ function MemoLine({ row, actions, revealed, reveal }: {
   const deletable = canDeleteMemo(memo, currentMember.id, trip);
   const open = deletable && revealed;
   const swipe = useSwipe(left => reveal(deletable && left));
+  const canToggle = canTickMemo(trip, memo, currentMember.id);
   const { sourceItemId: pending, stopDetails } = memo;
   const jump = () => {
     if (poll) {
@@ -116,8 +117,8 @@ function MemoLine({ row, actions, revealed, reveal }: {
         {poll ? (
           <button type="button" onClick={jump} className="flex w-full cursor-pointer items-center gap-2">{box}{content}</button>
         ) : <>
-          <button type="button" disabled={!canTickMemo(trip, memo, currentMember.id)}
-            aria-pressed={checked} aria-label={t(checked ? (pending ? 'memo.confirmedItem' : 'memo.uncheckItem') : 'memo.checkItem', { text: memo.text })}
+          <button type="button" disabled={!canToggle}
+            aria-pressed={checked} aria-label={t(checked ? (pending && !canToggle ? 'memo.confirmedItem' : 'memo.uncheckItem') : 'memo.checkItem', { text: memo.text })}
             data-testid={`memo-drawer-toggle-${memo.id}`} onClick={() => onToggleMemo(memo)}
             className="-my-1 -ml-1 grid h-11 w-8 shrink-0 place-items-center enabled:cursor-pointer disabled:opacity-50">{box}</button>
           {pending ? <button type="button" onClick={jump}

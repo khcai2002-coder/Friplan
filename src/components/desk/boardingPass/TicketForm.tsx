@@ -63,7 +63,7 @@ export function TicketForm({ currentMember: me, trips, creating, actions, onCrea
   const added = isRealMode && trip
     ? selected.filter(p => !trip.members.some(m => m.id === p.id))
     : selected;
-  const [dialog, setDialog] = useState<'leave' | 'picker' | number>();
+  const [dialog, setDialog] = useState<'leave' | 'picker' | { moved: number; hiddenCosts: number }>();
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const busy = saving || creating;
@@ -105,8 +105,8 @@ export function TicketForm({ currentMember: me, trips, creating, actions, onCrea
         return onToast(t('ticket.syncingRetry'));
       }
       if (trip && !confirmed) {
-        const { moved } = datesShrinkImpact(trip, startDate, endDate);
-        if (moved) return setDialog(moved);
+        const { moved, hiddenCosts } = datesShrinkImpact(trip, startDate, endDate);
+        if (moved || hiddenCosts) return setDialog({ moved, hiddenCosts });
       }
     }
     if (isRealMode && added.length && isHistoryTrip({ status: 'active', endDate })) {
@@ -222,7 +222,13 @@ export function TicketForm({ currentMember: me, trips, creating, actions, onCrea
     {dialog === 'leave' && <TicketDialog title={t('ticket.leaveTripTitle', { title })} confirm={t('ticket.leave')} danger onClose={close} onConfirm={leave}>
       {t('ticket.leaveTripBody')}
     </TicketDialog>}
-    {typeof dialog === 'number' && <TicketDialog title={t('ticket.shrinkDatesTitle')} confirm={t('ticket.shrinkDatesConfirm')} onClose={close}
-      onConfirm={() => save(true)}>{t('ticket.shrinkDatesBody', { count: dialog })}</TicketDialog>}
+    {typeof dialog === 'object' && <TicketDialog title={t('ticket.shrinkDatesTitle')} confirm={t('ticket.shrinkDatesConfirm')} onClose={close}
+      onConfirm={() => save(true)}>
+      {dialog.moved && dialog.hiddenCosts
+        ? t('ticket.shrinkDatesBodyCosts', { count: dialog.moved, costs: dialog.hiddenCosts })
+        : dialog.moved
+          ? t('ticket.shrinkDatesBody', { count: dialog.moved })
+          : t('ticket.shrinkDatesBodyCostsOnly', { costs: dialog.hiddenCosts })}
+    </TicketDialog>}
   </>;
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { itemDocToItem, itemFields } from '../firebase/itemData.ts';
 import type { Member, MemoItem } from '../types/trip';
-import { canTick, isMemoSubmitKey, memoProgress, ownerIds, pendingConfirmation, pendingTodos, rememberPendingStops, toggleMemoForMember } from './todos.ts';
+import { canTick, isMemoSubmitKey, memoProgress, ownerIds, pendingConfirmation, pendingTodos, pendingUnconfirmation, rememberPendingStops, toggleMemoForMember } from './todos.ts';
 
 test('memo Enter submits except when confirming an IME candidate', () => {
   const enter = { key: 'Enter', keyCode: 13, isComposing: false };
@@ -93,7 +93,7 @@ test('memo and notebook saves produce the same confirmation for subscribed membe
   assert.deepEqual(pendingTodos(rememberPendingStops(after, [read(false)])), pendingTodos(after));
 });
 
-test('notebook confirmation marks the linked memo done and prevents unticking', () => {
+test('notebook confirmation marks the linked memo done and allows adder unticking', () => {
   const [todo] = pendingTodos([stop]);
   assert.deepEqual(todo, {
     id: 'pending-1', text: '确认「码头」', scope: 'public', derived: true, sourceItemId: '1',
@@ -107,6 +107,61 @@ test('notebook confirmation marks the linked memo done and prevents unticking', 
   assert.deepEqual(done.doneBy, ['木']);
   assert.deepEqual(done.stopDetails, { ...details, pendingNote: undefined });
   assert.equal(memoProgress(done, members).label, '1/1 人完成');
-  assert.equal(canTick(done, '木', 'active'), false);
+  assert.equal(canTick(done, '木', 'active'), true);
   assert.deepEqual(pendingTodos([]), []);
+});
+
+test('adder can untick a confirmed pending memo and round-trip keeps wasPending', () => {
+  const [todo] = pendingTodos([stop]);
+  const confirmed = pendingConfirmation(todo, [stop], '木', 'active');
+  assert.ok(confirmed);
+  const [done] = pendingTodos([confirmed]);
+  assert.equal(canTick(done, '木', 'active'), true);
+
+  const unconfirmed = pendingUnconfirmation(done, [confirmed], '木', 'active');
+  assert.ok(unconfirmed);
+  assert.deepEqual(unconfirmed, { ...stop, confirmed: false, pendingNote: undefined, wasPending: true });
+  assert.deepEqual(pendingTodos([unconfirmed])[0].doneBy, []);
+
+  assert.equal(pendingUnconfirmation(done, [unconfirmed], '木', 'active'), undefined);
+  const confirmedBase = { ...stop, confirmed: true, pendingNote: undefined, wasPending: true };
+  assert.equal(pendingUnconfirmation(done, [{ ...confirmedBase, wasPending: false }], '木', 'active'), undefined);
+  assert.equal(pendingUnconfirmation(done, [{ ...confirmedBase, cancelled: true }], '木', 'active'), undefined);
+  assert.equal(pendingUnconfirmation(done, [{ ...confirmedBase, shelved: true }], '木', 'active'), undefined);
+
+  const [reopened] = pendingTodos([unconfirmed]);
+  const reconfirmed = pendingConfirmation(reopened, [unconfirmed], '木', 'active');
+  assert.ok(reconfirmed);
+  assert.deepEqual(reconfirmed, { ...stop, confirmed: true, pendingNote: undefined, wasPending: true });
+  assert.deepEqual(pendingTodos([reconfirmed])[0].doneBy, ['木']);
+});
+
+test('another member or locked trip cannot tick or untick a derived pending memo', () => {
+  const [todo] = pendingTodos([stop]);
+  const confirmed = { ...stop, confirmed: true, pendingNote: undefined, wasPending: true };
+  const [done] = pendingTodos([confirmed]);
+
+  assert.equal(canTick(todo, '林', 'active'), false);
+  assert.equal(canTick(done, '林', 'active'), false);
+  assert.equal(canTick(todo, '木', 'locked'), false);
+  assert.equal(canTick(done, '木', 'locked'), false);
+  assert.equal(pendingUnconfirmation(done, [confirmed], '林', 'active'), undefined);
+  assert.equal(pendingUnconfirmation(done, [confirmed], '木', 'locked'), undefined);
+  assert.equal(pendingUnconfirmation(done, [{ ...confirmed, addedBy: '林' }], '木', 'active'), undefined);
+});
+
+test('memo and notebook unconfirmation produce the same stop state for subscribed members', () => {
+  const read = (pending: boolean) => itemDocToItem({ id: '1', data: () => ({ addedBy: 'owner', pending }) });
+  const before = read(true);
+  const confirmed = rememberPendingStops([before], [read(false)]);
+  const [done] = pendingTodos(confirmed);
+  const edit = pendingUnconfirmation(done, confirmed, 'owner', 'active');
+  assert.ok(edit);
+  const fields = itemFields(edit);
+  assert.equal(fields.pending, true);
+  assert.deepEqual(fields, itemFields({ ...confirmed[0], confirmed: false }));
+  const after = rememberPendingStops(confirmed, [read(fields.pending)]);
+  assert.equal(after[0].confirmed, false);
+  assert.equal(after[0].wasPending, true);
+  assert.deepEqual(pendingTodos(after)[0].doneBy, []);
 });

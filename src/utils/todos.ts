@@ -15,7 +15,7 @@ export function canReadMemo(memo: MemoItem, uid: string): boolean {
 // The caller supplies the current trip member. All-mode membership is dynamic.
 export function canTick(memo: MemoItem, memberId: string, status: TripStatus): boolean {
   if (status !== 'active') return false;
-  if (memo.derived) return !!memo.sourceItemId && memo.createdBy === memberId && !isMemoTickedByMember(memo, memberId);
+  if (memo.derived) return !!memo.sourceItemId && memo.createdBy === memberId;
   if (memo.scope === 'private') return memo.ownerId === memberId;
   return memo.ownerMode !== 'some' || !!memo.ownerIds?.includes(memberId);
 }
@@ -118,6 +118,13 @@ export function pendingConfirmation<T extends Stop>(memo: MemoItem, items: T[], 
   const stop = items.find(item => item.id === memo.sourceItemId);
   if (!stop || stop.addedBy !== uid || stop.cancelled || stop.shelved || stop.confirmed !== false) return;
   return { ...stop, confirmed: true, pendingNote: undefined, wasPending: true };
+}
+
+export function pendingUnconfirmation<T extends Stop>(memo: MemoItem, items: T[], uid: string, status: TripStatus) {
+  if (!memo.derived || !canTick(memo, uid, status)) return;
+  const stop = items.find(item => item.id === memo.sourceItemId);
+  if (!stop || stop.addedBy !== uid || stop.cancelled || stop.shelved || stop.confirmed === false || !stop.wasPending) return;
+  return { ...stop, confirmed: false, pendingNote: undefined, wasPending: true };
 }
 
 export function pendingTodos(items: Stop[], members: Member[] = [], daysCount?: number): MemoItem[] {

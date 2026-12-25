@@ -179,6 +179,8 @@ export default {
   'ticket.shrinkDatesTitle': 'Shorten dates?',
   'ticket.shrinkDatesConfirm': 'Shorten anyway',
   'ticket.shrinkDatesBody': '{count} stop(s) will move to Shelved plans and return if you extend dates.',
+  'ticket.shrinkDatesBodyCosts': '{count} stop(s) will move to Shelved plans and {costs} cost(s) will be hidden until you extend dates.',
+  'ticket.shrinkDatesBodyCostsOnly': '{costs} cost(s) will be hidden and return if you extend dates.',
   'ticket.externalAlbum': 'External cloud album',
   'ticket.setAlbum': 'Set album',
   'ticket.noAlbumSet': 'No album set',
