@@ -112,9 +112,13 @@ export function canRemoveFromTicket(actor: Pick<Member, 'id'>, trip: Trip, targe
 
 export function datesShrinkImpact(trip: Trip, newStart: string, newEnd: string) {
   const newDays = dayCountOf(newStart, newEnd);
-  const moved = newDays >= trip.daysCount ? 0 : shelfGroups({ ...trip, daysCount: newDays })
+  const shrinking = newDays < trip.daysCount;
+  const moved = !shrinking ? 0 : shelfGroups({ ...trip, daysCount: newDays })
     .outOfRange.filter(entry => entry.originalDay <= trip.daysCount).length;
-  return { newDays, moved };
+  const hiddenCosts = !shrinking ? 0 : (trip.costs ?? []).filter(
+    cost => cost.day > newDays && cost.day <= trip.daysCount,
+  ).length;
+  return { newDays, moved, hiddenCosts };
 }
 
 export function resolveSavedTripTitle(

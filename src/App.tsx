@@ -51,7 +51,7 @@ import { isRealMode } from './firebase/config';
 import { useT } from './i18n';
 import { DEFAULT_LOCALE, type Locale } from './i18n/locales';
 import { useAuth } from './firebase/AuthProvider';
-import { canReadMemo, isMemoTickedByMember, pendingConfirmation, pendingTodos, rememberPendingStops, toggleMemoForMember } from './utils/todos';
+import { canReadMemo, isMemoTickedByMember, pendingConfirmation, pendingTodos, pendingUnconfirmation, rememberPendingStops, toggleMemoForMember } from './utils/todos';
 import {
   EmptyTravelDesk,
   TravelDeskWorkspace,
@@ -926,7 +926,9 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   const handleToggleMemo = (memo: MemoItem) => {
     if (!canTickMemo(activeTrip, memo, currentMember.id)) return;
     if (memo.derived && memo.createdBy) {
-      const stop = pendingConfirmation(memo, deskItems, memo.createdBy, activeTrip.status);
+      const stop = memo.doneBy?.includes(memo.createdBy)
+        ? pendingUnconfirmation(memo, deskItems, memo.createdBy, activeTrip.status)
+        : pendingConfirmation(memo, deskItems, memo.createdBy, activeTrip.status);
       if (stop) handleSaveDirectItem(stop);
       return;
     }

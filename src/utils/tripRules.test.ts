@@ -813,7 +813,23 @@ test('demo removal preserves attribution, public tasks and organizer confirmatio
   assert.equal(canTickMemo(trip, task, organizer.id), true);
   assert.equal(canTickMemo(trip, task, other.id), false);
   assert.equal(countMyOpenTasks(trip, organizer.id, [], [task]), 1);
-  assert.equal(canTickMemo(trip, { ...task, doneBy: [friend.id] }, organizer.id), false);
+  assert.equal(canTickMemo(trip, { ...task, doneBy: [friend.id] }, organizer.id), true);
+});
+
+test('canTickMemo allows only the stop adder to tick and untick on active trips', () => {
+  const pendingStop = { ...sampleTrip.items[0], addedBy: 'u2', confirmed: false };
+  const confirmedStop = { ...pendingStop, confirmed: true, wasPending: true };
+  const [unticked] = pendingTodos([pendingStop], sampleTrip.members);
+  const [ticked] = pendingTodos([confirmedStop], sampleTrip.members);
+
+  assert.equal(canTickMemo(sampleTrip, unticked, 'u2'), true);
+  assert.equal(canTickMemo(sampleTrip, ticked, 'u2'), true);
+  assert.equal(canTickMemo(sampleTrip, unticked, 'u1'), false);
+  assert.equal(canTickMemo(sampleTrip, ticked, 'u1'), false);
+  assert.equal(canTickMemo(sampleTrip, unticked, 'u3'), false);
+  assert.equal(canTickMemo(sampleTrip, ticked, 'u3'), false);
+  assert.equal(canTickMemo({ ...sampleTrip, status: 'locked' }, ticked, 'u2'), false);
+  assert.equal(canTickMemo({ ...sampleTrip, isHistory: true }, ticked, 'u2'), false);
 });
 
 test('date-based history blocks voting, pinning, memo actions and task badges', () => {
