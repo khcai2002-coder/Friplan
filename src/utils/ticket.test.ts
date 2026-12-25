@@ -6,13 +6,8 @@ import type { Member, Trip } from '../types/trip';
 import { buildAdoptedItem, presentPoll } from './polls.ts';
 import {
   canAddCompanion, canDeleteFromTicket, canEditTicketMeta, canRemoveFromTicket, companionKey,
-<<<<<<< HEAD
   datesShrinkImpact, dayCountOf, historyOrder, organizerRemovedMembers, outsideTapAction, pastCompanions, pickTripAfterHistory, pickTripAfterRemoval,
-  pickDeskTrip, ticketMember, ticketModel, ticketOrder,
-=======
-  datesShrinkImpact, dayCountOf, historyOrder, outsideTapAction, pastCompanions, pickTripAfterHistory, pickTripAfterRemoval,
   pickDeskTrip, shortenDatesReady, ticketMember, ticketModel, ticketOrder,
->>>>>>> origin/main
 } from './ticket.ts';
 import { removeDemoMember } from './tripRules.ts';
 
@@ -266,7 +261,6 @@ test('demo companions get new friend ids and stay excluded after removal, with a
   assert.deepEqual(deleteDemoTrip([trip, ended], trip.id), [ended]);
 });
 
-<<<<<<< HEAD
 test('organizerRemovedMembers returns only departed entries removed by someone else', () => {
   const departed = [
     { id: 'u1', name: 'Left', avatarBg: '#111', removedBy: 'u1' },
@@ -276,7 +270,8 @@ test('organizerRemovedMembers returns only departed entries removed by someone e
   ];
   assert.deepEqual(organizerRemovedMembers({ departed }), [departed[1]]);
   assert.deepEqual(organizerRemovedMembers({ departed: [] }), []);
-=======
+});
+
 test('shortening dates waits for stops, costs, and polls in real mode but not demo mode', () => {
   const ready = {
     isRealMode: true, tripId: 'now', syncedItemsId: 'now', costsSyncedId: 'now', pollSync: 'synced' as const,
@@ -295,5 +290,4 @@ test('shortening dates waits for stops, costs, and polls in real mode but not de
   assert.equal(shortenDatesReady({ ...ready, pollSync: undefined }), false);
   assert.equal(shortenDatesReady({ ...ready, pollSync: 'syncing' }), false);
   assert.equal(shortenDatesReady({ ...ready, pollSync: 'error' }), false);
->>>>>>> origin/main
 });

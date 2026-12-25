@@ -9,11 +9,7 @@ import { visibleItems, type ShelfEntry } from './utils/shelf';
 import { shelfSections } from './utils/shelfUi';
 import * as demoShelf from './data/demoShelf';
 import { addDemoCompanions, deleteDemoTrip, endDemoTrip } from './data/demoTrips';
-<<<<<<< HEAD
-import { canDeleteFromTicket, canEditTicketMeta, historyOrder, pickDeskTrip, pickTripAfterHistory, pickTripAfterRemoval, ticketMember, ticketOrder, type PastCompanion } from './utils/ticket';
-=======
-import { canDeleteFromTicket, historyOrder, pickDeskTrip, pickTripAfterHistory, pickTripAfterRemoval, shortenDatesReady, ticketMember, ticketOrder, type PastCompanion } from './utils/ticket';
->>>>>>> origin/main
+import { canDeleteFromTicket, canEditTicketMeta, historyOrder, pickDeskTrip, pickTripAfterHistory, pickTripAfterRemoval, shortenDatesReady, ticketMember, ticketOrder, type PastCompanion } from './utils/ticket';
 import React, { useEffect, useState } from 'react';
 import type {
   ItineraryItem,
@@ -1235,10 +1231,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
         trip: activeTrip,
         onToggleRole: handleToggleRole,
         onMemberAction: handleMemberAction,
-<<<<<<< HEAD
         onAllowRejoin: isRealMode && data ? handleAllowRejoin : undefined,
-        stopsReady: !isRealMode || (syncedItemsId === activeTrip.id && activeTrip.pollSync === 'synced'),
-=======
         stopsReady: shortenDatesReady({
           isRealMode,
           tripId: activeTrip.id,
@@ -1246,7 +1239,6 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           costsSyncedId,
           pollSync: activeTrip.pollSync,
         }),
->>>>>>> origin/main
         onDeleteTrip: handleDeleteTrip,
         onOpenAlbumNotice: () => setShowAlbumNotice(true),
         onUpdateTripMeta: handleUpdateTripMeta,
