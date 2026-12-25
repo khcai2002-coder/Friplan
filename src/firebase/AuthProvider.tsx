@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { User } from 'firebase/auth';
-import { authErrorMessage, resetOutcome } from './authError';
+import { authErrorMessage, guestSaveOutcome, resetOutcome } from './authError';
 import { accountCapabilities, type AccountChange } from './account';
 import { useT } from '../i18n';
 import { parseJoinHash } from '../utils/invite';
@@ -19,14 +19,14 @@ function restoreInvite() {
   }
 }
 
-type Account = Pick<User, 'uid' | 'displayName' | 'email'> & {
+type Account = Pick<User, 'uid' | 'displayName' | 'email' | 'isAnonymous'> & {
   capabilities: ReturnType<typeof accountCapabilities>;
 };
 
 function account(user: User | null): Account | null {
   return user && {
-    uid: user.uid, displayName: user.displayName, email: user.email,
-    capabilities: accountCapabilities(user.providerData.map(provider => provider.providerId)),
+    uid: user.uid, displayName: user.displayName, email: user.email, isAnonymous: user.isAnonymous,
+    capabilities: accountCapabilities(user.providerData.map(provider => provider.providerId), user.isAnonymous),
   };
 }
 
@@ -55,14 +55,14 @@ function useAuthState(sdk?: AuthClient) {
     });
   }, [sdk]);
 
-  async function run(action: (client: AuthClient) => Promise<unknown>) {
+  async function run(action: (client: AuthClient) => Promise<unknown>, context?: 'guest') {
     if (!sdk || busy) return;
     setBusy(true);
     setError('');
     try {
       await action(sdk);
     } catch (reason) {
-      setError(authErrorMessage(errorCode(reason)));
+      setError(authErrorMessage(errorCode(reason), context));
     } finally {
       setBusy(false);
     }
@@ -85,6 +85,32 @@ function useAuthState(sdk?: AuthClient) {
           return t('account.nameSavedSyncSummary', { succeeded, failed });
         } catch {
           return t('account.nameSavedSyncFailed');
+        }
+      }
+      if (change.kind === 'saveGoogle' || change.kind === 'saveEmail') {
+        if (!user.capabilities.canSave) return t('account.cannotChangeLogin');
+        try {
+          if (change.kind === 'saveGoogle') {
+            const result = await sdk.linkWithPopup(current, new sdk.GoogleAuthProvider());
+            if (sdk.auth().currentUser?.uid === current.uid) setUser(account(result.user));
+            return t('account.saved');
+          }
+          const email = change.email.trim();
+          if (!email) return t('auth.invalidEmail');
+          if (Array.from(change.password).length < 8) return t('account.passwordMinLength');
+          const credential = sdk.EmailAuthProvider.credential(email, change.password);
+          const result = await sdk.linkWithCredential(current, credential);
+          if (sdk.auth().currentUser?.uid === current.uid) setUser(account(result.user));
+          return t('account.saved');
+        } catch (reason) {
+          const outcome = guestSaveOutcome(errorCode(reason));
+          if (outcome === 'saved') {
+            await current.reload().catch(() => {});
+            const refreshed = sdk.auth().currentUser;
+            if (refreshed && refreshed.uid === current.uid) setUser(account(refreshed));
+            return t('account.saved');
+          }
+          return t(outcome);
         }
       }
       if (!current.email || !user.capabilities.canChangePassword) return t('account.cannotChangeLogin');
@@ -130,8 +156,26 @@ function useAuthState(sdk?: AuthClient) {
     }
   }
 
+  async function signInAsGuest(name: string) {
+    if (!sdk || busy) return;
+    const displayName = name.trim();
+    if (!displayName || Array.from(displayName).length > 20) {
+      setError(t('account.displayNameLength'));
+      return;
+    }
+    await run(async ({ auth, signInAnonymously, updateProfile }) => {
+      const result = await signInAnonymously(auth());
+      try {
+        await updateProfile(result.user, { displayName });
+        if (auth().currentUser === result.user) setUser(account(result.user));
+      } catch {
+        setError(t('auth.accountCreatedNameFailed'));
+      }
+    }, 'guest');
+  }
+
   return {
-    user, loading, busy, error, saveAccount, resetPassword,
+    user, loading, busy, error, saveAccount, resetPassword, signInAsGuest,
     clearError: () => setError(''),
     signInWithGoogle: () => run(async ({ auth, GoogleAuthProvider, signInWithPopup, signInWithRedirect }) => {
       const provider = new GoogleAuthProvider();

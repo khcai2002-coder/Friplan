@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useAuth } from '../../firebase/AuthProvider';
 import { isRealMode } from '../../firebase/config';
 import { useT } from '../../i18n';
 import type { Trip, UserRole } from '../../types/trip';
@@ -11,6 +12,7 @@ export function InviteLinkPanel({ trip, role, onCopyInviteLink, testId }: {
   testId: string;
 }) {
   const { t } = useT();
+  const { user } = useAuth();
   const inviteLink = boardingInviteLink(
     role,
     trip.inviteCode,
@@ -40,6 +42,9 @@ export function InviteLinkPanel({ trip, role, onCopyInviteLink, testId }: {
         </button>
       </div>
       <p>{t('invite.nicknameHint')}</p>
+      {isRealMode && role === 'organizer' && user?.isAnonymous && (
+        <p className="mt-1.5 text-terracotta-dark break-words">{t('guest.inviteHint')}</p>
+      )}
     </div>
   );
 }

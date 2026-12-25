@@ -1041,3 +1041,42 @@ test('costs: during trip deletion only the organizer can read and clean up', asy
   await assertFails(updateDoc(doc(org, 'trips/T/costs/byGone'), { day: 1 }));
   await assertSucceeds(deleteDoc(doc(org, own.path)));
 });
+
+// ---------- anonymous (guest) users ----------
+test('anonymous: guest creates and reads own trip, cannot read another trip, and can join by invite', async () => {
+  await seed();
+  const anon = uid => env.authenticatedContext(uid, { firebase: { sign_in_provider: 'anonymous' } }).firestore();
+
+  const guest = anon('guest1');
+  const create = writeBatch(guest);
+  create.set(doc(guest, 'trips/G'), {
+    title: 'Guest Trip', destination: 'X', startDate: '2099-01-01', endDate: '2099-01-02', daysCount: 2,
+    status: 'active', organizerUid: 'guest1', inviteToken: 'gtok', createdAt: ts(),
+  });
+  create.set(doc(guest, 'trips/G/members/guest1'), {
+    displayName: 'guest1', role: 'organizer', avatarBg: '#fff', joinedAt: ts(),
+  });
+  create.set(doc(guest, 'invites/gtok'), {
+    tripId: 'G', tripTitle: 'Guest Trip', organizerName: 'guest1', createdAt: ts(),
+  });
+  create.set(doc(guest, 'users/guest1/trips/G'), {
+    tripId: 'G', role: 'organizer', joinedAt: ts(),
+  });
+  await assertSucceeds(create.commit());
+  await assertSucceeds(getDoc(doc(guest, 'trips/G')));
+
+  await assertFails(getDoc(doc(guest, 'trips/T')));
+  await assertFails(getDocs(collection(guest, 'trips/T/items')));
+
+  const joiner = anon('guest2');
+  await assertSucceeds(getDoc(doc(joiner, 'invites/tok')));
+  const join = writeBatch(joiner);
+  join.set(doc(joiner, 'trips/T/members/guest2'), {
+    displayName: 'guest2', role: 'friend', avatarBg: '#fff', joinedAt: ts(), inviteToken: 'tok',
+  });
+  join.set(doc(joiner, 'users/guest2/trips/T'), {
+    tripId: 'T', role: 'friend', joinedAt: ts(),
+  });
+  await assertSucceeds(join.commit());
+  await assertSucceeds(getDoc(doc(joiner, 'trips/T')));
+});

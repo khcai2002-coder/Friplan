@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { authErrorMessage, resetOutcome } from './authError.ts';
+import { authErrorMessage, guestSaveOutcome, resetOutcome } from './authError.ts';
 import { tr } from '../i18n/translate.ts';
 
 test('account changes give specific hints without registration instructions', () => {
@@ -52,4 +52,35 @@ test('password reset maps rate limit, network, invalid email and unknown errors 
   assert.equal(resetOutcome('auth/invalid-email'), 'auth.invalidEmail');
   assert.equal(resetOutcome(''), 'auth.actionFailed');
   assert.equal(resetOutcome('auth/internal-error'), 'auth.actionFailed');
+});
+
+test('guest sign-in maps disabled and admin-restricted codes to guestUnavailable and reuses common errors', () => {
+  assert.equal(authErrorMessage('auth/operation-not-allowed', 'guest'), tr('auth.guestUnavailable'));
+  assert.equal(authErrorMessage('auth/admin-restricted-operation', 'guest'), tr('auth.guestUnavailable'));
+  assert.equal(authErrorMessage('auth/too-many-requests', 'guest'), tr('auth.tooManyRequests'));
+  assert.equal(authErrorMessage('auth/network-request-failed', 'guest'), tr('auth.networkFailed'));
+  assert.equal(authErrorMessage('auth/unknown', 'guest'), tr('auth.actionFailed'));
+  // Non-guest login keeps the existing operation-not-allowed message.
+  assert.equal(authErrorMessage('auth/operation-not-allowed'), tr('auth.loginMethodDisabled'));
+});
+
+test('guest account save maps linking errors and treats already-linked as saved', () => {
+  assert.equal(guestSaveOutcome(undefined), 'saved');
+  assert.equal(guestSaveOutcome('auth/provider-already-linked'), 'saved');
+  assert.equal(guestSaveOutcome('auth/credential-already-in-use'), 'account.saveAlreadyExists');
+  assert.equal(guestSaveOutcome('auth/email-already-in-use'), 'account.saveAlreadyExists');
+  assert.equal(guestSaveOutcome('auth/weak-password'), 'auth.passwordTooWeak');
+  assert.equal(guestSaveOutcome('auth/password-does-not-meet-requirements'), 'auth.passwordTooWeak');
+  assert.equal(guestSaveOutcome('auth/invalid-email'), 'auth.invalidEmail');
+  assert.equal(guestSaveOutcome('auth/popup-closed-by-user'), 'auth.popupClosed');
+  assert.equal(guestSaveOutcome('auth/cancelled-popup-request'), 'auth.popupClosed');
+  assert.equal(guestSaveOutcome('auth/popup-blocked'), 'account.savePopupBlocked');
+  assert.equal(guestSaveOutcome('auth/requires-recent-login'), 'auth.requiresRecentLogin');
+  assert.equal(guestSaveOutcome('auth/too-many-requests'), 'auth.tooManyRequests');
+  assert.equal(guestSaveOutcome('auth/network-request-failed'), 'auth.networkFailed');
+  assert.equal(guestSaveOutcome('auth/user-disabled'), 'auth.userDisabled');
+  assert.equal(guestSaveOutcome('auth/operation-not-allowed'), 'auth.cannotModify');
+  assert.equal(guestSaveOutcome('auth/admin-restricted-operation'), 'auth.cannotModify');
+  assert.equal(guestSaveOutcome(''), 'auth.actionFailed');
+  assert.equal(guestSaveOutcome('auth/internal-error'), 'auth.actionFailed');
 });
