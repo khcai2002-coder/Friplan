@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { User } from 'firebase/auth';
-import { authErrorMessage } from './authError';
+import { authErrorMessage, resetOutcome } from './authError';
 import { accountCapabilities, type AccountChange } from './account';
 import { useT } from '../i18n';
 import { parseJoinHash } from '../utils/invite';
@@ -104,8 +104,34 @@ function useAuthState(sdk?: AuthClient) {
     }
   }
 
+  async function resetPassword(email: string): Promise<boolean> {
+    if (!sdk || busy) return false;
+    const trimmed = email.trim();
+    if (!trimmed) {
+      setError(t('auth.invalidEmail'));
+      return false;
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setError(t('auth.networkFailed'));
+      return false;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      await sdk.sendPasswordResetEmail(sdk.auth(), trimmed);
+      return resetOutcome(undefined) === 'sent';
+    } catch (reason) {
+      const outcome = resetOutcome(errorCode(reason));
+      if (outcome === 'sent') return true;
+      setError(t(outcome));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return {
-    user, loading, busy, error, saveAccount,
+    user, loading, busy, error, saveAccount, resetPassword,
     clearError: () => setError(''),
     signInWithGoogle: () => run(async ({ auth, GoogleAuthProvider, signInWithPopup, signInWithRedirect }) => {
       const provider = new GoogleAuthProvider();

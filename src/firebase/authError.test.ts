@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { authErrorMessage } from './authError.ts';
+import { authErrorMessage, resetOutcome } from './authError.ts';
+import { tr } from '../i18n/translate.ts';
 
 test('account changes give specific hints without registration instructions', () => {
   const message = (code: string) => authErrorMessage('auth/' + code, 'account');
@@ -26,4 +27,29 @@ test('registration errors give actionable hints and unknown codes stay private',
   assert.match(authErrorMessage('auth/weak-password'), /至少需要 6 个字符/);
   assert.match(authErrorMessage('auth/email-already-in-use'), /直接登录/);
   assert.equal(authErrorMessage('auth/unknown'), '操作失败，请稍后重试。');
+});
+
+test('password reset treats success, unknown accounts and disabled accounts identically', () => {
+  const email = 'friend@example.com';
+  const existing = resetOutcome(undefined);
+  const missing = resetOutcome('auth/user-not-found');
+  const disabled = resetOutcome('auth/user-disabled');
+  assert.equal(existing, 'sent');
+  assert.equal(missing, 'sent');
+  assert.equal(disabled, 'sent');
+
+  const format = (outcome: ReturnType<typeof resetOutcome>) =>
+    outcome === 'sent' ? tr('login.resetSent', { email }) : tr(outcome);
+  assert.equal(format(existing), format(missing));
+  assert.equal(format(existing), format(disabled));
+  assert.ok(format(existing).includes(email));
+});
+
+test('password reset maps rate limit, network, invalid email and unknown errors to the right keys', () => {
+  assert.equal(resetOutcome('auth/too-many-requests'), 'auth.tooManyRequests');
+  assert.equal(resetOutcome('auth/network-request-failed'), 'auth.networkFailed');
+  assert.equal(resetOutcome(undefined, false), 'auth.networkFailed');
+  assert.equal(resetOutcome('auth/invalid-email'), 'auth.invalidEmail');
+  assert.equal(resetOutcome(''), 'auth.actionFailed');
+  assert.equal(resetOutcome('auth/internal-error'), 'auth.actionFailed');
 });
