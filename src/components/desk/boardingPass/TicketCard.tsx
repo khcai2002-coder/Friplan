@@ -1,11 +1,15 @@
-import { useLayoutEffect, useRef, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Ellipsis, Pencil, Trash2 } from 'lucide-react';
 import { useT } from '../../../i18n';
 import { ticketImages } from '../../../assets/ticketImages';
+import { isRealMode } from '../../../firebase/config';
 import type { Member, Trip } from '../../../types/trip';
-import { canAddCompanion, canDeleteFromTicket, ticketMember, ticketModel } from '../../../utils/ticket';
+import {
+  canAddCompanion, canDeleteFromTicket, canEditTicketMeta, organizerRemovedMembers, ticketMember, ticketModel,
+} from '../../../utils/ticket';
 import { ticketFit, type ticketSize } from '../../../utils/ticketLayout';
 import { generateBarcodeBars } from '../../../utils/tripTicketMeta';
+import { TicketDialog } from './TicketDialog';
 import './ticket.css';
 
 export function ticketStyle({ w, u, hf }: ReturnType<typeof ticketSize>) {
@@ -23,6 +27,64 @@ export function TicketAvatar({ person }: { person: Pick<Member, 'avatarBg' | 'na
   return <span className="tk-av" style={{ backgroundColor: person.avatarBg }} aria-hidden>
     {Array.from(person.name).at(-1)}
   </span>;
+}
+
+export function RemovedPeopleSection({ trip, role, disabled, onAllowRejoin, onToast }: {
+  trip: Trip;
+  role: Member['role'];
+  disabled?: boolean;
+  onAllowRejoin?: (uid: string) => Promise<void>;
+  onToast: (message: string) => void;
+}) {
+  const { t } = useT();
+  const [allowingId, setAllowingId] = useState<string>();
+  const [confirming, setConfirming] = useState<{ tripId: string; uid: string }>();
+  const people = isRealMode && onAllowRejoin && canEditTicketMeta(trip, role)
+    ? organizerRemovedMembers(trip)
+    : [];
+  const pending = confirming && confirming.tripId === trip.id
+    ? people.find(person => person.id === confirming.uid && !person.rejoinAllowed)
+    : undefined;
+  useEffect(() => {
+    if (confirming && !pending) setConfirming(undefined);
+  }, [confirming, pending]);
+  if (!people.length) return null;
+
+  async function letBack(person: Trip['departed'][number]) {
+    if (!onAllowRejoin || disabled || allowingId || person.rejoinAllowed) return;
+    setAllowingId(person.id);
+    try {
+      await onAllowRejoin(person.id);
+      onToast(t('ticket.letBackDone', { name: person.name }));
+    } catch {
+      onToast(t('ticket.letBackFailed'));
+    } finally {
+      setAllowingId(undefined);
+    }
+  }
+
+  return <section className="tk-removed" aria-label={t('ticket.removedPeople', { count: people.length })}>
+    <h3>{t('ticket.removedPeople', { count: people.length })}</h3>
+    {people.map(person => <div className="tk-row" key={person.id}>
+      <TicketAvatar person={person} />
+      <span className="tk-row-name">{person.name}</span>
+      {person.rejoinAllowed
+        ? <em>{t('ticket.letBackAllowed')}</em>
+        : <button type="button" className="tk-btn tk-row-btn" disabled={disabled || !!allowingId}
+            aria-label={t('ticket.letBackAria', { name: person.name })}
+            onClick={() => setConfirming({ tripId: trip.id, uid: person.id })}>
+            {t('ticket.letBack')}
+          </button>}
+    </div>)}
+    {pending && <TicketDialog
+      title={t('ticket.letBack')}
+      confirm={t('ticket.letBackConfirmYes')}
+      disabled={disabled || !!allowingId}
+      onClose={() => setConfirming(undefined)}
+      onConfirm={() => void letBack(pending)}>
+      {t('ticket.letBackConfirm', { name: pending.name })}
+    </TicketDialog>}
+  </section>;
 }
 
 export function ticketActions(trip: Trip, memberId: string) {

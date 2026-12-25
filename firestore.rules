@@ -428,8 +428,17 @@ service cloud.firestore {
           && request.resource.data.displayName is string && request.resource.data.displayName.size() <= 40
           && request.resource.data.avatarBg is string && request.resource.data.removedAt == request.time
           && request.resource.data.by == request.auth.uid;
+        allow update: if signedIn() && tripData(tripId).organizerUid == request.auth.uid
+          && activeTrip(tripData(tripId)) && uid != request.auth.uid
+          && 'by' in resource.data && resource.data.by is string && resource.data.by != '' && resource.data.by != uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rejoinAllowed'])
+          && request.resource.data.diff(resource.data).affectedKeys().hasAll(['rejoinAllowed'])
+          && 'rejoinAllowed' in request.resource.data && request.resource.data.rejoinAllowed == true;
         allow delete: if organizerDeleting(tripId)
-          || (signedIn() && uid == request.auth.uid && activeTrip(tripData(tripId))
+          || (signedIn() && uid == request.auth.uid
+            && (resource.data.get('by', '') == request.auth.uid
+              || resource.data.get('rejoinAllowed', false) == true)
+            && activeTrip(tripData(tripId))
             && !exists(/databases/$(database)/documents/trips/$(tripId)/members/$(uid))
             && existsAfter(/databases/$(database)/documents/trips/$(tripId)/members/$(uid)));
       }

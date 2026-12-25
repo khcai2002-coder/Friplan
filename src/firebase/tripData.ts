@@ -8,6 +8,22 @@ export function isTripAccessLost(code: string) {
   return code === 'permission-denied' || code === 'not-found';
 }
 
+export class RemovedFromTripError extends Error {
+  constructor() {
+    super('Removed from trip by organizer');
+    this.name = 'RemovedFromTripError';
+  }
+}
+
+export function isRemovedByOrganizer(
+  tombstone: { by?: unknown; rejoinAllowed?: unknown } | undefined,
+  uid: string,
+): boolean {
+  if (!tombstone) return false;
+  if (tombstone.rejoinAllowed === true) return false;
+  return typeof tombstone.by !== 'string' || !tombstone.by || tombstone.by !== uid;
+}
+
 export function generateInviteToken(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(24));
   return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_');

@@ -6,7 +6,7 @@ import type { Member, Trip } from '../types/trip';
 import { buildAdoptedItem, presentPoll } from './polls.ts';
 import {
   canAddCompanion, canDeleteFromTicket, canEditTicketMeta, canRemoveFromTicket, companionKey,
-  datesShrinkImpact, dayCountOf, historyOrder, outsideTapAction, pastCompanions, pickTripAfterHistory, pickTripAfterRemoval,
+  datesShrinkImpact, dayCountOf, historyOrder, organizerRemovedMembers, outsideTapAction, pastCompanions, pickTripAfterHistory, pickTripAfterRemoval,
   pickDeskTrip, shortenDatesReady, shrinkImpactChanged, ticketMember, ticketModel, ticketOrder,
 } from './ticket.ts';
 import { removeDemoMember } from './tripRules.ts';
@@ -259,6 +259,20 @@ test('demo companions get new friend ids and stay excluded after removal, with a
   assert.equal(ended.isHistory, true);
   assert.equal(addDemoCompanions(ended, people), ended);
   assert.deepEqual(deleteDemoTrip([trip, ended], trip.id), [ended]);
+});
+
+test('organizerRemovedMembers returns only departed entries removed by someone else, keeping rejoinAllowed and companion exclusion', () => {
+  const departed = [
+    { id: 'u1', name: 'Left', avatarBg: '#111', removedBy: 'u1' },
+    { id: 'u2', name: 'Removed', avatarBg: '#222', removedBy: 'org' },
+    { id: 'u5', name: 'Allowed', avatarBg: '#555', removedBy: 'org', rejoinAllowed: true },
+    { id: 'u3', name: 'Legacy', avatarBg: '#333' },
+    { id: 'u4', name: 'Blank', avatarBg: '#444', removedBy: '' },
+  ];
+  assert.deepEqual(organizerRemovedMembers({ departed }), [departed[1], departed[2]]);
+  assert.deepEqual(organizerRemovedMembers({ departed: [] }), []);
+  const shared = { ...past, members: [organizer, { ...friend, id: 'u5', name: 'Allowed' }] };
+  assert.deepEqual(pastCompanions([shared], { ...trip, departed }, organizer), []);
 });
 
 test('shortening dates waits for stops, costs, and polls in real mode but not demo mode', () => {

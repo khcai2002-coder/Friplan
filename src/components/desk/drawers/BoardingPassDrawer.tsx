@@ -17,6 +17,7 @@ export interface TicketActions {
   onToggleRole: () => void;
   onOpenAlbumNotice: () => void;
   onMemberAction: (action: Member | 'leave') => Promise<void>;
+  onAllowRejoin?: (uid: string) => Promise<void>;
   stopsReady: boolean;
   onDeleteTrip: (tripId: string) => Promise<void>;
   onUpdateTripMeta: (patch: TripMetaUpdatePayload) => Promise<boolean>;

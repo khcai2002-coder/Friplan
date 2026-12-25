@@ -9,7 +9,7 @@ import { visibleItems, type ShelfEntry } from './utils/shelf';
 import { shelfSections } from './utils/shelfUi';
 import * as demoShelf from './data/demoShelf';
 import { addDemoCompanions, deleteDemoTrip, endDemoTrip } from './data/demoTrips';
-import { canDeleteFromTicket, historyOrder, pickDeskTrip, pickTripAfterHistory, pickTripAfterRemoval, shortenDatesReady, ticketMember, ticketOrder, type PastCompanion } from './utils/ticket';
+import { canDeleteFromTicket, canEditTicketMeta, historyOrder, pickDeskTrip, pickTripAfterHistory, pickTripAfterRemoval, shortenDatesReady, ticketMember, ticketOrder, type PastCompanion } from './utils/ticket';
 import React, { useEffect, useState } from 'react';
 import type {
   ItineraryItem,
@@ -1080,6 +1080,13 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     selectAfterRemoval(activeTrip.id);
   };
 
+  const handleAllowRejoin = async (targetUid: string) => {
+    if (!isRealMode || !data || !uid || targetUid === uid || !canEditTicketMeta(activeTrip, role)) {
+      throw new Error(t('ticket.letBackFailed'));
+    }
+    await data.allowRejoin(activeTrip, targetUid);
+  };
+
   const copyPureShareLink = async () => {
     if (!canShareItinerary(activeTrip, role)) return;
     let link = `https://friplan.example/share/pure/${activeTrip.id}`;
@@ -1230,6 +1237,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
         trip: activeTrip,
         onToggleRole: handleToggleRole,
         onMemberAction: handleMemberAction,
+        onAllowRejoin: isRealMode && data ? handleAllowRejoin : undefined,
         stopsReady: shortenDatesReady({
           isRealMode,
           tripId: activeTrip.id,

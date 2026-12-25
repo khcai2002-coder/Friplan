@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { docToTrip, generateInviteToken, isTripAccessLost } from './tripData.ts';
+import {
+  docToTrip, generateInviteToken, isRemovedByOrganizer, isTripAccessLost, RemovedFromTripError,
+} from './tripData.ts';
 
 test('only missing and denied trip reads are silent', () => {
   assert.equal(isTripAccessLost('permission-denied'), true);
@@ -58,4 +60,24 @@ test('album fields accept HTTP(S) and suppress unsafe or oversized data', () => 
     assert.equal(read(url, '').albumUrl, '');
   }
   for (const label of [42, 'a'.repeat(501)]) assert.equal(read('', label).albumLabel, '');
+});
+
+test('isRemovedByOrganizer distinguishes organizer removal, rejoinAllowed flag, and self-leave, failing closed on invalid data', () => {
+  assert.equal(isRemovedByOrganizer(undefined, 'u2'), false);
+  assert.equal(isRemovedByOrganizer({ by: 'u2' }, 'u2'), false);
+  assert.equal(isRemovedByOrganizer({ by: 'u1' }, 'u2'), true);
+  assert.equal(isRemovedByOrganizer({ by: 'u1', rejoinAllowed: true }, 'u2'), false);
+  assert.equal(isRemovedByOrganizer({ by: 'u1', rejoinAllowed: false }, 'u2'), true);
+  assert.equal(isRemovedByOrganizer({ by: 'u1', rejoinAllowed: 'true' }, 'u2'), true);
+  assert.equal(isRemovedByOrganizer({ by: 'u1', rejoinAllowed: 1 }, 'u2'), true);
+  assert.equal(isRemovedByOrganizer({ by: 'u1', rejoinAllowed: null }, 'u2'), true);
+  assert.equal(isRemovedByOrganizer({}, 'u2'), true);
+  assert.equal(isRemovedByOrganizer({ by: null }, 'u2'), true);
+  assert.equal(isRemovedByOrganizer({ by: 123 }, 'u2'), true);
+  assert.equal(isRemovedByOrganizer({ by: '' }, 'u2'), true);
+  assert.equal(isRemovedByOrganizer({ by: '' }, ''), true);
+  const error = new RemovedFromTripError();
+  assert.ok(error instanceof Error);
+  assert.ok(error instanceof RemovedFromTripError);
+  assert.equal(error.name, 'RemovedFromTripError');
 });
