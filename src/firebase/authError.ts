@@ -73,6 +73,34 @@ export function guestSaveOutcome(code: string | undefined): GuestSaveOutcome {
   }
 }
 
+export type GuestSaveErrorKey = Exclude<GuestSaveOutcome, 'saved'>;
+
+export interface GuestReloadState {
+  reloaded: boolean;
+  sameUser: boolean;
+  isAnonymous: boolean;
+  reloadErrorCode?: string;
+}
+
+function guestReloadErrorKey(code: string | undefined, defaultToNetwork: boolean): GuestSaveErrorKey {
+  const mapped = guestSaveOutcome(code || (defaultToNetwork ? 'auth/network-request-failed' : ''));
+  return mapped === 'saved' ? (defaultToNetwork ? 'auth.networkFailed' : 'auth.actionFailed') : mapped;
+}
+
+export function guestPreLinkOutcome(state: GuestReloadState): 'continue' | GuestSaveOutcome {
+  if (!state.reloaded) return guestReloadErrorKey(state.reloadErrorCode, true);
+  if (!state.sameUser) return 'auth.requiresRecentLogin';
+  if (!state.isAnonymous) return 'saved';
+  return 'continue';
+}
+
+export function guestAlreadyLinkedOutcome(state: GuestReloadState): GuestSaveOutcome {
+  if (!state.reloaded) return guestReloadErrorKey(state.reloadErrorCode, false);
+  if (!state.sameUser) return 'auth.requiresRecentLogin';
+  if (state.isAnonymous) return 'auth.actionFailed';
+  return 'saved';
+}
+
 export function authErrorMessage(code: string, context?: 'account' | 'guest'): string {
   if (context === 'guest') {
     switch (code) {

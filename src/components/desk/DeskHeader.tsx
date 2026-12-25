@@ -4,7 +4,7 @@ import { historyOrder, ticketOrder } from '../../utils/ticket';
 import { headerStatusText } from '../../utils/desk';
 import { canShareItinerary } from '../../utils/publicShare';
 import { canEndTrip } from '../../utils/tripRules';
-import { Folder, Settings } from 'lucide-react';
+import { Folder, Settings, X } from 'lucide-react';
 import { useT } from '../../i18n';
 import { LOCALES, type Locale } from '../../i18n/locales';
 import { useAuth } from '../../firebase/AuthProvider';
@@ -151,7 +151,7 @@ export function DeskHeader({
     };
   }, [trip?.id, currentMember?.id, trip?.isHistory, trip?.deleting]);
 
-  const { user, signOut, busy, error } = useAuth();
+  const { user, signOut, busy, error, guestNotice, clearGuestNotice } = useAuth();
   const isGuest = isRealMode && Boolean(user?.isAnonymous);
   const [accountOpen, setAccountOpen] = React.useState(false);
   const [signOutConfirmOpen, setSignOutConfirmOpen] = React.useState(false);
@@ -183,7 +183,8 @@ export function DeskHeader({
   const [shareLink, setShareLink] = React.useState<string>();
   const [publishing, setPublishing] = React.useState(false);
   return (
-    <header className="relative z-30 flex items-center gap-1 sm:gap-3 min-h-15 shrink-0 px-2 sm:px-5 bg-[#FAF5E8] border-b border-espresso/20 text-espresso">
+    <>
+      <header className="relative z-30 flex items-center gap-1 sm:gap-3 min-h-15 shrink-0 px-2 sm:px-5 bg-[#FAF5E8] border-b border-espresso/20 text-espresso">
       <button type="button" onClick={onBoarding} data-testid="header-brand-back"
         disabled={!onBoarding} aria-label={t('header.backToTrips')} title={t('header.backToTrips')}
         className="flex items-center shrink-0 min-h-11 gap-1 font-serif font-bold sm:text-xl enabled:cursor-pointer">
@@ -282,6 +283,17 @@ export function DeskHeader({
       )}
       {isRealMode && accountOpen && user &&
         <AccountDialog name={accountName} onClose={() => { setAccountOpen(false); settings.current?.focus(); }} />}
-    </header>
+      </header>
+      {isRealMode && guestNotice && (
+        <div role="status"
+          className="relative z-20 flex items-center justify-between gap-2 shrink-0 px-3 sm:px-5 py-1 bg-cream-deep border-b border-kraft text-xs sm:text-sm text-espresso">
+          <p className="min-w-0 break-words py-1.5">{guestNotice}</p>
+          <button type="button" aria-label={t('common.close')} onClick={clearGuestNotice}
+            className="grid size-11 shrink-0 -mr-2 place-items-center rounded-xl hover:bg-cream cursor-pointer">
+            <X size={18} />
+          </button>
+        </div>
+      )}
+    </>
   );
 }
