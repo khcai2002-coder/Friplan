@@ -9,75 +9,6 @@ function Fail([string]$Message) {
     exit 1
 }
 
-function Parse-EnvFile([string]$Path) {
-    $map = @{}
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
-        return $map
-    }
-    foreach ($line in Get-Content -LiteralPath $Path -Encoding UTF8) {
-        if ($null -eq $line) { continue }
-        $trimmed = $line.Trim()
-        if ($trimmed.Length -eq 0 -or $trimmed.StartsWith('#')) { continue }
-        $eq = $trimmed.IndexOf('=')
-        if ($eq -le 0) { continue }
-        $key = $trimmed.Substring(0, $eq).Trim()
-        if ($key -match '^export\s+(.+)$') {
-            $key = $Matches[1].Trim()
-        }
-        if ([string]::IsNullOrWhiteSpace($key)) { continue }
-
-        $rawVal = $trimmed.Substring($eq + 1)
-        $val = $rawVal.Trim()
-
-        $matchedQuoted = $false
-        if ($val.Length -ge 2) {
-            if ($val[0] -eq '"' -and $val -match '^"((?:\\.|[^"\\])*)"(?:\s*(?:#.*)?)?$') {
-                $val = $Matches[1]
-                $matchedQuoted = $true
-            } elseif ($val[0] -eq "'" -and $val -match '^''([^'']*)''(?:\s*(?:#.*)?)?$') {
-                $val = $Matches[1]
-                $matchedQuoted = $true
-            } elseif ($val[0] -eq '`' -and $val -match '^`([^`]*)`(?:\s*(?:#.*)?)?$') {
-                $val = $Matches[1]
-                $matchedQuoted = $true
-            }
-        }
-        if (-not $matchedQuoted) {
-            if ($val.StartsWith('#')) {
-                $val = ''
-            } else {
-                $commentMatch = [regex]::Match($rawVal, '\s#')
-                if ($commentMatch.Success) {
-                    $val = $rawVal.Substring(0, $commentMatch.Index).Trim()
-                }
-            }
-        }
-
-        $map[$key] = $val
-    }
-    return $map
-}
-
-function Find-TestBannerEnvFile([string]$RootDir, [hashtable]$DotEnvMap = $null) {
-    $viteEnvFiles = @(
-        '.env',
-        '.env.local',
-        '.env.production',
-        '.env.production.local'
-    )
-    foreach ($envFile in $viteEnvFiles) {
-        $fileMap = if ($envFile -eq '.env' -and $null -ne $DotEnvMap) {
-            $DotEnvMap
-        } else {
-            Parse-EnvFile (Join-Path $RootDir $envFile)
-        }
-        if ($fileMap.ContainsKey('VITE_TEST_BANNER_URL') -and -not [string]::IsNullOrWhiteSpace($fileMap['VITE_TEST_BANNER_URL'])) {
-            return $envFile
-        }
-    }
-    return $null
-}
-
 $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root
 try {
@@ -109,39 +40,14 @@ try {
         Fail 'AuthDomain must not be empty.'
     }
 
-    $envPath = Join-Path $root '.env'
-    if (-not (Test-Path -LiteralPath $envPath -PathType Leaf)) {
-        Fail 'Missing .env file in repository root.'
+    & node scripts/check-hosting-env.mjs
+    if ($LASTEXITCODE -ne 0) {
+        Fail 'Hosting environment check failed.'
     }
 
-    $envMap = Parse-EnvFile $envPath
-
-    $requiredKeys = @(
-        'VITE_FIREBASE_API_KEY',
-        'VITE_FIREBASE_AUTH_DOMAIN',
-        'VITE_FIREBASE_PROJECT_ID',
-        'VITE_FIREBASE_STORAGE_BUCKET',
-        'VITE_FIREBASE_MESSAGING_SENDER_ID',
-        'VITE_FIREBASE_APP_ID'
-    )
-
-    foreach ($key in $requiredKeys) {
-        if (-not $envMap.ContainsKey($key) -or [string]::IsNullOrWhiteSpace($envMap[$key])) {
-            Fail "Missing or empty required key in .env: $key"
-        }
-    }
-
-    $bannerEnvFile = Find-TestBannerEnvFile -RootDir $root -DotEnvMap $envMap
-    if ($null -ne $bannerEnvFile) {
-        Fail "Remove VITE_TEST_BANNER_URL from $bannerEnvFile before building Hosting."
-    }
-
-    foreach ($key in $requiredKeys) {
-        Set-Item -Path "Env:$key" -Value $envMap[$key]
-    }
-    Set-Item -Path 'Env:VITE_FIREBASE_AUTH_DOMAIN' -Value $authDomainTrimmed
+    $env:VITE_FIREBASE_AUTH_DOMAIN = $authDomainTrimmed
     Remove-Item -Path 'Env:VITE_TEST_BANNER_URL' -ErrorAction SilentlyContinue
-    Set-Item -Path 'Env:VITE_BUILD_SHA' -Value $head
+    $env:VITE_BUILD_SHA = $head
 
     & npx vite build --base=/
     $buildExit = $LASTEXITCODE
