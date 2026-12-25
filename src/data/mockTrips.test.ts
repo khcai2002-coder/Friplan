@@ -17,7 +17,15 @@ import {
 } from '../utils/demoSeed.ts';
 import { restorePoll } from '../utils/polls.ts';
 import { buildGoogleMapsDirectionsUrl } from '../utils/tripRules.ts';
-import { buildInitialTrips } from './mockTrips.ts';
+import { buildInitialTripsWith } from './demoSeedData.ts';
+
+const TEST_COVERS = {
+  lisbon: '/src/assets/images/cover_lisbon.jpg',
+  kyoto: '/src/assets/images/cover_kyoto.jpg',
+  penang: '/src/assets/images/cover_penang.jpg',
+} as const;
+
+const buildInitialTrips = () => buildInitialTripsWith(TEST_COVERS);
 
 // Frozen snapshot of the original zh-CN demo trip text before moving to the dictionary.
 const FROZEN_ZH = [
@@ -145,6 +153,10 @@ test('zh-CN demo seed matches the previous constant byte-for-byte', () => {
 
   const trips = buildInitialTrips();
   assert.deepEqual(trips.map(projectTrip), FROZEN_ZH);
+  assert.deepEqual(
+    trips.map(trip => trip.coverImage),
+    [TEST_COVERS.lisbon, TEST_COVERS.kyoto, TEST_COVERS.penang],
+  );
 });
 
 test('fake translated dictionary translates readable text while keeping keys, names, categories, and destinations identical', t => {
