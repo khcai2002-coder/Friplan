@@ -67,10 +67,10 @@ export function LoginTripListScreen({ onLogin }: { onLogin: (method: 'google' | 
 
   if (isRealMode) {
     return (
-      <main className="fixed inset-0 flex items-center justify-center bg-cream px-4">
+      <main className="fixed inset-x-0 bottom-0 top-[var(--test-banner-h,0px)] flex items-center justify-center bg-cream px-4">
         <EmptyMap />
         <section role="dialog" aria-labelledby="login-title"
-          className="relative w-full max-w-sm max-h-[calc(100dvh-4rem)] overflow-y-auto rounded-3xl bg-sand border border-kraft p-5 sm:p-7 shadow-xl">
+          className="relative w-full max-w-sm max-h-[calc(100dvh-var(--test-banner-h,0px)-4rem)] overflow-y-auto rounded-3xl bg-sand border border-kraft p-5 sm:p-7 shadow-xl">
           <h1 id="login-title" className="flex items-center gap-2 font-serif text-2xl font-bold">
             <DoodleCompass className="size-7 text-terracotta-dark" />
             {t('login.brandName')}
@@ -81,7 +81,7 @@ export function LoginTripListScreen({ onLogin }: { onLogin: (method: 'google' | 
     );
   }
   return (
-    <main className="min-h-screen flex items-center justify-center px-4 py-10">
+    <main className="min-h-[calc(100vh-var(--test-banner-h,0px))] flex items-center justify-center px-4 py-10">
       <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
         {/* Editorial notebook hero cover card */}
         <div className="lg:col-span-6 relative">

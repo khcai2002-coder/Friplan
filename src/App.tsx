@@ -619,7 +619,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   </React.Fragment>;
 
   if (screen === 'P1') {
-    return <div className="min-h-screen text-[#3B2E2A]">
+    return <div className="min-h-[calc(100vh-var(--test-banner-h,0px))] text-[#3B2E2A]">
       <LoginTripListScreen onLogin={handleLogin} />
       {overlays()}
     </div>;
@@ -1134,7 +1134,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   };
 
   return (
-    <div className={`text-[#3B2E2A] ${screen === 'P2' ? 'desk-workspace' : 'min-h-screen'}`}>
+    <div className={`text-[#3B2E2A] ${screen === 'P2' ? 'desk-workspace' : 'min-h-[calc(100vh-var(--test-banner-h,0px))]'}`}>
       {screen === 'PURE_SHARE' && (
         <PureSharePreview
           data={buildPublicShare(activeTrip)}

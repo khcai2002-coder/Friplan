@@ -560,4 +560,5 @@ export default {
   'demo.penang.poll.1.title': 'Muzium Peranakan & Cendol Teochew',
   'demo.penang.poll.1.desc': 'Aktiviti klasik wajib pergi!',
   'demo.penang.memo.1': 'Bawa semburan pelindung suria & payung lipat',
+  'testSite.banner': 'Ini tapak ujian. Sila guna alamat baharu: {host}',
 } satisfies Dictionary;
