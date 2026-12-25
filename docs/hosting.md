@@ -31,6 +31,10 @@ Requires a clean checkout of `main` matching `origin/main` and all six `VITE_FIR
 - It stays off until the controller or owner sets the GitHub repository Variable `VITE_TEST_BANNER_URL` to `https://friplan.web.app/` after launch and rebuilds GitHub Pages (`pages-preview.yml`).
 - The Firebase Hosting build (`scripts/build-hosting.ps1`) never sets `VITE_TEST_BANNER_URL`.
 
+## Before the first deploy
+- Because the Hosting build uses `friplan.web.app` as its sign-in domain, Google sign-in may need `https://friplan.web.app/__/auth/handler` in the Google OAuth web client's authorized redirect URIs (Google Cloud console, APIs and Services, Credentials). Not verified against the docs; if sign-in shows `redirect_uri_mismatch` in check (a), add it, or rebuild with `-AuthDomain friplan.firebaseapp.com`.
+- Check the web API key is not restricted to `github.io` only; if it is restricted by website, add `friplan.web.app/*` and `friplan.firebaseapp.com/*`.
+
 ## Launch checks (after the first deploy)
 - **(a) Sign-in:** Google sign-in and email/password sign-in work on `https://friplan.web.app`, including on a phone.
 - **(b) Invite link:** Create a test trip, copy the invite link (must start with `https://friplan.web.app/#/join/`), and open it in a second account.
