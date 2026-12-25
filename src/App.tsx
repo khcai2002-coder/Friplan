@@ -135,7 +135,9 @@ function rememberStopCurrency({ costAmount, currency }: Pick<StopInput, 'costAmo
 }
 
 export default function App({ data }: { data?: typeof import('./firebase/data') }) {
-  useT(); // Recompute ticket order and formatted amounts when the language changes.
+  const { t } = useT(); // Recompute ticket order and formatted amounts when the language changes.
+  const tRef = React.useRef(t);
+  React.useLayoutEffect(() => { tRef.current = t; }, [t]);
   const { user } = useAuth();
   const uid = user?.uid;
   const autostart =
@@ -226,7 +228,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       });
     }, () => {
       setTripLoad('error');
-      setToast('无法读取行程，请稍后重试');
+      setToast(tRef.current('app.loadTripsFailed'));
     }, id => {
       setOpeningId(current => current === id ? '' : current);
       cleanup();
@@ -319,7 +321,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     const stop = data.subscribeItems(openTripId, replaceItems, code => {
       replaceItems([], false);
       if (isTripAccessLost(code)) return;
-      setToast('无法读取景点，请稍后重试');
+      setToast(tRef.current('app.loadStopsFailed'));
     });
     return () => {
       stop();
@@ -332,7 +334,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     const stop = data.subscribePolls(openTripId, (polls, synced) => {
       setSnapshot({ tripId: openTripId, polls, synced });
       if (synced) setPollError(undefined);
-    }, code => !isTripAccessLost(code) && setPollError(`投票同步失败（${code}）`));
+    }, code => !isTripAccessLost(code) && setPollError(tRef.current('app.pollSyncFailed', { code })));
     return () => {
       stop();
       setSnapshot(undefined);
@@ -346,7 +348,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       previous.map(trip => trip.id === openTripId ? { ...trip, costs } : trip));
     return data.subscribeCosts(openTripId, replaceCosts, code => {
       replaceCosts([]);
-      if (!isTripAccessLost(code)) setToast('无法读取费用，请稍后重试');
+      if (!isTripAccessLost(code)) setToast(tRef.current('app.loadCostsFailed'));
     });
   }, [data, openTripId, uid]);
 
@@ -355,7 +357,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     if (!data || !openTripId || !uid) return;
     const stop = data.subscribeMemos(openTripId, uid, rows => {
       setMemoSnapshot({ tripId: openTripId, uid, rows });
-    }, code => !isTripAccessLost(code) && setToast(`便签同步失败（${code}）`));
+    }, code => !isTripAccessLost(code) && setToast(tRef.current('app.memoSyncFailed', { code })));
     return () => {
       stop();
       setMemoSnapshot(undefined);
@@ -371,15 +373,15 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   };
 
   async function handleCostChange(change: CostChange) {
-    if (!activeTrip || !currentMember || !editable(activeTrip)) throw new Error('行程不可修改');
+    if (!activeTrip || !currentMember || !editable(activeTrip)) throw new Error(t('app.tripReadOnly'));
     const { id, costs } = activeTrip;
     const actor = currentMember.id;
     if (change.kind !== 'add') {
       const cost = costs.find(c => c.id === change.id);
-      if (!cost || !canManageItem(activeTrip, cost, actor)) throw new Error('无法修改费用');
+      if (!cost || !canManageItem(activeTrip, cost, actor)) throw new Error(t('app.cannotEditCost'));
     }
     if (isRealMode) {
-      if (!data || !uid) throw new Error('请重新登录');
+      if (!data || !uid) throw new Error(t('app.reloginRequired'));
       if (change.kind === 'add') return data.addCost(id, change.input, uid);
       if (change.kind === 'update') return data.updateCost(id, change.id, change.input);
       return data.deleteCost(id, change.id);
@@ -411,9 +413,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   const handleLogin = (method: 'google' | 'email') => {
     setScreen('P2');
     showToast(
-      method === 'google'
-        ? '已使用演示 Google 账号登录 Friplan 旅伴纪'
-        : '已使用受邀邮箱进入演示手账'
+      t(method === 'google' ? 'app.demoGoogleLogin' : 'app.demoEmailLogin')
     );
   };
 
@@ -433,7 +433,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   }, []);
 
   const me: Member = currentMember ?? (user
-    ? { id: user.uid, name: user.displayName || '发起人', role: 'organizer', avatarBg: '#C85A32', mockEmail: '' }
+    ? { id: user.uid, name: user.displayName || t('ticket.organizer'), role: 'organizer', avatarBg: '#C85A32', mockEmail: '' }
     : demoMe);
 
   const handleAddCompanions = async (people: PastCompanion[], tripId = activeTrip?.id): Promise<void> => {
@@ -445,7 +445,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       ? await data.addCompanions({ id: tripId }, people).catch(() => null)
       : null;
     if (result && !result.failed) return;
-    const message = result?.added ? `有 ${result.failed} 人没有添加成功，请重试` : '添加旅伴失败，请重试';
+    const message = result?.added ? t('app.addCompanionsPartialFailed', { count: result.failed }) : t('ticket.addCompanionFailed');
     showToast(message);
     throw new Error(message);
   };
@@ -460,7 +460,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
         setBoarding({ history: isHistoryTrip({ ...input, status: 'active' }) });
         return id;
       } catch {
-        showToast('创建行程失败，请稍后重试');
+        showToast(t('app.createTripFailed'));
         return;
       } finally {
         setCreating(false);
@@ -514,7 +514,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     setTrips(prev => [newTrip, ...prev]);
     handleSelectTrip(newTrip.id);
     setBoarding({ history: isHistoryTrip(newTrip) });
-    showToast('新旅程已添加');
+    showToast(t('ticket.tripAdded'));
     return newTrip.id;
   };
 
@@ -591,7 +591,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
         await data.updateTripFields(activeTrip, patch);
         return true;
       } catch {
-        showToast('更新行程失败，请稍后重试');
+        showToast(t('app.updateTripFailed'));
         return false;
       }
     }
@@ -615,7 +615,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     if (!pollId || !currentMember || !canChangeAdoptedStop(activeTrip, item, currentMember.id)) return;
     const onSuccess = () => {
       if (input.kind === 'edit') rememberStopCurrency(input);
-      showToast(input.kind === 'cancel' ? '已放入「搁置的计划」' : '已修改此提议');
+      showToast(t(input.kind === 'cancel' ? 'app.movedToShelf' : 'app.proposalUpdated'));
     };
     if (input.kind === 'edit') {
       setItemModalState(s => ({ ...s, open: false }));
@@ -624,7 +624,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     if (isRealMode) {
       data?.addPollChange(activeTrip.id, pollId, currentMember, input)
         .then(onSuccess)
-        .catch(error => showToast(`提议操作失败（${error.code ?? 'unknown'}）`));
+        .catch(error => showToast(t('app.proposalActionFailed', { code: error.code ?? 'unknown' })));
       return;
     }
     const now = Date.now();
@@ -652,9 +652,9 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       data.saveItem(activeTrip.id, payload, currentMember.id, target?.day)
         .then(() => {
           rememberStopCurrency(payload);
-          showToast(payload.id ? '已更新日程详情' : '已添加景点');
+          showToast(t(payload.id ? 'app.stopUpdated' : 'app.stopAdded'));
         })
-        .catch(() => showToast('保存景点失败，请稍后重试'));
+        .catch(() => showToast(t('app.saveStopFailed')));
       return;
     }
     updateActiveTrip((trip) => {
@@ -687,7 +687,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     });
     setItemModalState((s) => ({ ...s, open: false }));
     rememberStopCurrency(payload);
-    showToast(payload.id ? '已更新日程详情' : `已添加「${payload.title}」至行程与预算`);
+    showToast(payload.id ? t('app.stopUpdated') : t('app.stopAddedDemo', { title: payload.title }));
   };
 
   const handleSubmitPollProposal = (proposal: PollProposalPayload) => {
@@ -700,12 +700,12 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           rememberStopCurrency(proposal);
           try {
             await data.castVote(activeTrip.id, pollId, currentMember.id, 'yes');
-            showToast('已发起 24 小时投票，可在「备忘录」中查看');
+            showToast(t('app.pollCreated'));
           } catch {
-            showToast('提议已创建，自动赞成失败，请在「备忘录」中投票');
+            showToast(t('app.pollAutoVoteFailed'));
           }
         })
-        .catch(() => showToast('发起投票失败，请稍后重试'));
+        .catch(() => showToast(t('app.pollCreateFailed')));
       return;
     }
     const now = Date.now();
@@ -726,13 +726,13 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     });
     setItemModalState((s) => ({ ...s, open: false }));
     rememberStopCurrency(proposal);
-    showToast(`已发起 24 小时投票「${proposal.title}」，可在「备忘录」查看`);
+    showToast(t('app.pollCreatedDemo', { title: proposal.title }));
   };
 
   const handleRestore = async (entry: ShelfEntry, payload: StopInput) => {
     if (!editable(activeTrip)) return;
     setItemModalState(s => ({ ...s, open: false }));
-    const conflict = '已有人恢复了这个计划';
+    const conflict = t('app.alreadyRestored');
     if (!sections.some(section => section.entries.some(e => e.key === entry.key && e.group === entry.group))) {
       return showToast(conflict);
     }
@@ -746,7 +746,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           if (!result) return showToast(conflict);
           if (result === 'auto-vote-failed') {
             rememberStopCurrency(payload);
-            return showToast('提议已创建，自动赞成失败，请在「备忘录」中投票');
+            return showToast(t('app.pollAutoVoteFailed'));
           }
         } else {
           updateActiveTrip(trip => demoShelf.revivePoll(trip, poll, currentMember));
@@ -761,12 +761,12 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
         }
       }
       rememberStopCurrency(payload);
-      showToast(vote ? isRealMode ? '已发起 24 小时投票，可在「备忘录」中查看'
-        : `已发起 24 小时投票「${payload.title}」，可在「备忘录」查看` : '已恢复计划');
+      showToast(vote ? isRealMode ? t('app.pollCreated')
+        : t('app.pollCreatedDemo', { title: payload.title }) : t('app.planRestored'));
     } catch (error) {
       const code = (error as { code?: string }).code;
-      if (vote) return showToast('发起投票失败，请稍后重试');
-      showToast(code === 'already-exists' || code === 'permission-denied' ? conflict : '恢复失败，请稍后重试');
+      if (vote) return showToast(t('app.pollCreateFailed'));
+      showToast(code === 'already-exists' || code === 'permission-denied' ? conflict : t('app.restoreFailed'));
     }
   };
 
@@ -776,15 +776,15 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     if (isRealMode) {
       if (!data) return;
       data.shelveItem(activeTrip.id, itemId)
-        .then(() => showToast('已放入「搁置的计划」'))
-        .catch(() => showToast('删除景点失败，请稍后重试'));
+        .then(() => showToast(t('app.movedToShelf')))
+        .catch(() => showToast(t('app.deleteStopFailed')));
       return;
     }
     updateActiveTrip((trip) => ({
       ...trip,
       items: trip.items.map(item => item.id === itemId ? { ...item, shelved: true } : item),
     }));
-    showToast('已放入「搁置的计划」');
+    showToast(t('app.movedToShelf'));
   };
 
   const handleSetDayPrimaryItem = (day: number, itemId: string) => {
@@ -793,12 +793,12 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     if (!target || target.day !== day) return;
     const changes = dayPrimaryChanges(selectedTrip, target, currentMember.id);
     if (!changes) return;
-    const success = `已将「${target.title}」设为 Day ${day} 全览地图主位置`;
+    const success = t('app.dayPrimarySet', { title: target.title, day });
     if (isRealMode) {
       if (!data) return;
       data.setDayPrimary(activeTrip.id, changes)
         .then(() => showToast(success))
-        .catch(() => showToast('更新地图主位置失败，请稍后重试'));
+        .catch(() => showToast(t('app.dayPrimaryFailed')));
       return;
     }
     updateActiveTrip((trip) => ({
@@ -821,7 +821,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
         return;
       }
       data.castVote(activeTrip.id, pollId, currentMember.id, choice)
-        .catch(() => showToast('投票失败，请稍后重试'));
+        .catch(() => showToast(t('app.voteFailed')));
       return;
     }
     const result = applyPollVote(activeTrip, pollId, currentMember.id, choice, Date.now());
@@ -832,10 +832,10 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     updateActiveTrip(() => result.trip);
     if (result.autoAdopted && result.adoptedTitle) {
       showToast(
-        `已过半数赞成！「${result.adoptedTitle}」已自动采纳并加入地图与预算小票`
+        t('app.pollAutoAdopted', { title: result.adoptedTitle })
       );
     } else {
-      showToast(choice === 'yes' ? '已投出赞成票' : '已投出反对票');
+      showToast(t(choice === 'yes' ? 'app.votedYes' : 'app.votedNo'));
     }
   };
 
@@ -843,7 +843,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     if (!currentMember || !editable(activeTrip)) return;
     if (isRealMode) {
       data?.addComment(activeTrip.id, pollId, currentMember, content)
-        .catch(() => showToast('发送讨论失败，请稍后重试'));
+        .catch(() => showToast(t('app.commentFailed')));
       return;
     }
     updateActiveTrip((trip) => {
@@ -872,8 +872,8 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   };
 
   const memoWriteFailed = (error: unknown) => {
-    const code = error instanceof Object && 'code' in error ? error.code : 'unknown';
-    showToast(`便签操作失败（${code}）`);
+    const code = error instanceof Object && 'code' in error ? String(error.code) : 'unknown';
+    showToast(t('app.memoActionFailed', { code }));
   };
 
   const handleToggleMemo = (memo: MemoItem) => {
@@ -948,7 +948,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
         ],
       };
     });
-    showToast(scope === 'public' ? '已贴上公开便利贴' : '已保存私密便利贴（仅自己可见）');
+    showToast(t(scope === 'public' ? 'app.publicMemoAdded' : 'app.privateMemoAdded'));
   };
 
   const handleDeleteMemo = (memo: MemoItem) => {
@@ -969,7 +969,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
 
   const handleEditMemo = (memo: MemoItem, text: string) => {
     if (memo.scope !== 'public' || memo.derived || !canManageMemo(activeTrip, memo, currentMember.id)) return;
-    if (text.length > 200) return showToast('便签不能超过 200 字');
+    if (text.length > 200) return showToast(t('app.memoTooLong'));
     if (isRealMode) data?.editMemoText(activeTrip.id, memo.id, text).catch(memoWriteFailed);
     else updateActiveTrip(trip => ({
       ...trip, memos: trip.memos.map(m => m.scope === 'public' && m.id === memo.id ? { ...m, text } : m),
@@ -987,11 +987,11 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
 
   const handleDeleteTrip = async (tripId: string) => {
     const trip = trips.find(t => t.id === tripId);
-    if (!trip) throw new Error('找不到旅程');
+    if (!trip) throw new Error(t('app.tripNotFound'));
     const actor = ticketMember(trip, currentMember.id);
-    if (!actor || !canDeleteFromTicket(trip, actor.role)) throw new Error('无法删除旅程');
+    if (!actor || !canDeleteFromTicket(trip, actor.role)) throw new Error(t('app.cannotDeleteTrip'));
     if (isRealMode) {
-      if (!data || !uid) throw new Error('无法删除旅程');
+      if (!data || !uid) throw new Error(t('app.cannotDeleteTrip'));
       await data.deleteTrip(trip, uid);
     }
     setTrips(previous => deleteDemoTrip(previous, tripId));
@@ -1023,18 +1023,18 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       if (!data || !activeTrip.isHistory || role !== 'organizer') return;
       // Don't overwrite a published trip with a partial first snapshot.
       if (syncedItemsId !== activeTrip.id || activeTrip.pollSync !== 'synced') {
-        showToast('行程尚未同步完成，请稍后重试');
+        showToast(t('ticket.syncingRetry'));
         return;
       }
       try {
         await data.publishShare(activeTrip, activeTrip.items);
       } catch {
-        showToast('生成只读行程链接失败，请重试');
+        showToast(t('app.publishShareFailed'));
         return;
       }
       link = new URL(import.meta.env.BASE_URL, location.href).href + '#/share/' + activeTrip.id;
     }
-    await copyTextSafely(link, '已复制纯行程链接', '复制失败，请长按链接手动复制');
+    await copyTextSafely(link, t('app.shareLinkCopied'), t('app.copyShareLinkFailed'));
     return link;
   };
 
@@ -1046,7 +1046,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       try {
         await data.endTrip(activeTrip.id);
       } catch {
-        return showToast('结束旅程失败，请稍后重试');
+        return showToast(t('app.endTripFailed'));
       }
     }
     // Reflect a confirmed end even if the membership listener hasn't published it yet.
@@ -1057,9 +1057,9 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
 
   const handleToggleRole = () => {
     const next = activeTrip.members.find(m => m.role !== role);
-    if (!next) return showToast('暂无其他身份可切换');
+    if (!next) return showToast(t('app.noOtherRole'));
     setDemoMe(next);
-    showToast(`已切换身份：${next.role === 'organizer' ? '发起人' : '同行朋友'}（${next.name}）`);
+    showToast(t(next.role === 'organizer' ? 'app.switchedToOrganizer' : 'app.switchedToFriend', { name: next.name }));
   };
 
   return (
@@ -1112,7 +1112,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
           currentMember={currentMember}
           onDemoLogout={logout}
           onToggleRole={handleToggleRole}
-          onCopyInviteLink={link => copyTextSafely(link, null, '复制失败，请长按邀请链接手动复制')}
+          onCopyInviteLink={link => copyTextSafely(link, null, t('app.copyInviteLinkFailed'))}
           onRequestLockTrip={() => setShowLockConfirm(true)}
           onOpenAddItem={(initialDay, initialPlace) =>
             setItemModalState({
