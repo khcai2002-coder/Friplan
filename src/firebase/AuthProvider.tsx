@@ -98,38 +98,40 @@ function useAuthState(sdk?: AuthClient) {
       }
       if (change.kind === 'saveGoogle' || change.kind === 'saveEmail') {
         if (!user.capabilities.canSave) return t('account.cannotChangeLogin');
+        let activeUser = current;
         if (change.kind === 'saveEmail') {
           const email = change.email.trim();
           if (!email) return t('auth.invalidEmail');
           if (Array.from(change.password).length < 8) return t('account.passwordMinLength');
-        }
-        let reloadedBefore = false;
-        let preReloadErrorCode = '';
-        try {
-          await current.reload();
-          reloadedBefore = true;
-        } catch (reloadError) {
-          preReloadErrorCode = errorCode(reloadError);
-        }
-        const reloaded = sdk.auth().currentUser;
-        const preLink = guestPreLinkOutcome({
-          reloaded: reloadedBefore,
-          sameUser: Boolean(reloaded && reloaded.uid === current.uid),
-          isAnonymous: reloaded?.isAnonymous ?? true,
-          reloadErrorCode: preReloadErrorCode,
-        });
-        if (preLink !== 'continue') {
-          if (preLink === 'saved' && reloaded) {
-            setUser(account(reloaded));
-            return t('account.saved');
+          let reloadedBefore = false;
+          let preReloadErrorCode = '';
+          try {
+            await current.reload();
+            reloadedBefore = true;
+          } catch (reloadError) {
+            preReloadErrorCode = errorCode(reloadError);
           }
-          return t(preLink === 'saved' ? 'auth.actionFailed' : preLink);
+          const reloaded = sdk.auth().currentUser;
+          const preLink = guestPreLinkOutcome({
+            reloaded: reloadedBefore,
+            sameUser: Boolean(reloaded && reloaded.uid === current.uid),
+            isAnonymous: reloaded?.isAnonymous ?? true,
+            reloadErrorCode: preReloadErrorCode,
+          });
+          if (preLink !== 'continue') {
+            if (preLink === 'saved' && reloaded) {
+              setUser(account(reloaded));
+              return t('account.saved');
+            }
+            return t(preLink === 'saved' ? 'auth.actionFailed' : preLink);
+          }
+          activeUser = reloaded!;
         }
-        const activeUser = reloaded!;
         try {
           if (change.kind === 'saveGoogle') {
-            const result = await sdk.linkWithPopup(activeUser, new sdk.GoogleAuthProvider());
-            if (sdk.auth().currentUser?.uid === activeUser.uid) setUser(account(result.user));
+            // No await before linkWithPopup: Safari/iPhone blocks popups opened outside the user tap.
+            const result = await sdk.linkWithPopup(current, new sdk.GoogleAuthProvider());
+            if (sdk.auth().currentUser?.uid === current.uid) setUser(account(result.user));
             return t('account.saved');
           }
           const credential = sdk.EmailAuthProvider.credential(change.email.trim(), change.password);
