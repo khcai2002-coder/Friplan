@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { useAuth } from '../firebase/AuthProvider';
 import { useT } from '../i18n';
 import { EmptyMap } from './desk/LiveMap';
@@ -16,13 +16,36 @@ import {
 
 function LoginForm() {
   const { t } = useT();
-  const { signInWithGoogle, signInWithEmail, signUpWithEmail, busy, error, clearError } = useAuth();
+  const { signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword, busy, error, clearError } = useAuth();
   const [register, setRegister] = useState(false);
+  const [needEmail, setNeedEmail] = useState(false);
+  const [resetSentEmail, setResetSentEmail] = useState('');
+  const emailRef = useRef<HTMLInputElement>(null);
   const field = 'block mt-1 w-full min-h-11 px-3 rounded-xl bg-[#FFFDF8] border border-[#3B2E2A]/20';
+  const formError = needEmail ? t('login.resetNeedEmail') : error;
+
+  function clearMessages() {
+    if (error) clearError();
+    if (needEmail) setNeedEmail(false);
+    if (resetSentEmail) setResetSentEmail('');
+  }
+
+  async function handleForgotPassword() {
+    clearMessages();
+    const input = emailRef.current;
+    const email = input?.value.trim() ?? '';
+    if (!email || !input?.validity.valid) {
+      setNeedEmail(true);
+      input?.focus();
+      return;
+    }
+    if (await resetPassword(email)) setResetSentEmail(email);
+  }
 
   return (
-    <form className="mt-6" onSubmit={event => {
+    <form className="mt-6" onChange={clearMessages} onSubmit={event => {
       event.preventDefault();
+      clearMessages();
       const data = new FormData(event.currentTarget);
       const email = String(data.get('email'));
       const password = String(data.get('password'));
@@ -30,7 +53,10 @@ function LoginForm() {
       else void signInWithEmail(email, password);
     }}>
       <fieldset disabled={busy} className="space-y-3 text-sm text-[#3B2E2A] disabled:opacity-60">
-        <StickerButton type="button" variant="primary" size="lg" className="w-full" onClick={signInWithGoogle}>
+        <StickerButton type="button" variant="primary" size="lg" className="w-full" onClick={() => {
+          clearMessages();
+          void signInWithGoogle();
+        }}>
           {t('login.googleButton')}
         </StickerButton>
         {register && (
@@ -39,18 +65,26 @@ function LoginForm() {
           </label>
         )}
         <label className="block">{t('login.email')}
-          <input className={field} name="email" type="email" autoComplete="username" required />
+          <input ref={emailRef} className={field} name="email" type="email" autoComplete="username" required />
         </label>
         <label className="block">{t('login.passwordMinSix')}
           <input className={field} name="password" type="password" minLength={6} required
             autoComplete={register ? 'new-password' : 'current-password'} />
         </label>
-        {error && <p role="alert" className="text-red-800">{error}</p>}
+        {!register && (
+          <button type="button" className="w-full min-h-11 underline" onClick={() => void handleForgotPassword()}>
+            {t('login.forgotPassword')}
+          </button>
+        )}
+        {formError && <p role="alert" className="text-red-800 break-words">{formError}</p>}
+        {!formError && resetSentEmail && (
+          <p role="status" className="text-sage-deep break-words">{t('login.resetSent', { email: resetSentEmail })}</p>
+        )}
         <StickerButton type="submit" variant="amber" size="lg" className="w-full">
           {busy ? t('login.busy') : register ? t('login.signUpAndIn') : t('login.emailButton')}
         </StickerButton>
         <button type="button" className="w-full min-h-11 underline" onClick={() => {
-          clearError();
+          clearMessages();
           setRegister(!register);
         }}>
           {register ? t('login.haveAccount') : t('login.noAccount')}
