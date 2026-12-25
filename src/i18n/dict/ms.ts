@@ -179,6 +179,8 @@ export default {
   'ticket.shrinkDatesTitle': 'Pendekkan tarikh?',
   'ticket.shrinkDatesConfirm': 'Terus pendekkan',
   'ticket.shrinkDatesBody': '{count} hentian akan dipindah ke Pelan ditangguh dan kembali jika tarikh dilanjutkan.',
+  'ticket.shrinkDatesBodyCosts': '{count} hentian akan dipindah ke Pelan ditangguh dan {costs} kos akan disembunyikan sementara, lalu kembali jika tarikh dilanjutkan.',
+  'ticket.shrinkDatesBodyCostsOnly': '{costs} kos akan disembunyikan sementara dan kembali jika tarikh dilanjutkan.',
   'ticket.externalAlbum': 'Album awan luar',
   'ticket.setAlbum': 'Tetapkan album',
   'ticket.noAlbumSet': 'Tiada album ditetapkan',

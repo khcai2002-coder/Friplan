@@ -9,7 +9,7 @@ import { visibleItems, type ShelfEntry } from './utils/shelf';
 import { shelfSections } from './utils/shelfUi';
 import * as demoShelf from './data/demoShelf';
 import { addDemoCompanions, deleteDemoTrip, endDemoTrip } from './data/demoTrips';
-import { canDeleteFromTicket, historyOrder, pickDeskTrip, pickTripAfterHistory, pickTripAfterRemoval, ticketMember, ticketOrder, type PastCompanion } from './utils/ticket';
+import { canDeleteFromTicket, historyOrder, pickDeskTrip, pickTripAfterHistory, pickTripAfterRemoval, shortenDatesReady, ticketMember, ticketOrder, type PastCompanion } from './utils/ticket';
 import React, { useEffect, useState } from 'react';
 import type {
   ItineraryItem,
@@ -51,7 +51,7 @@ import { isRealMode } from './firebase/config';
 import { useT } from './i18n';
 import { DEFAULT_LOCALE, type Locale } from './i18n/locales';
 import { useAuth } from './firebase/AuthProvider';
-import { canReadMemo, isMemoTickedByMember, pendingConfirmation, pendingTodos, rememberPendingStops, toggleMemoForMember } from './utils/todos';
+import { canReadMemo, isMemoTickedByMember, pendingConfirmation, pendingTodos, pendingUnconfirmation, rememberPendingStops, toggleMemoForMember } from './utils/todos';
 import {
   EmptyTravelDesk,
   TravelDeskWorkspace,
@@ -348,6 +348,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   const canManageTrip = screen === 'P2' && activeTrip && role && canEndTrip(role, activeTrip);
 
   const [syncedItemsId, setSyncedItemsId] = useState('');
+  const [costsSyncedId, setCostsSyncedId] = useState('');
   const openTripId = isRealMode && activeTrip && currentMember && !hash.startsWith('#/join') ? activeTrip.id : '';
   useEffect(() => {
     if (!uid || !openTripId || boarding || activeTrip?.isHistory) return;
@@ -393,10 +394,18 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     if (!data || !openTripId || !uid) return;
     const replaceCosts = (costs: Trip['costs']) => setTrips(previous =>
       previous.map(trip => trip.id === openTripId ? { ...trip, costs } : trip));
-    return data.subscribeCosts(openTripId, replaceCosts, code => {
+    const stop = data.subscribeCosts(openTripId, (costs, serverConfirmed) => {
+      replaceCosts(costs);
+      if (serverConfirmed) setCostsSyncedId(openTripId);
+    }, code => {
       replaceCosts([]);
+      setCostsSyncedId('');
       if (!isTripAccessLost(code)) setToast(tRef.current('app.loadCostsFailed'));
     });
+    return () => {
+      stop();
+      setCostsSyncedId('');
+    };
   }, [data, openTripId, uid]);
 
   const [memoSnapshot, setMemoSnapshot] = useState<{ tripId: string; uid: string; rows: MemoItem[] }>();
@@ -926,7 +935,9 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   const handleToggleMemo = (memo: MemoItem) => {
     if (!canTickMemo(activeTrip, memo, currentMember.id)) return;
     if (memo.derived && memo.createdBy) {
-      const stop = pendingConfirmation(memo, deskItems, memo.createdBy, activeTrip.status);
+      const stop = memo.doneBy?.includes(memo.createdBy)
+        ? pendingUnconfirmation(memo, deskItems, memo.createdBy, activeTrip.status)
+        : pendingConfirmation(memo, deskItems, memo.createdBy, activeTrip.status);
       if (stop) handleSaveDirectItem(stop);
       return;
     }
@@ -1213,7 +1224,13 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
         trip: activeTrip,
         onToggleRole: handleToggleRole,
         onMemberAction: handleMemberAction,
-        stopsReady: !isRealMode || (syncedItemsId === activeTrip.id && activeTrip.pollSync === 'synced'),
+        stopsReady: shortenDatesReady({
+          isRealMode,
+          tripId: activeTrip.id,
+          syncedItemsId,
+          costsSyncedId,
+          pollSync: activeTrip.pollSync,
+        }),
         onDeleteTrip: handleDeleteTrip,
         onOpenAlbumNotice: () => setShowAlbumNotice(true),
         onUpdateTripMeta: handleUpdateTripMeta,

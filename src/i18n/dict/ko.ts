@@ -179,6 +179,8 @@ export default {
   'ticket.shrinkDatesTitle': '날짜를 줄일까요?',
   'ticket.shrinkDatesConfirm': '계속 줄이기',
   'ticket.shrinkDatesBody': '{count}개 일정이 보류된 계획으로 이동해요. 날짜를 늘리면 자동으로 돌아와요.',
+  'ticket.shrinkDatesBodyCosts': '{count}개 일정이 보류된 계획으로 이동하고, 비용 {costs}건이 일시 숨겨져요. 날짜를 늘리면 자동으로 돌아와요.',
+  'ticket.shrinkDatesBodyCostsOnly': '비용 {costs}건이 일시 숨겨져요. 날짜를 늘리면 자동으로 돌아와요.',
   'ticket.externalAlbum': '외부 클라우드 앨범',
   'ticket.setAlbum': '앨범 설정',
   'ticket.noAlbumSet': '앨범 미설정',

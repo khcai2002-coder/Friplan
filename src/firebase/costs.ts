@@ -1,14 +1,20 @@
 import { addDoc, collection, deleteDoc, doc, onSnapshot, serverTimestamp, updateDoc } from 'firebase/firestore';
 import type { StandaloneCost } from '../types/trip';
-import { costDocToCost, costFields, costToDocData, type CostInput } from './costData';
+import { costDocToCost, costFields, costsServerConfirmed, costToDocData, type CostInput } from './costData';
 import { db } from './db';
 
 const costs = (tripId: string) => collection(db(), 'trips', tripId, 'costs');
 
-export function subscribeCosts(tripId: string, receive: (rows: StandaloneCost[]) => void, fail: (code: string) => void) {
+export function subscribeCosts(
+  tripId: string,
+  receive: (rows: StandaloneCost[], serverConfirmed: boolean) => void,
+  fail: (code: string) => void,
+) {
   return onSnapshot(costs(tripId), { includeMetadataChanges: true }, snapshot => {
     // Keep the editor mounted until a move or deletion is acknowledged.
-    if (!snapshot.metadata.hasPendingWrites) receive(snapshot.docs.map(costDocToCost));
+    if (!snapshot.metadata.hasPendingWrites) {
+      receive(snapshot.docs.map(costDocToCost), costsServerConfirmed(snapshot.metadata));
+    }
   }, error => fail(error.code));
 }
 

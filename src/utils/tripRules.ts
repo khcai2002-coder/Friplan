@@ -323,8 +323,7 @@ export function canDeleteMemo(memo: MemoItem, uid: string, trip: Roster) {
 export function canTickMemo(trip: Roster, memo: MemoItem, uid: string) {
   if (!editable(trip)) return false;
   if (!memo.derived) return canTick(memo, uid, trip.status);
-  return !!memo.sourceItemId && !!memo.createdBy && canManageItem(trip, { addedBy: memo.createdBy }, uid)
-    && !memo.doneBy?.includes(memo.createdBy);
+  return !!memo.sourceItemId && !!memo.createdBy && canManageItem(trip, { addedBy: memo.createdBy }, uid);
 }
 
 export function removeDemoMember(trip: Trip, { id, name, avatarBg }: Member): Trip {
