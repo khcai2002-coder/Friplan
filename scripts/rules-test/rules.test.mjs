@@ -213,9 +213,10 @@ test('rejoin: a person who left can still rejoin by invite batch, not delete the
     displayName: 'm1', avatarBg: '#fff', removedAt: ts(), by: 'm1', rejoinAllowed: true,
   });
   await assertFails(badLeave.commit());
-  const badRemove = writeBatch(db('org'));
-  badRemove.delete(doc(db('org'), 'trips/T/members/m2'));
-  badRemove.set(doc(db('org'), 'trips/T/removedMembers/m2'), {
+  const o = db('org');
+  const badRemove = writeBatch(o);
+  badRemove.delete(doc(o, 'trips/T/members/m2'));
+  badRemove.set(doc(o, 'trips/T/removedMembers/m2'), {
     displayName: 'm2', avatarBg: '#fff', removedAt: ts(), by: 'org', rejoinAllowed: true,
   });
   await assertFails(badRemove.commit());
@@ -774,8 +775,9 @@ test('companions: another member cannot add a flagged person while the marker ex
   await assertFails(addBatch(db('m1'), 'm1', 'gone').commit());
   await assertFails(setDoc(doc(db('m1'), 'trips/T/members/gone'), companion('m1', 'gone')));
   await assertFails(addBatch(db('org'), 'org', 'gone').commit());
-  const forced = addBatch(db('m1'), 'm1', 'gone');
-  forced.delete(doc(db('m1'), 'trips/T/removedMembers/gone'));
+  const m = db('m1');
+  const forced = addBatch(m, 'm1', 'gone');
+  forced.delete(doc(m, 'trips/T/removedMembers/gone'));
   await assertFails(forced.commit());
   // Only the flagged person's own invite rejoin batch succeeds.
   const s = db('gone');
