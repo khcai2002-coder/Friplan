@@ -10,6 +10,7 @@ import { CalendarDays, ExternalLink, Minus, Plus, RotateCcw, Search, X } from 'l
 import { useT } from '../../i18n';
 import { mapLabelExpression, usesNameField } from '../../i18n/mapLabels';
 import { initialMapView } from '../../utils/mapCenter';
+import { dayPickerOptions } from '../../utils/dayPicker';
 import { getDestinationPreset } from '../../data/destinations';
 import { splitDestination } from '../../utils/tripTicketMeta';
 import type { ItineraryItem, Trip } from '../../types/trip';
@@ -20,6 +21,7 @@ import {
   buildGoogleMapsDirectionsUrl, computeMapCameraFocus, dayPrimary, getMapDisplayItems, routeStops,
 } from '../../utils/tripRules';
 import { CategorySticker } from '../ItineraryIcons';
+import { FitLabel } from '../FitLabel';
 
 export type PendingSearchPlace = Place;
 
@@ -237,6 +239,7 @@ export function LiveMap({
   const map = engine?.map;
   const desktop = variant === 'desktop';
   const overview = mapDayFilter === 'all';
+  const dayPicker = dayPickerOptions(mapDayFilter, availableDays);
 
   usePreviewPin(engine, searchPreview);
   const displayed = useMemo(() => getMapDisplayItems(trip.items, mapDayFilter), [trip.items, mapDayFilter]);
@@ -363,13 +366,15 @@ export function LiveMap({
       })}
 
       <div hidden={!!searchPreview} className="absolute top-3 left-1/2 -translate-x-1/2 flex justify-center gap-2 w-[calc(100%-8rem)] max-w-[424px] z-10">
-        <label className="relative grid place-content-center text-center shrink-0 size-11 rounded-xl bg-[#fffaf0] shadow-md text-xs font-bold text-terracotta-dark focus-within:ring-2">
-          <CalendarDays aria-hidden className="mx-auto" size={17} />
-          {overview ? t('common.all') : `D${mapDayFilter}`}
-          <select aria-label={t('map.selectDay')} value={mapDayFilter} className="absolute inset-0 size-full cursor-pointer opacity-0"
+        <label className="relative flex flex-col items-center justify-center px-0.5 text-center shrink-0 size-11 rounded-xl bg-[#fffaf0] shadow-md text-xs font-bold text-terracotta-dark focus-within:ring-2">
+          <CalendarDays aria-hidden className="shrink-0" size={17} />
+          <FitLabel text={overview ? t('common.all') : `D${mapDayFilter}`} minPx={9} />
+          <select aria-label={t('map.selectDay')} value={dayPicker.value} className="absolute inset-0 size-full cursor-pointer opacity-0"
             onChange={event => onChangeMapDayFilter(event.target.value === 'all' ? 'all' : Number(event.target.value))}>
-            <option value="all">{t('common.all')}</option>
-            {availableDays.map(day => <option key={day} value={day}>Day {day}</option>)}
+            {dayPicker.placeholder && <option value="" disabled hidden />}
+            {dayPicker.options.map(option => (
+              <option key={option} value={String(option)}>{option === 'all' ? t('common.all') : `Day ${option}`}</option>
+            ))}
           </select>
         </label>
         {map && onSelectSearchPlace && <MapSearch key={trip.id} onPick={onSelectSearchPlace} />}
