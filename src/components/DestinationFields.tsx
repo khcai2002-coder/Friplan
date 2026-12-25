@@ -21,17 +21,7 @@ function DestinationBox({ label, value, options, required, disabled, onChange, f
   const [query, setQuery] = useState<string>();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  const term = (query ?? '').trim().toLowerCase();
-  const matchedByData = filterDestinations(options, query ?? '');
-  const results = term
-    ? options.filter(option => matchedByData.includes(option) || format(destinationNames(option)[0]).toLowerCase().includes(term))
-    : matchedByData;
-
-  function matchOption(list: DestinationOption[], text: string) {
-    const lower = text.trim().toLowerCase();
-    return matchDestination(list, text)
-      ?? (lower ? list.find(option => format(destinationNames(option)[0]).toLowerCase() === lower) : undefined);
-  }
+  const results = filterDestinations(options, query ?? '');
 
   function close() {
     setOpen(false);
@@ -64,7 +54,7 @@ function DestinationBox({ label, value, options, required, disabled, onChange, f
           setOpen(true);
           setActive(-1);
           if (required) {
-            const country = matchOption(options, text);
+            const country = matchDestination(options, text);
             e.target.setCustomValidity(text && !country ? t('destination.selectCountryFromList') : '');
             onChange(country ? destinationNames(country)[0] : '');
           } else {
@@ -87,7 +77,7 @@ function DestinationBox({ label, value, options, required, disabled, onChange, f
             document.getElementById(id + '-' + next)?.scrollIntoView({ block: 'nearest' });
           } else if (e.key === 'Enter' && open) {
             e.preventDefault();
-            const option = results[active] ?? matchOption(results, query ?? value)
+            const option = results[active] ?? matchDestination(results, query ?? value)
               ?? (required && query ? results[0] : undefined);
             if (option) pick(option);
             else close();

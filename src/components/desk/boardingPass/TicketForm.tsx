@@ -5,12 +5,12 @@ import { isRealMode } from '../../../firebase/config';
 import type { Member } from '../../../types/trip';
 import {
   canAddCompanion, canEditTicketMeta, canRemoveFromTicket, datesShrinkImpact,
-  pastCompanions, type PastCompanion,
+  pastCompanions, resolveSavedTripTitle, type PastCompanion,
 } from '../../../utils/ticket';
 import { isHistoryTrip } from '../../../utils/tripRules';
 import { validateTripDates } from '../../../utils/tripDates';
 import { formatDestination, splitDestination } from '../../../utils/tripTicketMeta';
-import { cityLabel, countryLabel } from '../../../utils/destinationLabel';
+import { cityLabel } from '../../../utils/destinationLabel';
 import { DestinationFields } from '../../DestinationFields';
 import type { BoardingProps } from '../drawers/BoardingPassDrawer';
 import { TicketAvatar, TicketPaper } from './TicketCard';
@@ -117,7 +117,7 @@ export function TicketForm({ currentMember: me, trips, creating, actions, onCrea
       let targetId = createdId ?? trip?.id;
       if (!createdId && editable && dates.ok) {
         const input = {
-          title: title.replace(/\s+/g, ' ').trim() || t('ticket.defaultTitle', { place: destination.city.trim() ? cityLabel(destination.city.trim()) : countryLabel(destination.country) }),
+          title: resolveSavedTripTitle(title, destination, t),
           destination: formatDestination(destination), startDate, endDate, daysCount: dates.days,
         };
         if (!actions) {
