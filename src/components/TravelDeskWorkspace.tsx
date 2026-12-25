@@ -12,6 +12,7 @@ import type {
   UserRole,
 } from '../types/trip';
 import { isMobileKeyboardViewport } from '../utils/placeSearch';
+import { useT } from '../i18n';
 import { clampPlannerDay, deskSelection } from '../utils/desk';
 import { AddOrEditItemModal } from './Modals';
 import { DeskHeader } from './desk/DeskHeader';
@@ -104,20 +105,21 @@ export function EmptyTravelDesk({ empty, failed, onCreate, boarding, onDemoLogou
   historyCount: number; onHistory: () => void;
   boarding: boolean; onDemoLogout: () => void; empty: boolean; failed: boolean; onCreate: () => void;
 }) {
+  const { t } = useT();
   const desktop = useDesktop();
   return (
     <div className="h-[100dvh] overflow-hidden flex flex-col bg-cream">
       <DeskHeader historyCount={historyCount} onHistory={empty && historyCount ? onHistory : undefined}
         onBoarding={empty ? onCreate : undefined} onDemoLogout={onDemoLogout} />
-      <main aria-label="旅行规划桌面" className="relative flex-1 grid place-items-center">
+      <main aria-label={t('desk.workspaceAria')} className="relative flex-1 grid place-items-center">
         {empty ? <>
           <EmptyMap signedIn />
           <DeskObjects desktop={desktop} onCreate={onCreate} activeDrawer={boarding ? 'boarding' : null} />
         </> : failed ? (
           <button type="button" className="min-h-11 underline" onClick={() => location.reload()}>
-            无法读取行程，点此重试
+            {t('desk.loadTripsRetry')}
           </button>
-        ) : <p role="status">正在读取行程…</p>}
+        ) : <p role="status">{t('ticket.loadingTrip')}</p>}
       </main>
     </div>
   );
@@ -146,6 +148,7 @@ export function TravelDeskWorkspace({
   onAddMemo,
   onDeleteMemo,
 }: TravelDeskWorkspaceProps) {
+  const { t } = useT();
   const [shelfOpen, setShelfOpen] = useState(false);
   const shelf = { sections, open: shelfOpen && sections.length > 0, setOpen: setShelfOpen };
   useEffect(() => { if (!sections.length) setShelfOpen(false); }, [sections.length]);
@@ -311,7 +314,7 @@ export function TravelDeskWorkspace({
         onToggleRole={onToggleRole}
       />
 
-      <main aria-label="旅行规划桌面" className="relative flex flex-col min-h-0 flex-1">
+      <main aria-label={t('desk.workspaceAria')} className="relative flex flex-col min-h-0 flex-1">
         <div
           className="relative min-h-0 flex-1"
           data-testid={desktop ? 'desktop-map-stage' : 'mobile-fullscreen-stage'}

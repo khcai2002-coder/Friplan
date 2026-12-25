@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useAuth } from '../firebase/AuthProvider';
+import { useT } from '../i18n';
 import { EmptyMap } from './desk/LiveMap';
 import { isRealMode } from '../firebase/config';
 import { COVER_IMAGES } from '../data/mockTrips';
@@ -14,6 +15,7 @@ import {
 } from './NotebookDecor';
 
 function LoginForm() {
+  const { t } = useT();
   const { signInWithGoogle, signInWithEmail, signUpWithEmail, busy, error, clearError } = useAuth();
   const [register, setRegister] = useState(false);
   const field = 'block mt-1 w-full min-h-11 px-3 rounded-xl bg-[#FFFDF8] border border-[#3B2E2A]/20';
@@ -29,29 +31,29 @@ function LoginForm() {
     }}>
       <fieldset disabled={busy} className="space-y-3 text-sm text-[#3B2E2A] disabled:opacity-60">
         <StickerButton type="button" variant="primary" size="lg" className="w-full" onClick={signInWithGoogle}>
-          使用 Google 账号登录
+          {t('login.googleButton')}
         </StickerButton>
         {register && (
-          <label className="block">显示名称
-            <input className={field} name="displayName" autoComplete="nickname" required pattern=".*\S.*" title="请输入显示名称" />
+          <label className="block">{t('login.displayName')}
+            <input className={field} name="displayName" autoComplete="nickname" required pattern=".*\S.*" title={t('login.displayNameRequired')} />
           </label>
         )}
-        <label className="block">邮箱
+        <label className="block">{t('login.email')}
           <input className={field} name="email" type="email" autoComplete="username" required />
         </label>
-        <label className="block">密码（至少 6 个字符）
+        <label className="block">{t('login.passwordMinSix')}
           <input className={field} name="password" type="password" minLength={6} required
             autoComplete={register ? 'new-password' : 'current-password'} />
         </label>
         {error && <p role="alert" className="text-red-800">{error}</p>}
         <StickerButton type="submit" variant="amber" size="lg" className="w-full">
-          {busy ? '处理中…' : register ? '注册并登录' : '邮箱密码登录'}
+          {busy ? t('login.busy') : register ? t('login.signUpAndIn') : t('login.emailButton')}
         </StickerButton>
         <button type="button" className="w-full min-h-11 underline" onClick={() => {
           clearError();
           setRegister(!register);
         }}>
-          {register ? '已有账号？去登录' : '还没有账号？注册'}
+          {register ? t('login.haveAccount') : t('login.noAccount')}
         </button>
       </fieldset>
     </form>
@@ -59,6 +61,7 @@ function LoginForm() {
 }
 
 export function LoginTripListScreen({ onLogin }: { onLogin: (method: 'google' | 'email') => void }) {
+  const { t } = useT();
   const [emailInput, setEmailInput] = useState('amu.demo@friplan.example');
   const [showEmailForm, setShowEmailForm] = useState(false);
 
@@ -70,7 +73,7 @@ export function LoginTripListScreen({ onLogin }: { onLogin: (method: 'google' | 
           className="relative w-full max-w-sm max-h-[calc(100dvh-4rem)] overflow-y-auto rounded-3xl bg-sand border border-kraft p-5 sm:p-7 shadow-xl">
           <h1 id="login-title" className="flex items-center gap-2 font-serif text-2xl font-bold">
             <DoodleCompass className="size-7 text-terracotta-dark" />
-            Friplan 旅伴纪
+            {t('login.brandName')}
           </h1>
           <LoginForm />
         </section>
@@ -88,27 +91,27 @@ export function LoginTripListScreen({ onLogin }: { onLogin: (method: 'google' | 
             <div className="relative rounded-2xl overflow-hidden aspect-[16/10] bg-[#EFE3CE]">
               <EditorialImage
                 src={COVER_IMAGES.lisbon}
-                alt="里斯本暖阳与黄色复古电车"
+                alt={t('login.heroAlt')}
                 className="w-full h-full"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#2B1F1B]/80 via-[#2B1F1B]/25 to-transparent" />
               <div className="absolute bottom-3.5 left-4 right-4 text-[#FFFDF8]">
                 <p className="text-xs tracking-wide opacity-90">
-                  温暖手账风 · 熟人结伴旅行本
+                  {t('login.heroEyebrow')}
                 </p>
                 <p className="font-serif text-lg sm:text-xl font-bold mt-0.5 leading-snug">
-                  把每一次出发，贴进同一本旅行手账
+                  {t('login.heroHeadline')}
                 </p>
               </div>
             </div>
             <div className="mt-4 flex items-center justify-between text-xs text-[#6E5D57] px-1">
               <span className="inline-flex items-center gap-1.5">
                 <DoodleCompass className="w-4 h-4 text-[#C85A32]" />
-                路线串联 · 多币种估算
+                {t('login.featureRoute')}
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <DoodleNotebook className="w-4 h-4 text-[#D98A3C]" />
-                24小时投票自动入表
+                {t('login.featureVote')}
               </span>
             </div>
           </div>
@@ -120,17 +123,17 @@ export function LoginTripListScreen({ onLogin }: { onLogin: (method: 'google' | 
             <div className="flex items-center gap-2.5 mb-3">
               <DoodleSuitcase className="w-7 h-7 text-[#C85A32]" />
               <span className="font-serif text-2xl font-bold text-[#3B2E2A] tracking-tight">
-                Friplan 旅伴纪
+                {t('login.brandName')}
               </span>
             </div>
 
             <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#3B2E2A] leading-snug">
-              和熟人朋友一起，
+              {t('login.headingLine1')}
               <br />
-              慢悠悠规划下一趟旅程
+              {t('login.headingLine2')}
             </h1>
             <p className="mt-2.5 text-sm text-[#6E5D57] leading-relaxed">
-              熟人邀请制协作手账，无需手机号短信验证，也不开放陌生人注册。点击下方任意方式即可进入离线演示数据体验完整流程。
+              {t('login.subtitle')}
             </p>
 
             <div className="mt-6 space-y-3">
@@ -146,7 +149,7 @@ export function LoginTripListScreen({ onLogin }: { onLogin: (method: 'google' | 
                 >
                   G
                 </span>
-                <span>使用 Google 账号登录</span>
+                <span>{t('login.googleButton')}</span>
               </StickerButton>
 
               {!showEmailForm ? (
@@ -157,7 +160,7 @@ export function LoginTripListScreen({ onLogin }: { onLogin: (method: 'google' | 
                   onClick={() => setShowEmailForm(true)}
                 >
                   <Mail className="w-4 h-4 text-[#C85A32]" />
-                  <span>邮箱密码登录</span>
+                  <span>{t('login.emailButton')}</span>
                 </StickerButton>
               ) : (
                 <form
@@ -172,7 +175,7 @@ export function LoginTripListScreen({ onLogin }: { onLogin: (method: 'google' | 
                       htmlFor="login-email"
                       className="block text-xs font-medium text-[#6E5D57] mb-1"
                     >
-                      受邀成员邮箱（演示账号）
+                      {t('login.demoEmailLabel')}
                     </label>
                     <input
                       id="login-email"
@@ -190,14 +193,14 @@ export function LoginTripListScreen({ onLogin }: { onLogin: (method: 'google' | 
                       size="md"
                       className="flex-1"
                     >
-                      立即进入演示行程
+                      {t('login.demoEnterButton')}
                     </StickerButton>
                     <button
                       type="button"
                       onClick={() => setShowEmailForm(false)}
                       className="min-h-[44px] px-3 rounded-xl text-xs font-medium text-[#6E5D57] hover:bg-[#EFE4D2] cursor-pointer"
                     >
-                      收起
+                      {t('login.collapse')}
                     </button>
                   </div>
                 </form>
@@ -205,8 +208,8 @@ export function LoginTripListScreen({ onLogin }: { onLogin: (method: 'google' | 
             </div>
 
             <div className="mt-6 pt-4 border-t border-dashed border-[#3B2E2A]/15 flex items-center justify-between text-xs text-[#6E5D57]">
-              <span>纯本地演示原型 · 零真实个人隐私数据</span>
-              <span>熟人邀请制手账</span>
+              <span>{t('login.demoFooterLeft')}</span>
+              <span>{t('login.demoFooterRight')}</span>
             </div>
           </div>
         </div>

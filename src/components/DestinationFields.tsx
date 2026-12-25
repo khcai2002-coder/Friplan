@@ -3,6 +3,7 @@ import {
   COUNTRY_PRESETS, destinationNames, filterDestinations, getCities, matchDestination,
   type Destination, type DestinationOption,
 } from '../data/destinations';
+import { useT } from '../i18n';
 
 function DestinationBox({ label, value, options, required, disabled, onChange }: {
   label: string;
@@ -12,6 +13,7 @@ function DestinationBox({ label, value, options, required, disabled, onChange }:
   disabled?: boolean;
   onChange: (value: string) => void;
 }) {
+  const { t } = useT();
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState<string>();
@@ -39,7 +41,7 @@ function DestinationBox({ label, value, options, required, disabled, onChange }:
         aria-expanded={open} aria-controls={open ? id + '-options' : undefined}
         aria-activedescendant={active >= 0 ? id + '-' + active : undefined}
         required={required} disabled={disabled} maxLength={12} value={query ?? value}
-        placeholder={required ? '搜索国家或地区' : '输入城市或地点'}
+        placeholder={t(required ? 'destination.searchCountry' : 'destination.enterCity')}
         className="block mt-1 w-full min-h-11 rounded-xl border border-[#D8C4A4] bg-[#FCF8EE] px-2.5 text-sm text-[#3E2F25] focus:border-[#B85E47] disabled:opacity-60"
         onFocus={e => { e.target.select(); setOpen(true); }}
         onClick={() => setOpen(true)}
@@ -51,7 +53,7 @@ function DestinationBox({ label, value, options, required, disabled, onChange }:
           setActive(-1);
           if (required) {
             const country = matchDestination(options, text);
-            e.target.setCustomValidity(text && !country ? '请从列表选择国家或地区' : '');
+            e.target.setCustomValidity(text && !country ? t('destination.selectCountryFromList') : '');
             onChange(country ? destinationNames(country)[0] : '');
           } else {
             onChange(text);
@@ -95,7 +97,7 @@ function DestinationBox({ label, value, options, required, disabled, onChange }:
               </div>
             );
           })}
-          {!results.length && <div className="p-3">{required ? '未找到国家或地区' : '保留输入的地点，地图显示国家或地区全景'}</div>}
+          {!results.length && <div className="p-3">{t(required ? 'destination.countryNotFound' : 'destination.keepCustomPlace')}</div>}
         </div>
       )}
     </div>
@@ -107,12 +109,13 @@ export function DestinationFields({ value, onChange, disabled }: {
   value: Destination;
   onChange: (next: Destination) => void;
 }) {
+  const { t } = useT();
   const { country, city } = value;
   return (
     <>
-      <DestinationBox label="国家" disabled={disabled} required value={country} options={COUNTRY_PRESETS}
+      <DestinationBox label={t('destination.country')} disabled={disabled} required value={country} options={COUNTRY_PRESETS}
         onChange={next => onChange({ country: next, city: next === country ? city : '' })} />
-      <DestinationBox label="城市" disabled={disabled || !country} value={city} options={getCities(country)}
+      <DestinationBox label={t('destination.city')} disabled={disabled || !country} value={city} options={getCities(country)}
         onChange={next => onChange({ country, city: next })} />
     </>
   );

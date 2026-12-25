@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowLeft, Calendar, MapPin, ShieldCheck } from 'lucide-react';
 import type { PublicShare } from '../utils/publicShare';
 import { categoryLabel } from '../utils/categories';
+import { useT } from '../i18n';
 import {
   DoodleCompass,
   StickerButton,
@@ -14,6 +15,7 @@ interface PureSharePreviewProps {
 }
 
 export function SharedItinerary({ tripId, onBack }: { tripId: string; onBack: () => void }) {
+  const { t } = useT();
   const [share, setShare] = React.useState<PublicShare | null>();
   React.useEffect(() => {
     let current = true;
@@ -24,12 +26,13 @@ export function SharedItinerary({ tripId, onBack }: { tripId: string; onBack: ()
   }, [tripId]);
   if (share) return <PureSharePreview data={share} onBack={onBack} />;
   return <main className="p-8 text-center">
-    <p role="status">{share === undefined ? '正在读取行程…' : '无法读取分享的行程'}</p>
-    <button type="button" className="min-h-11 underline" onClick={onBack}>返回 Friplan</button>
+    <p role="status">{share === undefined ? t('ticket.loadingTrip') : t('share.loadFailed')}</p>
+    <button type="button" className="min-h-11 underline" onClick={onBack}>{t('share.backToApp')}</button>
   </main>;
 }
 
 export function PureSharePreview({ data, onBack }: PureSharePreviewProps) {
+  const { t } = useT();
   const days = Array.from({ length: data.daysCount }, (_, idx) => idx + 1);
 
   return (
@@ -43,12 +46,12 @@ export function PureSharePreview({ data, onBack }: PureSharePreviewProps) {
             className="min-h-[44px] px-3 py-1.5 rounded-xl text-xs sm:text-sm font-semibold text-[#3B2E2A] hover:bg-[#F5EDE0] inline-flex items-center gap-1.5 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4 text-[#A44421]" />
-            <span>返回旅程</span>
+            <span>{t('share.backToTrip')}</span>
           </button>
 
           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#355240] whitespace-nowrap">
             <ShieldCheck className="w-4 h-4" />
-            <span>纯行程只读预览</span>
+            <span>{t('header.readOnlyPreview')}</span>
           </span>
         </div>
       </header>
@@ -58,7 +61,7 @@ export function PureSharePreview({ data, onBack }: PureSharePreviewProps) {
         <div className="rounded-xl bg-[#EEF4F0] border border-[#5A7D66]/30 px-4 py-3 text-xs text-[#355240] flex items-center gap-2">
           <ShieldCheck className="w-4 h-4 shrink-0" />
           <span>
-            公开只读副本：仅展示日程安排与地点顺序，不含预算、相册外链、成员邮箱、私人备忘与内部投票。
+            {t('share.privacyNotice')}
           </span>
         </div>
 
@@ -69,7 +72,7 @@ export function PureSharePreview({ data, onBack }: PureSharePreviewProps) {
           <div className="space-y-2.5 px-1">
             <p className="text-xs text-[#A44421] font-semibold inline-flex items-center gap-1.5">
               <DoodleCompass className="w-4 h-4" />
-              Friplan 旅伴纪 · 纯行程分享单
+              {t('share.sheetSubtitle')}
             </p>
             <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#3B2E2A] leading-tight [text-wrap:balance]">
               {data.title}
@@ -77,20 +80,20 @@ export function PureSharePreview({ data, onBack }: PureSharePreviewProps) {
             <p className="text-sm text-[#6E5D57]">{data.destination}</p>
             <p className="text-xs text-[#6E5D57] inline-flex items-center gap-1.5 font-mono tabular-nums">
               <Calendar className="w-3.5 h-3.5 text-[#D98A3C]" />
-              {data.startDate} ~ {data.endDate}（共 {data.daysCount} 天）
+              {t('share.dateRange', { start: data.startDate, end: data.endDate, days: data.daysCount })}
             </p>
           </div>
         </section>
 
         {/* Pure Schedule by Day */}
-        <section aria-label="每日纯行程安排" className="space-y-5">
+        <section aria-label={t('share.dailyScheduleAria')} className="space-y-5">
           {days.map((day) => {
             const dayItems = data.items.filter((it) => it.day === day);
             if (dayItems.length === 0) return null;
             return (
               <div key={day} className="notebook-card rounded-2xl p-4 sm:p-5">
                 <h2 className="font-serif text-lg font-bold text-[#3B2E2A] pb-2.5 mb-3 border-b border-dashed border-[#3B2E2A]/15">
-                  <span className="ink-highlight">第 {day} 天行程</span>
+                  <span className="ink-highlight">{t('share.dayHeading', { day })}</span>
                 </h2>
                 <ol className="space-y-3.5">
                   {dayItems.map((item, idx) => (
@@ -125,7 +128,7 @@ export function PureSharePreview({ data, onBack }: PureSharePreviewProps) {
         <div className="text-center pt-2">
           <StickerButton variant="secondary" size="md" onClick={onBack}>
             <ArrowLeft className="w-4 h-4 text-[#A44421]" />
-            <span>退出只读预览，返回编辑手账</span>
+            <span>{t('share.exitPreview')}</span>
           </StickerButton>
         </div>
       </main>

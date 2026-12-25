@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react';
 import { isRealMode } from './firebase/config';
 import {createRoot} from 'react-dom/client';
-import { I18nProvider } from './i18n';
+import { I18nProvider, useT } from './i18n';
 import App from './App.tsx';
 import { AuthProvider, useAuth } from './firebase/AuthProvider';
 import '@fontsource/jetbrains-mono/latin-400.css';
@@ -36,7 +36,10 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   });
 }
 
-const loadingScreen = <main className="p-8 text-center">正在检查登录状态…</main>;
+function LoadingScreen() {
+  const { t } = useT();
+  return <main className="p-8 text-center">{t('app.checkingSession')}</main>;
+}
 
 const SignedInApp = lazy(async () => {
   const data = await import('./firebase/data');
@@ -45,7 +48,7 @@ const SignedInApp = lazy(async () => {
 
 function Session() {
   const { user, loading } = useAuth();
-  if (loading) return loadingScreen;
+  if (loading) return <LoadingScreen />;
   return user ? <SignedInApp key={user.uid} /> : <App />;
 }
 
@@ -56,7 +59,7 @@ const RealSession = lazy(async () => {
 
 createRoot(document.getElementById('root')!).render(
   <I18nProvider>
-    <Suspense fallback={loadingScreen}>
+    <Suspense fallback={<LoadingScreen />}>
       {isRealMode ? <RealSession /> : <AuthProvider><App /></AuthProvider>}
     </Suspense>
   </I18nProvider>
