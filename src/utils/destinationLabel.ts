@@ -1,3 +1,4 @@
+import { destinationNames, filterDestinations, type DestinationOption } from '../data/destinations.ts';
 import { tr, type Key } from '../i18n/translate.ts';
 
 const COUNTRY_KEYS = new Map<string, Key>([
@@ -33,4 +34,19 @@ export function destinationLabel(destination: string): string {
   const trimmed = destination.trim();
   const key = COUNTRY_KEYS.get(trimmed) ?? CITY_KEYS.get(trimmed);
   return key ? destination.replace(trimmed, () => tr(key)) : destination;
+}
+
+export function destinationBoxModel(
+  value: string,
+  query: string | undefined,
+  options: DestinationOption[],
+  format: (value: string) => string,
+) {
+  return {
+    inputValue: query ?? value,
+    rows: filterDestinations(options, query ?? '').map(option => {
+      const [name, english] = destinationNames(option);
+      return { option, name, label: format(name), english, selected: name === value };
+    }),
+  };
 }

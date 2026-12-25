@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createTranslator, setActiveTranslator } from '../i18n/translate.ts';
 import { COUNTRY_PRESETS, filterDestinations, getCities, matchDestination } from '../data/destinations.ts';
-import { cityLabel, countryLabel, destinationLabel } from './destinationLabel.ts';
+import { cityLabel, countryLabel, destinationBoxModel, destinationLabel } from './destinationLabel.ts';
 import { ticketModel, pastCompanions, resolveSavedTripTitle } from './ticket.ts';
 import { formatBoardingPassDate, getTicketCountryMeta } from './tripTicketMeta.ts';
 import type { Trip } from '../types/trip';
@@ -173,4 +173,34 @@ test('pastCompanions deduplicates by original stored place names rather than tra
     { ...base, id: 't2', destination: 'Journey', endDate: '2025-02-01' },
   ], current, organizer);
   assert.deepEqual(fallbackCollision[0]?.tripLabels, ['Journey', 'Journey']);
+});
+
+test('editable destination box keeps original stored input value while list rows use translated labels', t => {
+  t.after(() => setActiveTranslator(createTranslator({})));
+  const jpCities = getCities('日本');
+
+  // zh-CN output is byte-identical.
+  const zhCity = destinationBoxModel('京都', undefined, jpCities, cityLabel);
+  assert.equal(zhCity.inputValue, '京都');
+  assert.equal(zhCity.rows.find(row => row.name === '京都')?.label, '京都');
+
+  setActiveTranslator(createTranslator({
+    'place.country.JP': 'Japan',
+    'place.city.kyoto': 'Kyoto',
+  }));
+
+  // City input displays original stored value, so appending edits '京都2' rather than 'Kyoto2'.
+  const enCity = destinationBoxModel('京都', undefined, jpCities, cityLabel);
+  assert.equal(enCity.inputValue, '京都');
+  const kyotoRow = enCity.rows.find(row => row.name === '京都');
+  assert.equal(kyotoRow?.label, 'Kyoto');
+  assert.equal(kyotoRow?.selected, true);
+  assert.equal(destinationBoxModel('京都', enCity.inputValue + '2', jpCities, cityLabel).inputValue, '京都2');
+
+  // Country input likewise keeps original stored value while list rows show translated labels.
+  const enCountry = destinationBoxModel('日本', undefined, COUNTRY_PRESETS, countryLabel);
+  assert.equal(enCountry.inputValue, '日本');
+  const japanRow = enCountry.rows.find(row => row.name === '日本');
+  assert.equal(japanRow?.label, 'Japan');
+  assert.equal(japanRow?.selected, true);
 });
