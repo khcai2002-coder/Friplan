@@ -47,7 +47,7 @@ export async function createTrip(
   const store = db();
   const trip = doc(collection(store, 'trips'));
   const inviteToken = generateInviteToken();
-  const organizerName = user.displayName?.trim() || tr('ticket.organizer');
+  const organizerName = user.displayName?.trim() || '发起人'; // stored in Firestore: data value, not translated
   const createdAt = serverTimestamp();
   const batch = writeBatch(store);
   batch.set(trip, {

@@ -304,6 +304,8 @@ export default {
   'category.shopping': '购物',
   'category.museum': '博物馆',
   'category.other': '其他',
+  'category.cafe': '咖啡馆',
+  'category.event': '活动',
   'shelf.deleted': '已删除',
   'shelf.voteFailed': '投票没通过',
   'shelf.cancelledAfterVote': '通过后取消',

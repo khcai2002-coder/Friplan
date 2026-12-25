@@ -53,8 +53,8 @@ const categoryLabelKeys = {
 } as const;
 
 export function categoryLabel(category: string): string {
-  const key: StickerKey = Object.hasOwn(categoryLabelKeys, category)
-    ? (category as StickerKey)
-    : normalizeCategory(category);
-  return tr(categoryLabelKeys[key]);
+  if (category === '咖啡馆') return tr('category.cafe');
+  if (category === '活动') return tr('category.event');
+  const known = stickerCategories.find(option => option.category === category || option.key === category);
+  return known ? tr(categoryLabelKeys[known.key]) : category;
 }
