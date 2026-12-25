@@ -61,15 +61,10 @@ export function JoinTripScreen({ token, user, trips, onClose }: JoinTripScreenPr
   }
 
   return (
-<<<<<<< HEAD
     <div className="min-h-[calc(100vh-var(--test-banner-h,0px))] flex flex-col text-[#3B2E2A]">
       <GuestNoticeBanner />
       <main className="flex-1 grid place-items-center px-4 py-10">
         <section className="notebook-card rounded-3xl p-6 w-full min-w-0 max-w-md space-y-4">
-=======
-    <main className="min-h-[calc(100vh-var(--test-banner-h,0px))] grid place-items-center px-4 py-10 text-[#3B2E2A]">
-      <section className="notebook-card rounded-3xl p-6 w-full min-w-0 max-w-md space-y-4">
->>>>>>> origin/main
         <h1 className="flex items-center gap-2 font-serif text-xl font-bold">
           <DoodleSuitcase className="w-6 h-6 text-[#C85A32]" /> {t('join.title')}
         </h1>

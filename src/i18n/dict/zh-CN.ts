@@ -401,13 +401,10 @@ export default {
   'login.forgotPassword': '忘记密码？',
   'login.resetNeedEmail': '请先在上面填写邮箱，再点“忘记密码”。',
   'login.resetSent': '如果 {email} 对应有帐号，重设密码的邮件马上寄出。请也看看垃圾邮件夹。如果你是用 Google 注册的，请直接用 Google 登录。',
-<<<<<<< HEAD
   'login.guestButton': '访客试用',
   'login.guestName': '你的名字',
   'login.guestEnter': '以访客进入',
   'login.guestWarning': '访客帐号只用来试用。退出登录、换手机或清除浏览器数据后，你就进不去这个帐号了。想长期保留，请先在 ⚙ 里“保存帐号”。',
-=======
->>>>>>> origin/main
   'login.brandName': 'Friplan 旅伴纪',
   'login.heroAlt': '里斯本暖阳与黄色复古电车',
   'login.heroEyebrow': '温暖手账风 · 熟人结伴旅行本',

@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-<<<<<<< HEAD
 import {
   authErrorMessage,
   guestAlreadyLinkedOutcome,
@@ -8,9 +7,6 @@ import {
   guestSaveOutcome,
   resetOutcome,
 } from './authError.ts';
-=======
-import { authErrorMessage, resetOutcome } from './authError.ts';
->>>>>>> origin/main
 import { tr } from '../i18n/translate.ts';
 
 test('account changes give specific hints without registration instructions', () => {
@@ -63,7 +59,6 @@ test('password reset maps rate limit, network, invalid email and unknown errors 
   assert.equal(resetOutcome(''), 'auth.actionFailed');
   assert.equal(resetOutcome('auth/internal-error'), 'auth.actionFailed');
 });
-<<<<<<< HEAD
 
 test('guest sign-in maps disabled and admin-restricted codes to guestUnavailable and reuses common errors', () => {
   assert.equal(authErrorMessage('auth/operation-not-allowed', 'guest'), tr('auth.guestUnavailable'));
@@ -147,5 +142,3 @@ test('already-linked recovery reports saved only when reload succeeds for the sa
     'auth.actionFailed',
   );
 });
-=======
->>>>>>> origin/main

@@ -403,13 +403,10 @@ export default {
   'login.forgotPassword': '비밀번호를 잊으셨나요?',
   'login.resetNeedEmail': '먼저 위에 이메일을 입력한 뒤 “비밀번호를 잊으셨나요?”를 눌러 주세요.',
   'login.resetSent': '{email} 계정이 있다면 비밀번호 재설정 메일이 곧 도착해요. 스팸함도 확인해 주세요. Google로 가입했다면 Google 버튼으로 로그인해 주세요.',
-<<<<<<< HEAD
   'login.guestButton': '게스트 체험',
   'login.guestName': '내 이름',
   'login.guestEnter': '게스트로 들어가기',
   'login.guestWarning': '게스트 계정은 체험용이에요. 로그아웃하거나 기기를 바꾸고 브라우저 데이터를 지우면 다시 들어올 수 없어요. 계속 쓰려면 먼저 ⚙에서 계정을 저장해 주세요.',
-=======
->>>>>>> origin/main
   'login.brandName': 'Friplan',
   'login.heroAlt': '따뜻한 리스본 햇살과 노란 빈티지 트램',
   'login.heroEyebrow': '따뜻한 다이어리 · 친구들과 여행 노트',

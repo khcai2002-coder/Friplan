@@ -403,13 +403,10 @@ export default {
   'login.forgotPassword': '忘記密碼？',
   'login.resetNeedEmail': '請先在上方填寫信箱，再點「忘記密碼」。',
   'login.resetSent': '如果 {email} 對應有帳號，重設密碼的郵件馬上寄出。請也查看垃圾郵件匣。如果你是用 Google 註冊的，請直接用 Google 登入。',
-<<<<<<< HEAD
   'login.guestButton': '訪客試用',
   'login.guestName': '你的名字',
   'login.guestEnter': '以訪客進入',
   'login.guestWarning': '訪客帳號只用來試用。登出、換手機或清除瀏覽器資料後，你就進不去這個帳號了。想長期保留，請先在 ⚙ 裡「儲存帳號」。',
-=======
->>>>>>> origin/main
   'login.brandName': 'Friplan 旅伴紀',
   'login.heroAlt': '里斯本暖陽與黃色復古電車',
   'login.heroEyebrow': '溫暖手帳風 · 熟人結伴旅行本',
