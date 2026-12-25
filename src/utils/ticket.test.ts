@@ -6,13 +6,8 @@ import type { Member, Trip } from '../types/trip';
 import { buildAdoptedItem, presentPoll } from './polls.ts';
 import {
   canAddCompanion, canDeleteFromTicket, canEditTicketMeta, canRemoveFromTicket, companionKey,
-<<<<<<< HEAD
   datesShrinkImpact, dayCountOf, historyOrder, organizerRemovedMembers, outsideTapAction, pastCompanions, pickTripAfterHistory, pickTripAfterRemoval,
-  pickDeskTrip, shortenDatesReady, ticketMember, ticketModel, ticketOrder,
-=======
-  datesShrinkImpact, dayCountOf, historyOrder, outsideTapAction, pastCompanions, pickTripAfterHistory, pickTripAfterRemoval,
   pickDeskTrip, shortenDatesReady, shrinkImpactChanged, ticketMember, ticketModel, ticketOrder,
->>>>>>> origin/main
 } from './ticket.ts';
 import { removeDemoMember } from './tripRules.ts';
 
