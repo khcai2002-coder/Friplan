@@ -204,6 +204,8 @@ export default {
   'ticket.removedPeople': 'นำออกแล้ว · {count}',
   'ticket.letBack': 'ให้กลับเข้าทริป',
   'ticket.letBackAria': 'อนุญาตให้ {name} กลับเข้าทริป',
+  'ticket.letBackConfirm': 'อนุญาตให้ {name} ใช้ลิงก์เชิญเข้าร่วมอีกครั้งหรือไม่?',
+  'ticket.letBackConfirmYes': 'อนุญาต',
   'ticket.letBackDone': 'อนุญาตให้ {name} ใช้ลิงก์เชิญเข้าร่วมได้อีกครั้งแล้ว',
   'ticket.letBackFailed': 'ดำเนินการไม่สำเร็จ ลองใหม่',
   'ticket.letBackAllowed': 'อนุญาตให้กลับแล้ว',

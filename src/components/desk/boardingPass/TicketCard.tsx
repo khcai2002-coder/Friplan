@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Ellipsis, Pencil, Trash2 } from 'lucide-react';
 import { useT } from '../../../i18n';
 import { ticketImages } from '../../../assets/ticketImages';
@@ -9,6 +9,7 @@ import {
 } from '../../../utils/ticket';
 import { ticketFit, type ticketSize } from '../../../utils/ticketLayout';
 import { generateBarcodeBars } from '../../../utils/tripTicketMeta';
+import { TicketDialog } from './TicketDialog';
 import './ticket.css';
 
 export function ticketStyle({ w, u, hf }: ReturnType<typeof ticketSize>) {
@@ -37,9 +38,16 @@ export function RemovedPeopleSection({ trip, role, disabled, onAllowRejoin, onTo
 }) {
   const { t } = useT();
   const [allowingId, setAllowingId] = useState<string>();
+  const [confirming, setConfirming] = useState<{ tripId: string; uid: string }>();
   const people = isRealMode && onAllowRejoin && canEditTicketMeta(trip, role)
     ? organizerRemovedMembers(trip)
     : [];
+  const pending = confirming && confirming.tripId === trip.id
+    ? people.find(person => person.id === confirming.uid && !person.rejoinAllowed)
+    : undefined;
+  useEffect(() => {
+    if (confirming && !pending) setConfirming(undefined);
+  }, [confirming, pending]);
   if (!people.length) return null;
 
   async function letBack(person: Trip['departed'][number]) {
@@ -64,10 +72,18 @@ export function RemovedPeopleSection({ trip, role, disabled, onAllowRejoin, onTo
         ? <em>{t('ticket.letBackAllowed')}</em>
         : <button type="button" className="tk-btn tk-row-btn" disabled={disabled || !!allowingId}
             aria-label={t('ticket.letBackAria', { name: person.name })}
-            onClick={() => void letBack(person)}>
+            onClick={() => setConfirming({ tripId: trip.id, uid: person.id })}>
             {t('ticket.letBack')}
           </button>}
     </div>)}
+    {pending && <TicketDialog
+      title={t('ticket.letBack')}
+      confirm={t('ticket.letBackConfirmYes')}
+      disabled={disabled || !!allowingId}
+      onClose={() => setConfirming(undefined)}
+      onConfirm={() => void letBack(pending)}>
+      {t('ticket.letBackConfirm', { name: pending.name })}
+    </TicketDialog>}
   </section>;
 }
 

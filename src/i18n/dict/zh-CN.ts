@@ -202,6 +202,8 @@ export default {
   'ticket.removedPeople': '已移出 · {count}',
   'ticket.letBack': '让他回来',
   'ticket.letBackAria': '让{name}回来',
+  'ticket.letBackConfirm': '让{name}用邀请链接重新加入？',
+  'ticket.letBackConfirmYes': '允许',
   'ticket.letBackDone': '已允许 {name} 再次用邀请链接加入',
   'ticket.letBackFailed': '操作失败，请重试',
   'ticket.letBackAllowed': '已允许回来',

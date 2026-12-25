@@ -204,6 +204,8 @@ export default {
   'ticket.removedPeople': 'Dibuang · {count}',
   'ticket.letBack': 'Benarkan semula',
   'ticket.letBackAria': 'Benarkan {name} sertai semula',
+  'ticket.letBackConfirm': 'Benarkan {name} sertai semula melalui pautan jemputan?',
+  'ticket.letBackConfirmYes': 'Benarkan',
   'ticket.letBackDone': '{name} kini dibenarkan menyertai semula melalui pautan jemputan',
   'ticket.letBackFailed': 'Tindakan gagal, cuba lagi',
   'ticket.letBackAllowed': 'Dibenarkan semula',

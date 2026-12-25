@@ -204,6 +204,8 @@ export default {
   'ticket.removedPeople': 'Removed · {count}',
   'ticket.letBack': 'Let back in',
   'ticket.letBackAria': 'Let {name} back in',
+  'ticket.letBackConfirm': 'Let {name} rejoin with the invite link?',
+  'ticket.letBackConfirmYes': 'Allow',
   'ticket.letBackDone': '{name} can rejoin with the invite link again',
   'ticket.letBackFailed': 'Action failed, try again',
   'ticket.letBackAllowed': 'Allowed back in',

@@ -204,6 +204,8 @@ export default {
   'ticket.removedPeople': '除外済み · {count}',
   'ticket.letBack': '再参加を許可',
   'ticket.letBackAria': '{name} の再参加を許可',
+  'ticket.letBackConfirm': '{name} が招待リンクから再参加できるようにしますか？',
+  'ticket.letBackConfirmYes': '許可する',
   'ticket.letBackDone': '{name} が招待リンクから再参加できるようになりました',
   'ticket.letBackFailed': '操作に失敗しました。再試行してください',
   'ticket.letBackAllowed': '再参加を許可済み',
