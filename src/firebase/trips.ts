@@ -1,6 +1,6 @@
 import type { User } from 'firebase/auth';
 import {
-  collection, deleteDoc, doc, getDoc, getDocFromServer, getDocsFromServer, limit, onSnapshot, query,
+  collection, doc, getDoc, getDocFromServer, getDocsFromServer, limit, onSnapshot, query,
   runTransaction, serverTimestamp, setDoc, snapshotEqual, updateDoc, writeBatch,
   type QueryDocumentSnapshot, type Unsubscribe,
 } from 'firebase/firestore';
@@ -191,7 +191,7 @@ export async function removeMember(trip: Trip, member: Member) {
 }
 
 export function allowRejoin(trip: Pick<Trip, 'id'>, uid: string) {
-  return deleteDoc(doc(db(), 'trips', trip.id, 'removedMembers', uid));
+  return updateDoc(doc(db(), 'trips', trip.id, 'removedMembers', uid), { rejoinAllowed: true });
 }
 
 function cleanupStore(guard?: QueryDocumentSnapshot): CleanupStore {

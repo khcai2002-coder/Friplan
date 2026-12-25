@@ -206,6 +206,7 @@ export default {
   'ticket.letBackAria': 'Let {name} back in',
   'ticket.letBackDone': '{name} can rejoin with the invite link again',
   'ticket.letBackFailed': 'Action failed, try again',
+  'ticket.letBackAllowed': 'Allowed back in',
   'ticket.memberSelf': '{name} (me)',
   'ticket.organizer': 'Organizer',
   'ticket.organizerName': 'Organizer {name}',

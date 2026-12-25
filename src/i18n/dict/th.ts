@@ -206,6 +206,7 @@ export default {
   'ticket.letBackAria': 'อนุญาตให้ {name} กลับเข้าทริป',
   'ticket.letBackDone': 'อนุญาตให้ {name} ใช้ลิงก์เชิญเข้าร่วมได้อีกครั้งแล้ว',
   'ticket.letBackFailed': 'ดำเนินการไม่สำเร็จ ลองใหม่',
+  'ticket.letBackAllowed': 'อนุญาตให้กลับแล้ว',
   'ticket.memberSelf': '{name} (ฉัน)',
   'ticket.organizer': 'ผู้จัดทริป',
   'ticket.organizerName': 'ผู้จัดทริป {name}',

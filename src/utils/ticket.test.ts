@@ -261,15 +261,18 @@ test('demo companions get new friend ids and stay excluded after removal, with a
   assert.deepEqual(deleteDemoTrip([trip, ended], trip.id), [ended]);
 });
 
-test('organizerRemovedMembers returns only departed entries removed by someone else', () => {
+test('organizerRemovedMembers returns only departed entries removed by someone else, keeping rejoinAllowed and companion exclusion', () => {
   const departed = [
     { id: 'u1', name: 'Left', avatarBg: '#111', removedBy: 'u1' },
     { id: 'u2', name: 'Removed', avatarBg: '#222', removedBy: 'org' },
+    { id: 'u5', name: 'Allowed', avatarBg: '#555', removedBy: 'org', rejoinAllowed: true },
     { id: 'u3', name: 'Legacy', avatarBg: '#333' },
     { id: 'u4', name: 'Blank', avatarBg: '#444', removedBy: '' },
   ];
-  assert.deepEqual(organizerRemovedMembers({ departed }), [departed[1]]);
+  assert.deepEqual(organizerRemovedMembers({ departed }), [departed[1], departed[2]]);
   assert.deepEqual(organizerRemovedMembers({ departed: [] }), []);
+  const shared = { ...past, members: [organizer, { ...friend, id: 'u5', name: 'Allowed' }] };
+  assert.deepEqual(pastCompanions([shared], { ...trip, departed }, organizer), []);
 });
 
 test('shortening dates waits for stops, costs, and polls in real mode but not demo mode', () => {

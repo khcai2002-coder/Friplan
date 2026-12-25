@@ -204,6 +204,7 @@ export default {
   'ticket.letBackAria': '让{name}回来',
   'ticket.letBackDone': '已允许 {name} 再次用邀请链接加入',
   'ticket.letBackFailed': '操作失败，请重试',
+  'ticket.letBackAllowed': '已允许回来',
   'ticket.memberSelf': '{name}（我）',
   'ticket.organizer': '发起人',
   'ticket.organizerName': '发起人 {name}',

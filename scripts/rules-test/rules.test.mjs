@@ -188,7 +188,7 @@ test('departed content: organizer cancels a departed proposer poll stop, others 
   await assertSucceeds(setDoc(doc(db('m1'), 'trips/T/polls/pollM1/changes/c4'), change('m1')));
 });
 
-test('rejoin: a person removed by the organizer cannot rejoin by invite batch or delete the marker', async () => {
+test('rejoin: a person removed by the organizer cannot rejoin by invite batch, delete the marker, or flag themselves', async () => {
   await seed();
   const s = db('gone');
   const b = writeBatch(s);
@@ -200,12 +200,25 @@ test('rejoin: a person removed by the organizer cannot rejoin by invite batch or
   }));
   await assertFails(deleteDoc(doc(s, 'trips/T/removedMembers/gone')));
   await assertFails(updateDoc(doc(s, 'trips/T/removedMembers/gone'), { by: 'gone' }));
+  await assertFails(updateDoc(doc(s, 'trips/T/removedMembers/gone'), { rejoinAllowed: true }));
   await assertFails(getDoc(doc(s, 'trips/T')));
 });
 
-test('rejoin: a person who left can still rejoin by invite batch, not delete the marker alone', async () => {
+test('rejoin: a person who left can still rejoin by invite batch, not delete the marker alone or pre-set rejoinAllowed', async () => {
   await seed();
   const s = db('m1');
+  const badLeave = writeBatch(s);
+  badLeave.delete(doc(s, 'trips/T/members/m1'));
+  badLeave.set(doc(s, 'trips/T/removedMembers/m1'), {
+    displayName: 'm1', avatarBg: '#fff', removedAt: ts(), by: 'm1', rejoinAllowed: true,
+  });
+  await assertFails(badLeave.commit());
+  const badRemove = writeBatch(db('org'));
+  badRemove.delete(doc(db('org'), 'trips/T/members/m2'));
+  badRemove.set(doc(db('org'), 'trips/T/removedMembers/m2'), {
+    displayName: 'm2', avatarBg: '#fff', removedAt: ts(), by: 'org', rejoinAllowed: true,
+  });
+  await assertFails(badRemove.commit());
   const leave = writeBatch(s);
   leave.delete(doc(s, 'trips/T/members/m1'));
   leave.set(doc(s, 'trips/T/removedMembers/m1'), { displayName: 'm1', avatarBg: '#fff', removedAt: ts(), by: 'm1' });
@@ -221,64 +234,123 @@ test('rejoin: a person who left can still rejoin by invite batch, not delete the
   await assertSucceeds(getDoc(doc(s, 'trips/T')));
 });
 
-test('rejoin: non-organizers cannot delete another person’s marker, and organizer cannot delete own marker', async () => {
+test('rejoin: organizer flags a removed person so they can rejoin by invite batch while departed content stays manageable', async () => {
+  await seed();
+  // Organizer cannot delete the marker directly on an active trip.
+  await assertFails(deleteDoc(doc(db('org'), 'trips/T/removedMembers/gone')));
+  await assertSucceeds(updateDoc(doc(db('org'), 'trips/T/removedMembers/gone'), { rejoinAllowed: true }));
+  // Before the person returns, departed semantics remain active.
+  await assertSucceeds(updateDoc(doc(db('org'), 'trips/T/items/byGone'), { title: 'still departed' }));
+  await assertSucceeds(updateDoc(doc(db('org'), 'trips/T/memos/memoGone'), { text: 'still departed' }));
+  await assertSucceeds(getDocs(collection(db('gone'), 'trips/T/privateMemos/gone/items')));
+  await assertSucceeds(deleteDoc(doc(db('gone'), 'trips/T/privateMemos/gone/items/p1')));
+  // Flagged person still cannot delete the marker without recreating their own membership.
+  const s = db('gone');
+  await assertFails(deleteDoc(doc(s, 'trips/T/removedMembers/gone')));
+  const wrongUid = writeBatch(s);
+  wrongUid.delete(doc(s, 'trips/T/removedMembers/gone'));
+  wrongUid.set(doc(s, 'trips/T/members/out'), {
+    displayName: 'out', role: 'friend', avatarBg: '#fff', joinedAt: ts(), inviteToken: 'tok',
+  });
+  await assertFails(wrongUid.commit());
+  await assertFails(setDoc(doc(s, 'trips/T/members/gone'), {
+    displayName: 'gone', role: 'friend', avatarBg: '#fff', joinedAt: ts(), inviteToken: 'tok',
+  }));
+  // Rejoin batch deletes the flagged marker and recreates membership together.
+  const rejoin = writeBatch(s);
+  rejoin.delete(doc(s, 'trips/T/removedMembers/gone'));
+  rejoin.set(doc(s, 'trips/T/members/gone'), {
+    displayName: 'gone', role: 'friend', avatarBg: '#fff', joinedAt: ts(), inviteToken: 'tok',
+  });
+  rejoin.set(doc(s, 'users/gone/trips/T'), { tripId: 'T', role: 'friend', joinedAt: ts() });
+  await assertSucceeds(rejoin.commit());
+  await assertSucceeds(getDoc(doc(s, 'trips/T')));
+  await assertFails(updateDoc(doc(db('org'), 'trips/T/items/byGone'), { title: 'after return' }));
+});
+
+test('rejoin: flagging is denied for non-organizers, self, self-left markers, invalid fields or values, and re-flagging', async () => {
   await seed();
   const m2 = db('m2');
   const leave = writeBatch(m2);
   leave.delete(doc(m2, 'trips/T/members/m2'));
   leave.set(doc(m2, 'trips/T/removedMembers/m2'), { displayName: 'm2', avatarBg: '#fff', removedAt: ts(), by: 'm2' });
   await assertSucceeds(leave.commit());
-  await assertFails(deleteDoc(doc(db('m1'), 'trips/T/removedMembers/gone')));
-  await assertFails(deleteDoc(doc(db('m1'), 'trips/T/removedMembers/m2')));
-  await assertFails(deleteDoc(doc(db('out'), 'trips/T/removedMembers/gone')));
-  await assertFails(deleteDoc(doc(db('out'), 'trips/T/removedMembers/m2')));
-  await assertFails(deleteDoc(doc(db(null), 'trips/T/removedMembers/gone')));
-  await assertFails(deleteDoc(doc(db('gone'), 'trips/T/removedMembers/m2')));
-  await assertFails(deleteDoc(doc(db('m2'), 'trips/T/removedMembers/gone')));
-  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'trips/T/removedMembers/org'), {
-    displayName: 'org', avatarBg: '#fff', removedAt: new Date(), by: 'm1',
-  }));
-  await assertFails(deleteDoc(doc(db('org'), 'trips/T/removedMembers/org')));
-});
-
-test('rejoin: organizer can clear a removed person’s marker so they can rejoin with the invite', async () => {
-  await seed();
-  await assertSucceeds(deleteDoc(doc(db('org'), 'trips/T/removedMembers/gone')));
-  const s = db('gone');
-  const b = writeBatch(s);
-  b.set(doc(s, 'trips/T/members/gone'), {
-    displayName: 'gone', role: 'friend', avatarBg: '#fff', joinedAt: ts(), inviteToken: 'tok',
+  for (const actor of ['m1', 'out', null, 'gone', 'm2']) {
+    for (const target of ['gone', 'm2']) {
+      await assertFails(updateDoc(doc(db(actor), `trips/T/removedMembers/${target}`), { rejoinAllowed: true }));
+      await assertFails(deleteDoc(doc(db(actor), `trips/T/removedMembers/${target}`)));
+    }
+  }
+  // Organizer cannot flag a self-left marker (by == uid) or their own marker.
+  await assertFails(updateDoc(doc(db('org'), 'trips/T/removedMembers/m2'), { rejoinAllowed: true }));
+  await env.withSecurityRulesDisabled(async ctx => {
+    const admin = ctx.firestore();
+    await setDoc(doc(admin, 'trips/T/removedMembers/org'), {
+      displayName: 'org', avatarBg: '#fff', removedAt: new Date(), by: 'm1',
+    });
+    await setDoc(doc(admin, 'trips/T/removedMembers/legacy'), {
+      displayName: 'legacy', avatarBg: '#fff', removedAt: new Date(),
+    });
   });
-  b.set(doc(s, 'users/gone/trips/T'), { tripId: 'T', role: 'friend', joinedAt: ts() });
-  await assertSucceeds(b.commit());
-  await assertSucceeds(getDoc(doc(s, 'trips/T')));
+  await assertFails(updateDoc(doc(db('org'), 'trips/T/removedMembers/org'), { rejoinAllowed: true }));
+  await assertFails(deleteDoc(doc(db('org'), 'trips/T/removedMembers/org')));
+  await assertFails(updateDoc(doc(db('org'), 'trips/T/removedMembers/legacy'), { rejoinAllowed: true }));
+  // Invalid payloads are denied.
+  const ref = doc(db('org'), 'trips/T/removedMembers/gone');
+  for (const patch of [
+    { rejoinAllowed: false },
+    { rejoinAllowed: 'true' },
+    { rejoinAllowed: 1 },
+    { rejoinAllowed: true, extra: 1 },
+    { rejoinAllowed: true, by: 'gone' },
+    { displayName: 'renamed' },
+    {},
+  ]) {
+    await assertFails(updateDoc(ref, patch));
+  }
+  await assertSucceeds(updateDoc(ref, { rejoinAllowed: true }));
+  // Cannot re-flag (no-op) or unset the flag once set.
+  await assertFails(updateDoc(ref, { rejoinAllowed: true }));
+  await assertFails(updateDoc(ref, { rejoinAllowed: false }));
 });
 
-test('rejoin: organizer cannot clear a marker on locked/ended trips, and deleting trips still block rejoin', async () => {
+test('rejoin: flagging is denied on locked/past/deleting trips, and deleting trips still block rejoin', async () => {
   for (const state of [{ status: 'locked' }, { endDate: '2020-01-02' }]) {
     await seed(state);
+    await assertFails(updateDoc(doc(db('org'), 'trips/T/removedMembers/gone'), { rejoinAllowed: true }));
     await assertFails(deleteDoc(doc(db('org'), 'trips/T/removedMembers/gone')));
+    await env.withSecurityRulesDisabled(ctx =>
+      updateDoc(doc(ctx.firestore(), 'trips/T/removedMembers/gone'), { rejoinAllowed: true }));
+    const s = db('gone');
+    const b = writeBatch(s);
+    b.delete(doc(s, 'trips/T/removedMembers/gone'));
+    b.set(doc(s, 'trips/T/members/gone'), {
+      displayName: 'gone', role: 'friend', avatarBg: '#fff', joinedAt: ts(), inviteToken: 'tok',
+    });
+    await assertFails(b.commit());
   }
   await seed({ deleting: true });
-  // Cleanup deletion stays allowed for the organizer during trip deletion, but rejoining remains blocked.
+  await assertFails(updateDoc(doc(db('org'), 'trips/T/removedMembers/gone'), { rejoinAllowed: true }));
+  // Cleanup deletion stays allowed for the organizer during trip deletion, while rejoining remains blocked.
   await assertSucceeds(deleteDoc(doc(db('org'), 'trips/T/removedMembers/gone')));
-  const s = db('gone');
-  const b = writeBatch(s);
-  b.set(doc(s, 'trips/T/members/gone'), {
-    displayName: 'gone', role: 'friend', avatarBg: '#fff', joinedAt: ts(), inviteToken: 'tok',
+  await env.withSecurityRulesDisabled(async ctx => {
+    const admin = ctx.firestore();
+    await setDoc(doc(admin, 'trips/T/removedMembers/flaggedGone'), {
+      displayName: 'flaggedGone', avatarBg: '#fff', removedAt: new Date(), by: 'org', rejoinAllowed: true,
+    });
+    await setDoc(doc(admin, 'trips/T/removedMembers/selfGone'), {
+      displayName: 'selfGone', avatarBg: '#fff', removedAt: new Date(), by: 'selfGone',
+    });
   });
-  b.set(doc(s, 'users/gone/trips/T'), { tripId: 'T', role: 'friend', joinedAt: ts() });
-  await assertFails(b.commit());
-  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'trips/T/removedMembers/selfGone'), {
-    displayName: 'selfGone', avatarBg: '#fff', removedAt: new Date(), by: 'selfGone',
-  }));
-  const sg = db('selfGone');
-  const selfBatch = writeBatch(sg);
-  selfBatch.delete(doc(sg, 'trips/T/removedMembers/selfGone'));
-  selfBatch.set(doc(sg, 'trips/T/members/selfGone'), {
-    displayName: 'selfGone', role: 'friend', avatarBg: '#fff', joinedAt: ts(), inviteToken: 'tok',
-  });
-  await assertFails(selfBatch.commit());
+  for (const uid of ['flaggedGone', 'selfGone']) {
+    const u = db(uid);
+    const b = writeBatch(u);
+    b.delete(doc(u, `trips/T/removedMembers/${uid}`));
+    b.set(doc(u, `trips/T/members/${uid}`), {
+      displayName: uid, role: 'friend', avatarBg: '#fff', joinedAt: ts(), inviteToken: 'tok',
+    });
+    await assertFails(b.commit());
+  }
 });
 
 test('removal: a marker with a forged by cannot be created by a non-organizer or for someone else', async () => {
@@ -694,6 +766,27 @@ test('companions: removal blocks adding and blocks invite rejoin for a person re
   b.set(doc(s, 'users/gone/trips/T'), pointer());
   await assertFails(b.commit());
   await assertFails(getDoc(doc(s, 'trips/T')));
+});
+
+test('companions: another member cannot add a flagged person while the marker exists', async () => {
+  await seedCompanions();
+  await assertSucceeds(updateDoc(doc(db('org'), 'trips/T/removedMembers/gone'), { rejoinAllowed: true }));
+  await assertFails(addBatch(db('m1'), 'm1', 'gone').commit());
+  await assertFails(setDoc(doc(db('m1'), 'trips/T/members/gone'), companion('m1', 'gone')));
+  await assertFails(addBatch(db('org'), 'org', 'gone').commit());
+  const forced = addBatch(db('m1'), 'm1', 'gone');
+  forced.delete(doc(db('m1'), 'trips/T/removedMembers/gone'));
+  await assertFails(forced.commit());
+  // Only the flagged person's own invite rejoin batch succeeds.
+  const s = db('gone');
+  const b = writeBatch(s);
+  b.delete(doc(s, 'trips/T/removedMembers/gone'));
+  b.set(doc(s, 'trips/T/members/gone'), {
+    displayName: 'gone', avatarBg: '#5A7D66', role: 'friend', joinedAt: ts(), inviteToken: 'tok',
+  });
+  b.set(doc(s, 'users/gone/trips/T'), pointer());
+  await assertSucceeds(b.commit());
+  await assertSucceeds(getDoc(doc(s, 'trips/T')));
 });
 
 test('companions: locked, past and deleting trips refuse additions even by the organizer', async () => {

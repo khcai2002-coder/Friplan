@@ -15,8 +15,12 @@ export class RemovedFromTripError extends Error {
   }
 }
 
-export function isRemovedByOrganizer(tombstone: { by?: unknown } | undefined, uid: string): boolean {
+export function isRemovedByOrganizer(
+  tombstone: { by?: unknown; rejoinAllowed?: unknown } | undefined,
+  uid: string,
+): boolean {
   if (!tombstone) return false;
+  if (tombstone.rejoinAllowed === true) return false;
   return typeof tombstone.by !== 'string' || !tombstone.by || tombstone.by !== uid;
 }
 

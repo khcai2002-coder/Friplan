@@ -206,6 +206,7 @@ export default {
   'ticket.letBackAria': '{name} の再参加を許可',
   'ticket.letBackDone': '{name} が招待リンクから再参加できるようになりました',
   'ticket.letBackFailed': '操作に失敗しました。再試行してください',
+  'ticket.letBackAllowed': '再参加を許可済み',
   'ticket.memberSelf': '{name}（自分）',
   'ticket.organizer': '主催者',
   'ticket.organizerName': '主催者 {name}',

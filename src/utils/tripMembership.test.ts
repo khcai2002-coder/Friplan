@@ -92,20 +92,29 @@ test('only confirmed departures transfer public content management, preserving a
   assert.equal(canManageItem(rejoined, item, 'd'), true);
 });
 
-test('departedMembers copies string by as removedBy and omits it when absent or invalid', () => {
+test('departedMembers copies string by as removedBy and carries rejoinAllowed only when strictly true', () => {
   const removed = [
     { id: 'u1', data: () => ({ displayName: 'Left', avatarBg: '#111', by: 'u1' }) },
     { id: 'u2', data: () => ({ displayName: 'Kicked', avatarBg: '#222', by: 'a' }) },
-    { id: 'u3', data: () => ({ displayName: 'Legacy', avatarBg: '#333' }) },
-    { id: 'u4', data: () => ({ displayName: 'BadBy', avatarBg: '#444', by: 123 }) },
-    { id: 'u5', data: () => ({ displayName: 'EmptyBy', avatarBg: '#555', by: '' }) },
+    { id: 'u3', data: () => ({ displayName: 'Allowed', avatarBg: '#333', by: 'a', rejoinAllowed: true }) },
+    { id: 'u4', data: () => ({ displayName: 'FalseFlag', avatarBg: '#444', by: 'a', rejoinAllowed: false }) },
+    { id: 'u5', data: () => ({ displayName: 'BadFlag', avatarBg: '#555', by: 'a', rejoinAllowed: 'true' }) },
+    { id: 'u6', data: () => ({ displayName: 'Legacy', avatarBg: '#666' }) },
+    { id: 'u7', data: () => ({ displayName: 'BadBy', avatarBg: '#777', by: 123 }) },
+    { id: 'u8', data: () => ({ displayName: 'EmptyBy', avatarBg: '#888', by: '' }) },
   ];
   const withRemoved = docToTrip({ id: 't', data: () => fields }, docs, '', now, removed);
   assert.deepEqual(withRemoved.departed, [
     { id: 'u1', name: 'Left', avatarBg: '#111', removedBy: 'u1' },
     { id: 'u2', name: 'Kicked', avatarBg: '#222', removedBy: 'a' },
-    { id: 'u3', name: 'Legacy', avatarBg: '#333' },
-    { id: 'u4', name: 'BadBy', avatarBg: '#444' },
-    { id: 'u5', name: 'EmptyBy', avatarBg: '#555' },
+    { id: 'u3', name: 'Allowed', avatarBg: '#333', removedBy: 'a', rejoinAllowed: true },
+    { id: 'u4', name: 'FalseFlag', avatarBg: '#444', removedBy: 'a' },
+    { id: 'u5', name: 'BadFlag', avatarBg: '#555', removedBy: 'a' },
+    { id: 'u6', name: 'Legacy', avatarBg: '#666' },
+    { id: 'u7', name: 'BadBy', avatarBg: '#777' },
+    { id: 'u8', name: 'EmptyBy', avatarBg: '#888' },
   ]);
+  // Flagged departed members remain departed until they actually rejoin.
+  assert.equal(canManageItem(withRemoved, { addedBy: 'u3' }, 'a'), true);
+  assert.equal(canManageMemo(withRemoved, { scope: 'public', createdBy: 'u3' }, 'a'), true);
 });

@@ -289,14 +289,15 @@ export function canLeaveTrip(actor: Actor, trip: Roster) {
 }
 
 export function departedMembers(
-  docs: { id: string; data(): { displayName?: unknown; avatarBg?: unknown; by?: unknown } }[]
+  docs: { id: string; data(): { displayName?: unknown; avatarBg?: unknown; by?: unknown; rejoinAllowed?: unknown } }[]
 ): Trip['departed'] {
   return docs.map(doc => {
-    const { displayName, avatarBg, by } = doc.data();
+    const { displayName, avatarBg, by, rejoinAllowed } = doc.data();
     return {
       id: doc.id, name: typeof displayName === 'string' && displayName.trim() || tr('common.companion'),
       avatarBg: typeof avatarBg === 'string' && avatarBg || '#5A7D66',
       ...(typeof by === 'string' && by && { removedBy: by }),
+      ...(rejoinAllowed === true && { rejoinAllowed: true }),
     };
   });
 }

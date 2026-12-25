@@ -206,6 +206,7 @@ export default {
   'ticket.letBackAria': 'Benarkan {name} sertai semula',
   'ticket.letBackDone': '{name} kini dibenarkan menyertai semula melalui pautan jemputan',
   'ticket.letBackFailed': 'Tindakan gagal, cuba lagi',
+  'ticket.letBackAllowed': 'Dibenarkan semula',
   'ticket.memberSelf': '{name} (saya)',
   'ticket.organizer': 'Penganjur',
   'ticket.organizerName': 'Penganjur {name}',

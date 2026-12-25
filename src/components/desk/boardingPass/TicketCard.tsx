@@ -43,7 +43,7 @@ export function RemovedPeopleSection({ trip, role, disabled, onAllowRejoin, onTo
   if (!people.length) return null;
 
   async function letBack(person: Trip['departed'][number]) {
-    if (!onAllowRejoin || disabled || allowingId) return;
+    if (!onAllowRejoin || disabled || allowingId || person.rejoinAllowed) return;
     setAllowingId(person.id);
     try {
       await onAllowRejoin(person.id);
@@ -60,11 +60,13 @@ export function RemovedPeopleSection({ trip, role, disabled, onAllowRejoin, onTo
     {people.map(person => <div className="tk-row" key={person.id}>
       <TicketAvatar person={person} />
       <span className="tk-row-name">{person.name}</span>
-      <button type="button" className="tk-btn tk-row-btn" disabled={disabled || !!allowingId}
-        aria-label={t('ticket.letBackAria', { name: person.name })}
-        onClick={() => void letBack(person)}>
-        {t('ticket.letBack')}
-      </button>
+      {person.rejoinAllowed
+        ? <em>{t('ticket.letBackAllowed')}</em>
+        : <button type="button" className="tk-btn tk-row-btn" disabled={disabled || !!allowingId}
+            aria-label={t('ticket.letBackAria', { name: person.name })}
+            onClick={() => void letBack(person)}>
+            {t('ticket.letBack')}
+          </button>}
     </div>)}
   </section>;
 }
