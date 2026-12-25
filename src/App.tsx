@@ -406,7 +406,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
       setToast(tRef.current('app.loadCostsFailed'));
       window.clearTimeout(retryTimer);
       retryTimer = window.setTimeout(() => setCostsRetry(count => count + 1), 5000);
-    });
+    }, () => setCostsSyncedId(''));
     return () => {
       window.clearTimeout(retryTimer);
       stop();
