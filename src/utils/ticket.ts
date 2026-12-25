@@ -121,6 +121,13 @@ export function datesShrinkImpact(trip: Trip, newStart: string, newEnd: string) 
   return { newDays, moved, hiddenCosts };
 }
 
+export type ShrinkImpact = { moved: number; hiddenCosts: number };
+
+export function shrinkImpactChanged(shown: ShrinkImpact, now: ShrinkImpact): boolean {
+  return (now.moved > 0 || now.hiddenCosts > 0)
+    && (now.moved !== shown.moved || now.hiddenCosts !== shown.hiddenCosts);
+}
+
 export function shortenDatesReady({ isRealMode, tripId, syncedItemsId, costsSyncedId, pollSync }: {
   isRealMode: boolean;
   tripId: string;

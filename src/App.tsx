@@ -349,6 +349,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
 
   const [syncedItemsId, setSyncedItemsId] = useState('');
   const [costsSyncedId, setCostsSyncedId] = useState('');
+  const [costsRetry, setCostsRetry] = useState(0);
   const openTripId = isRealMode && activeTrip && currentMember && !hash.startsWith('#/join') ? activeTrip.id : '';
   useEffect(() => {
     if (!uid || !openTripId || boarding || activeTrip?.isHistory) return;
@@ -392,21 +393,26 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
 
   useEffect(() => {
     if (!data || !openTripId || !uid) return;
+    let retryTimer: number | undefined;
     const replaceCosts = (costs: Trip['costs']) => setTrips(previous =>
       previous.map(trip => trip.id === openTripId ? { ...trip, costs } : trip));
     const stop = data.subscribeCosts(openTripId, (costs, serverConfirmed) => {
       replaceCosts(costs);
-      if (serverConfirmed) setCostsSyncedId(openTripId);
+      setCostsSyncedId(serverConfirmed ? openTripId : '');
     }, code => {
       replaceCosts([]);
       setCostsSyncedId('');
-      if (!isTripAccessLost(code)) setToast(tRef.current('app.loadCostsFailed'));
+      if (isTripAccessLost(code)) return;
+      setToast(tRef.current('app.loadCostsFailed'));
+      window.clearTimeout(retryTimer);
+      retryTimer = window.setTimeout(() => setCostsRetry(count => count + 1), 5000);
     });
     return () => {
+      window.clearTimeout(retryTimer);
       stop();
       setCostsSyncedId('');
     };
-  }, [data, openTripId, uid]);
+  }, [data, openTripId, uid, costsRetry]);
 
   const [memoSnapshot, setMemoSnapshot] = useState<{ tripId: string; uid: string; rows: MemoItem[] }>();
   useEffect(() => {
