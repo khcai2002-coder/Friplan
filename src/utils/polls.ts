@@ -1,14 +1,17 @@
+import { tr } from '../i18n/translate.ts';
 import type { ItineraryItem, LegacyPoll, LocalPoll, Poll, PollChange, PollProposal, PollStatus, PollVote, Trip } from '../types/trip';
 import { canManageAuthor, type Roster } from './tripAccess.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 
 export function remainingTimeLabel(poll: Pick<PollProposal, 'status' | 'createdAt'>, now: number) {
-  if (poll.status === 'loading') return '同步中';
+  if (poll.status === 'loading') return tr('vote.syncing');
   const ms = poll.createdAt + DAY - now;
-  if (poll.status !== 'active' || ms <= 0) return '已结束';
+  if (poll.status !== 'active' || ms <= 0) return tr('vote.ended');
   const hours = Math.floor(ms / 3600000);
-  return hours ? `剩 ${hours} 小时` : `剩 ${Math.max(1, Math.floor(ms / 60000))} 分钟`;
+  return hours
+    ? tr('vote.remainingHours', { hours })
+    : tr('vote.remainingMinutes', { minutes: Math.max(1, Math.floor(ms / 60000)) });
 }
 
 export function getMajorityThreshold(memberCount: number): number {

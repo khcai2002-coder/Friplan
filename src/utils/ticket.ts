@@ -1,4 +1,5 @@
 import { getLocale } from '../i18n/locales.ts';
+import { tr } from '../i18n/translate.ts';
 import type { Member, Trip, UserRole } from '../types/trip';
 import { shelfGroups } from './shelf.ts';
 import {
@@ -34,7 +35,7 @@ export function ticketModel(trip: Trip, memberId: string) {
     dateStart: formatBoardingPassDate(trip.startDate).monthDay.replace('/', '.'),
     dateEnd: formatBoardingPassDate(trip.endDate).monthDay.replace('/', '.'),
     days: dayCountOf(trip.startDate, trip.endDate),
-    title: trip.title.trim() || (city || country) + '之旅',
+    title: trip.title.trim() || tr('ticket.defaultTitle', { place: city || country }),
     avatars, more: trip.members.length - avatars.length, organizer,
     isOrganizer: ticketMember(trip, memberId)?.role === 'organizer', isHistory, done: isHistory,
   };

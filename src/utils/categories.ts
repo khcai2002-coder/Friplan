@@ -1,3 +1,4 @@
+import { tr } from '../i18n/translate.ts';
 import type { ItineraryCategory } from '../types/trip';
 
 export const stickerCategories = [
@@ -37,4 +38,23 @@ export function normalizeCategory(category: string): StickerKey {
   if (category === '咖啡馆') return 'food';
   if (category === '活动') return 'show';
   return stickerCategories.find(option => option.category === category)?.key ?? 'other';
+}
+
+const categoryLabelKeys = {
+  airport: 'category.airport',
+  hotel: 'category.hotel',
+  transit: 'category.transit',
+  food: 'category.food',
+  show: 'category.show',
+  sight: 'category.sight',
+  shopping: 'category.shopping',
+  museum: 'category.museum',
+  other: 'category.other',
+} as const;
+
+export function categoryLabel(category: string): string {
+  const key: StickerKey = Object.hasOwn(categoryLabelKeys, category)
+    ? (category as StickerKey)
+    : normalizeCategory(category);
+  return tr(categoryLabelKeys[key]);
 }

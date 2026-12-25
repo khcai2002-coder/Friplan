@@ -1,3 +1,4 @@
+import { tr, type Translator } from '../i18n/translate.ts';
 import type { Trip } from '../types/trip';
 
 export function pickInitialTripId(
@@ -37,7 +38,23 @@ export function adjacentPlannerDay(day: number | 'all', lastDay: number, step: -
 export function plannerDayLabel(startDate: string, day: number) {
   const date = new Date(startDate + 'T00:00:00Z');
   date.setUTCDate(date.getUTCDate() + day - 1);
-  return Number.isNaN(date.getTime()) ? `DAY ${day}` : `DAY ${day} · ${date.getUTCMonth() + 1}月${date.getUTCDate()}日`;
+  return Number.isNaN(date.getTime())
+    ? `DAY ${day}`
+    : tr('desk.plannerDayDate', { day, month: date.getUTCMonth() + 1, date: date.getUTCDate() });
+}
+
+export function headerStatusText(
+  connected: boolean,
+  hasTrip: boolean,
+  count: number | undefined,
+  sync: 'synced' | 'syncing' | 'error',
+  t: Translator = tr,
+): string {
+  if (!connected) return t('header.offline');
+  if (!hasTrip) return '';
+  const n = count ?? 0;
+  if (sync === 'synced') return t('header.onlineSynced', { n });
+  return t(sync === 'error' ? 'header.onlineError' : 'header.onlineSyncing', { n });
 }
 
 export function deskSelection(daysCount: number, _stops: { day: number }[], selected: number | 'all') {
