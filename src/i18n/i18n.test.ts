@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getLocale, LOCALES, resolveLocale, saveLocale, type Locale } from './locales.ts';
-import { createTranslator, loadDictionary, missingKeys } from './translate.ts';
+import { createTranslator, loadDictionary, missingKeys, type Key } from './translate.ts';
 import zhCN from './dict/zh-CN.ts';
 import { mapLabelExpression, usesNameField } from './mapLabels.ts';
 import { formatMinor, formatReceiptAmount } from '../utils/money.ts';
@@ -49,8 +49,39 @@ test('report missing translation keys by locale', async () => {
   }
 });
 
-// PR 3 MUST enable this: full key parity for every locale
-test.todo('every locale has every zh-CN key (full parity) - PR 3 must turn this into a real test');
+test('every locale has exact zh-CN key parity, key order, placeholders, and non-empty values', async () => {
+  const zhKeys = Object.keys(zhCN) as Key[];
+  const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort();
+  for (const { code } of LOCALES) {
+    const dict = await loadDictionary(code);
+    assert.deepEqual(Object.keys(dict), zhKeys, `${code}: key set or order differs from zh-CN`);
+    assert.deepEqual(missingKeys(dict), [], `${code}: missing keys`);
+    for (const key of zhKeys) {
+      const value = dict[key];
+      assert.ok(typeof value === 'string', `${code}: ${key} must be a string`);
+      assert.ok(value.trim().length > 0, `${code}: ${key} must not be empty`);
+      assert.deepEqual(placeholders(value), placeholders(zhCN[key]), `${code}: ${key} placeholders differ`);
+    }
+  }
+});
+
+test('person names appear unchanged in every locale wherever zh-CN contains them', async () => {
+  const personNames = ['小林', '晓婷', '阿木', '浩子', '思琪'] as const;
+  const zhKeys = Object.keys(zhCN) as Key[];
+  const keysWithNames = zhKeys.filter(key => personNames.some(name => zhCN[key].includes(name)));
+  assert.ok(keysWithNames.length > 0);
+  for (const { code } of LOCALES) {
+    const dict = await loadDictionary(code);
+    for (const key of keysWithNames) {
+      const value = dict[key] ?? '';
+      for (const name of personNames) {
+        if (zhCN[key].includes(name)) {
+          assert.ok(value.includes(name), `${code}: ${key} must keep person name ${name}`);
+        }
+      }
+    }
+  }
+});
 
 test('map labels follow tile field priority and remain switchable', () => {
   const expected: Record<Locale, string[]> = {

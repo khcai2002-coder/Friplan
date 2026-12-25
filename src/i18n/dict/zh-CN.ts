@@ -484,7 +484,7 @@ export default {
   'demo.lisbon.item.6.title': '贝伦塔与百年蛋挞',
   'demo.lisbon.item.6.desc': '沿着塔霍河走到世界遗产贝伦塔，再去 Pastéis de Belém 吃刚出炉的肉桂蛋挞。',
   'demo.lisbon.item.7.title': '巴西人百年咖啡馆',
-  'demo.lisbon.item.7.desc': '在诗人大卫雕像旁喝早安 Bica 咖啡配葡式蛋挞，开启老城漫步。',
+  'demo.lisbon.item.7.desc': '在诗人佩索阿雕像旁喝早安 Bica 咖啡配葡式蛋挞，开启老城漫步。',
   'demo.lisbon.item.8.title': '特茹河日落帆船（待确认）',
   'demo.lisbon.item.8.desc': '看当天风浪天气决定是否成行，2小时日落巡航包含欢迎起泡酒。',
   'demo.lisbon.poll.1.title': '辛特拉佩纳宫童话山城一日游',

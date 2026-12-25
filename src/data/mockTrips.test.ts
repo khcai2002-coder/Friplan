@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import zhCN from '../i18n/dict/zh-CN.ts';
-import { createTranslator, setActiveTranslator, type Dictionary, type Key } from '../i18n/translate.ts';
+import { LOCALES } from '../i18n/locales.ts';
+import { createTranslator, loadDictionary, setActiveTranslator, type Dictionary, type Key } from '../i18n/translate.ts';
 import type { Trip } from '../types/trip';
 import {
   DEMO_SEED_KEY,
@@ -48,7 +49,7 @@ const FROZEN_ZH = [
       ['lsb-4', '商业广场手信街', 'Praça do Comércio', '晚饭后沿着特茹河畔石阶散步吹海风，顺路逛百年沙丁鱼罐头店挑伴手礼。攻略 https://www.xiaohongshu.com/explore/lisbon-souvenir', '购物', '浩子'],
       ['lsb-5', '28路复古电车', 'Praça Martim Moniz 起点站', '9点前排队最稳，选右侧靠窗座位拍石板坡道转弯。避坑提醒见 https://www.xiaohongshu.com/explore/tram28-lisbon', '交通', '小林'],
       ['lsb-6', '贝伦塔与百年蛋挞', 'Torre de Belém, Lisboa', '沿着塔霍河走到世界遗产贝伦塔，再去 Pastéis de Belém 吃刚出炉的肉桂蛋挞。', '景点', '阿木'],
-      ['lsb-7', '巴西人百年咖啡馆', 'Café A Brasileira, Chiado', '在诗人大卫雕像旁喝早安 Bica 咖啡配葡式蛋挞，开启老城漫步。', '咖啡馆', '晓婷'],
+      ['lsb-7', '巴西人百年咖啡馆', 'Café A Brasileira, Chiado', '在诗人佩索阿雕像旁喝早安 Bica 咖啡配葡式蛋挞，开启老城漫步。', '咖啡馆', '晓婷'],
       ['lsb-8', '特茹河日落帆船（待确认）', 'Doca de Santo Amaro', '看当天风浪天气决定是否成行，2小时日落巡航包含欢迎起泡酒。', '活动', '浩子'],
     ],
     polls: [
@@ -728,4 +729,89 @@ test('commitDemoReseed re-checks storage right before writing so another tab edi
     locale: 'en',
     signature: stableHash(pendingSerialized),
   });
+});
+
+test('real translated dictionaries keep saved demo fields and person names intact across locales', async t => {
+  t.after(() => setActiveTranslator(createTranslator({})));
+  const personNames = ['小林', '晓婷', '阿木', '浩子', '思琪'] as const;
+  const zhTrips = buildInitialTrips();
+  const nonChineseLocales = new Set<string>(LOCALES.map(l => l.code).filter(code => code !== 'zh-CN' && code !== 'zh-Hant'));
+  const translatedLocales = LOCALES.map(l => l.code).filter(code => code !== 'zh-CN');
+
+  const checkNames = (zhText: string, translatedText: string, context: string) => {
+    for (const name of personNames) {
+      if (zhText.includes(name)) {
+        assert.ok(translatedText.includes(name), `${context} must keep person name ${name}`);
+      }
+    }
+  };
+
+  for (const code of translatedLocales) {
+    const dict = await loadDictionary(code);
+    setActiveTranslator(createTranslator(dict));
+    const trips = buildInitialTrips();
+
+    assert.equal(trips.length, zhTrips.length, code);
+    for (let i = 0; i < zhTrips.length; i++) {
+      const z = zhTrips[i];
+      const cur = trips[i];
+      assert.equal(cur.id, z.id, `${code}: trip id`);
+      assert.equal(cur.destination, z.destination, `${code}: destination`);
+      assert.equal(cur.coverImage, z.coverImage, `${code}: coverImage`);
+      assert.deepEqual(cur.members, z.members, `${code}: members`);
+      assert.deepEqual(cur.members.map(m => m.name), z.members.map(m => m.name), `${code}: member names`);
+      checkNames(z.title, cur.title, `${code}: ${z.id} title`);
+      if (nonChineseLocales.has(code)) {
+        assert.notEqual(cur.title, z.title, `${code}: ${z.id} title should be translated`);
+      }
+
+      assert.equal(cur.items.length, z.items.length, `${code}: items length`);
+      for (let j = 0; j < z.items.length; j++) {
+        const zi = z.items[j];
+        const ci = cur.items[j];
+        assert.equal(ci.id, zi.id, `${code}: item id`);
+        assert.equal(ci.createdBy, zi.createdBy, `${code}: createdBy`);
+        assert.equal(ci.category, zi.category, `${code}: category`);
+        assert.equal(ci.location, zi.location, `${code}: item location`);
+        checkNames(zi.title, ci.title, `${code}: ${zi.id} title`);
+        checkNames(zi.description, ci.description, `${code}: ${zi.id} description`);
+      }
+
+      assert.equal(
+        buildGoogleMapsDirectionsUrl(cur.items, cur.destination, false),
+        buildGoogleMapsDirectionsUrl(z.items, z.destination, false),
+        `${code}: maps directions url`,
+      );
+
+      assert.equal(cur.polls.length, z.polls.length, `${code}: polls length`);
+      for (let j = 0; j < z.polls.length; j++) {
+        const zp = z.polls[j];
+        const cp = cur.polls[j];
+        assert.equal(cp.id, zp.id, `${code}: poll id`);
+        assert.equal(cp.category, zp.category, `${code}: poll category`);
+        assert.equal(cp.location, zp.location, `${code}: poll location`);
+        assert.equal(cp.proposerId, zp.proposerId, `${code}: poll proposerId`);
+        assert.equal(cp.proposerName, zp.proposerName, `${code}: poll proposerName`);
+        checkNames(zp.title, cp.title, `${code}: ${zp.id} title`);
+        checkNames(zp.description, cp.description, `${code}: ${zp.id} description`);
+        assert.equal(cp.comments.length, zp.comments.length, `${code}: poll comments length`);
+        for (let k = 0; k < zp.comments.length; k++) {
+          assert.equal(cp.comments[k].id, zp.comments[k].id, `${code}: comment id`);
+          assert.equal(cp.comments[k].authorId, zp.comments[k].authorId, `${code}: comment authorId`);
+          assert.equal(cp.comments[k].authorName, zp.comments[k].authorName, `${code}: comment authorName`);
+          checkNames(zp.comments[k].content, cp.comments[k].content, `${code}: ${zp.comments[k].id} content`);
+        }
+      }
+
+      assert.equal(cur.memos.length, z.memos.length, `${code}: memos length`);
+      for (let j = 0; j < z.memos.length; j++) {
+        const zm = z.memos[j];
+        const cm = cur.memos[j];
+        assert.equal(cm.id, zm.id, `${code}: memo id`);
+        assert.equal(cm.ownerId, zm.ownerId, `${code}: memo ownerId`);
+        assert.equal(cm.assigneeId, zm.assigneeId, `${code}: memo assigneeId`);
+        checkNames(zm.text, cm.text, `${code}: ${zm.id} text`);
+      }
+    }
+  }
 });
