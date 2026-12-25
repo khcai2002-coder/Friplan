@@ -13,7 +13,6 @@ import { canDeleteFromTicket, historyOrder, pickDeskTrip, pickTripAfterHistory, 
 import React, { useEffect, useState } from 'react';
 import type {
   ItineraryItem,
-  LegacyPoll,
   Member,
   LocalPoll,
   PollChangeInput,
@@ -29,9 +28,9 @@ import {
 import {
   DEMO_SEED_KEY,
   formatDemoSeedMarker,
-  parseDemoSeedMarker,
+  resolveDemoReseed,
   serializeDemoTrips,
-  shouldReseedDemoTrips,
+  type SavedDemoTrip,
 } from './utils/demoSeed';
 import {
   applyPollVote,
@@ -66,7 +65,7 @@ import {
 
 const STORAGE_KEY = 'friplan_notebook_trips_v5';
 
-type SavedTrip = Omit<Trip, 'polls'> & { polls: (LegacyPoll | LocalPoll)[] };
+type SavedTrip = SavedDemoTrip;
 
 function normalizeTripData(trip: SavedTrip): Trip {
   const now = Date.now();
@@ -161,8 +160,6 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   const viewerId = uid ?? demoMe.id;
   const [boarding, setBoarding] = useState<BoardingMode>();
   const [storedTrips, setTrips] = useState<Trip[]>(initialDemo.trips);
-  const storedTripsRef = React.useRef(storedTrips);
-  React.useLayoutEffect(() => { storedTripsRef.current = storedTrips; }, [storedTrips]);
   const [pollClock, setPollClock] = useState(Date.now);
   const trips = React.useMemo(() => storedTrips.filter(t => ticketMember(t, viewerId)).map(trip => {
     const isHistory = trip.isHistory || isHistoryTrip(trip, new Date(pollClock));
@@ -265,16 +262,16 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
 
   useEffect(() => {
     if (isRealMode || !localeReady) return;
-    try {
-      const marker = parseDemoSeedMarker(window.localStorage.getItem(DEMO_SEED_KEY));
-      const savedSerialized = serializeDemoTrips(storedTripsRef.current);
-      if (!shouldReseedDemoTrips({ savedSerialized, marker, locale })) return;
-      const fresh = buildInitialTrips().map(normalizeTripData);
-      pendingSeed.current = { locale, trips: fresh };
-      setTrips(fresh);
-    } catch {
-      // Ignore storage errors in restricted environments
-    }
+    const reseeded = resolveDemoReseed({
+      readStorage: key => window.localStorage.getItem(key),
+      storageKey: STORAGE_KEY,
+      locale,
+      buildFreshTrips: buildInitialTrips,
+    });
+    if (!reseeded) return;
+    const fresh = reseeded.map(normalizeTripData);
+    pendingSeed.current = { locale, trips: fresh };
+    setTrips(fresh);
   }, [locale, localeReady, t]);
 
   const showToast = (msg: string) => {

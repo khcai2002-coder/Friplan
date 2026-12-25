@@ -1,7 +1,9 @@
 import { LOCALES, type Locale } from '../i18n/locales.ts';
-import type { Trip } from '../types/trip';
+import type { LegacyPoll, LocalPoll, Trip } from '../types/trip';
 
 export const DEMO_SEED_KEY = 'friplan_demo_seed_v1';
+
+export type SavedDemoTrip = Omit<Trip, 'polls'> & { polls: (LegacyPoll | LocalPoll)[] };
 
 export type DemoSeedMarker = {
   locale: Locale;
@@ -46,12 +48,85 @@ export function parseDemoSeedMarker(raw: string | null | undefined): DemoSeedMar
 }
 
 export function shouldReseedDemoTrips(input: {
-  savedSerialized: string;
+  savedSerialized: string | null | undefined;
   marker: DemoSeedMarker | null;
   locale: Locale;
 }): boolean {
   const { savedSerialized, marker, locale } = input;
-  if (!marker) return false;
+  if (!savedSerialized || !marker) return false;
   if (marker.locale === locale) return false;
   return stableHash(savedSerialized) === marker.signature;
+}
+
+function isSavedLocalPoll(poll: LegacyPoll | LocalPoll): poll is LocalPoll {
+  return (
+    'votes' in poll &&
+    typeof poll.votes === 'object' &&
+    poll.votes !== null &&
+    typeof poll.createdAt === 'number' &&
+    Number.isFinite(poll.createdAt) &&
+    typeof poll.memberCount === 'number' &&
+    Number.isFinite(poll.memberCount)
+  );
+}
+
+export function carryOverDemoPollState(
+  freshTrips: SavedDemoTrip[],
+  savedTrips: SavedDemoTrip[],
+): SavedDemoTrip[] {
+  const savedByTripId = new Map(savedTrips.map(trip => [trip.id, trip]));
+  return freshTrips.map(freshTrip => {
+    const savedTrip = savedByTripId.get(freshTrip.id);
+    if (!savedTrip || !Array.isArray(savedTrip.polls)) return freshTrip;
+    const savedPollsById = new Map(savedTrip.polls.map(poll => [poll.id, poll]));
+    return {
+      ...freshTrip,
+      polls: freshTrip.polls.map(freshPoll => {
+        const savedPoll = savedPollsById.get(freshPoll.id);
+        if (!savedPoll || !isSavedLocalPoll(savedPoll)) return freshPoll;
+        const { status, remainingHours, remainingMinutes, yesVoterIds, noVoterIds, ...freshBase } =
+          freshPoll as LegacyPoll & Partial<LocalPoll>;
+        void status; void remainingHours; void remainingMinutes; void yesVoterIds; void noVoterIds;
+        const merged: LocalPoll = {
+          ...freshBase,
+          createdAt: savedPoll.createdAt,
+          memberCount: savedPoll.memberCount,
+          votes: savedPoll.votes,
+          ...(savedPoll.changes !== undefined ? { changes: savedPoll.changes } : {}),
+          ...(savedPoll.changesPending !== undefined ? { changesPending: savedPoll.changesPending } : {}),
+          ...(savedPoll.votesPending !== undefined ? { votesPending: savedPoll.votesPending } : {}),
+          ...(savedPoll.revivedFrom !== undefined ? { revivedFrom: savedPoll.revivedFrom } : {}),
+        };
+        return merged;
+      }),
+    };
+  });
+}
+
+export function resolveDemoReseed(input: {
+  readStorage: (key: string) => string | null;
+  storageKey: string;
+  markerKey?: string;
+  locale: Locale;
+  buildFreshTrips: () => SavedDemoTrip[];
+}): SavedDemoTrip[] | null {
+  const { readStorage, storageKey, markerKey = DEMO_SEED_KEY, locale, buildFreshTrips } = input;
+  let rawSaved: string | null;
+  let rawMarker: string | null;
+  try {
+    rawSaved = readStorage(storageKey);
+    rawMarker = readStorage(markerKey);
+  } catch {
+    return null;
+  }
+  const marker = parseDemoSeedMarker(rawMarker);
+  if (!shouldReseedDemoTrips({ savedSerialized: rawSaved, marker, locale })) return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawSaved!);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parsed)) return null;
+  return carryOverDemoPollState(buildFreshTrips(), parsed as SavedDemoTrip[]);
 }

@@ -4,13 +4,18 @@ import zhCN from '../i18n/dict/zh-CN.ts';
 import { createTranslator, setActiveTranslator, type Dictionary, type Key } from '../i18n/translate.ts';
 import type { Trip } from '../types/trip';
 import {
+  DEMO_SEED_KEY,
+  carryOverDemoPollState,
   formatDemoSeedMarker,
   parseDemoSeedMarker,
+  resolveDemoReseed,
   serializeDemoTrips,
   shouldReseedDemoTrips,
   stableHash,
+  type SavedDemoTrip,
 } from '../utils/demoSeed.ts';
 import { restorePoll } from '../utils/polls.ts';
+import { buildGoogleMapsDirectionsUrl } from '../utils/tripRules.ts';
 import { buildInitialTrips } from './mockTrips.ts';
 
 // Frozen snapshot of the original zh-CN demo trip text before moving to the dictionary.
@@ -133,7 +138,8 @@ function projectTrip(trip: ReturnType<typeof buildInitialTrips>[number]) {
 
 test('zh-CN demo seed matches the previous constant byte-for-byte', () => {
   const demoKeys = (Object.keys(zhCN) as Key[]).filter(k => k.startsWith('demo.'));
-  assert.equal(demoKeys.length, 88);
+  assert.equal(demoKeys.length, 82);
+  assert.equal(demoKeys.some(k => k.endsWith('.location')), false);
   for (const key of demoKeys) assert.ok(zhCN[key].length > 0, key);
 
   const trips = buildInitialTrips();
@@ -185,14 +191,20 @@ test('fake translated dictionary translates readable text while keeping keys, na
       assert.equal(ei.lng, zi.lng);
       assert.ok(ei.title.startsWith('EN:demo.'));
       assert.ok(ei.description.startsWith('EN:demo.'));
-      if (/[\u4e00-\u9fff]/.test(zi.location)) assert.ok(ei.location.startsWith('EN:demo.'));
-      else assert.equal(ei.location, zi.location);
+      // Item location feeds Google Maps search/routing in demo mode and must never be translated.
+      assert.equal(ei.location, zi.location);
     }
+
+    assert.equal(
+      buildGoogleMapsDirectionsUrl(e.items, e.destination, false),
+      buildGoogleMapsDirectionsUrl(z.items, z.destination, false),
+    );
 
     for (let j = 0; j < z.polls.length; j++) {
       const zp = z.polls[j];
       const ep = e.polls[j];
       assert.equal(ep.id, zp.id);
+      assert.equal(ep.location, zp.location);
       assert.equal(ep.category, zp.category);
       assert.equal(ep.proposerId, zp.proposerId);
       assert.equal(ep.proposerName, zp.proposerName);
@@ -295,4 +307,188 @@ test('demo re-seed decision: untouched reseeds, edited/missing-marker keep, same
     shouldReseedDemoTrips({ savedSerialized: serializeDemoTrips(reloaded), marker, locale: 'en' }),
     true,
   );
+});
+
+test('resolveDemoReseed reads current localStorage fresh so a stale tab cannot overwrite another tab or unreadable storage', t => {
+  t.after(() => setActiveTranslator(createTranslator({})));
+  const STORAGE_KEY = 'friplan_notebook_trips_v5';
+  const t0 = 1_700_000_000_000;
+  const seeded: Trip[] = buildInitialTrips().map(trip => ({
+    ...trip,
+    polls: trip.polls.map(poll => restorePoll(poll, trip.members.length, t0)),
+  }));
+  const initialSerialized = serializeDemoTrips(seeded);
+  const initialMarker = formatDemoSeedMarker('zh-CN', initialSerialized);
+
+  const fakeDict: Dictionary = {};
+  for (const key of Object.keys(zhCN) as Key[]) {
+    if (key.startsWith('demo.')) fakeDict[key] = `EN:${key}`;
+  }
+  setActiveTranslator(createTranslator(fakeDict));
+
+  // Another tab edited a stop, cast a vote, or added a comment in localStorage while this tab still holds the untouched seed.
+  const editedByOtherTab = seeded.map((trip, i) => i === 0
+    ? {
+        ...trip,
+        polls: trip.polls.map((p, j) => j === 0
+          ? { ...p, votes: { ...p.votes, 'm-xiaolin': { choice: 'yes' as const, votedAt: t0 + 1000 } } }
+          : p),
+      }
+    : trip);
+  const storage = new Map<string, string>([
+    [STORAGE_KEY, serializeDemoTrips(editedByOtherTab)],
+    [DEMO_SEED_KEY, initialMarker],
+  ]);
+  assert.equal(
+    resolveDemoReseed({
+      readStorage: key => storage.get(key) ?? null,
+      storageKey: STORAGE_KEY,
+      locale: 'en',
+      buildFreshTrips: buildInitialTrips,
+    }),
+    null,
+  );
+
+  // Unreadable localStorage -> do nothing.
+  assert.equal(
+    resolveDemoReseed({
+      readStorage: () => { throw new Error('SecurityError'); },
+      storageKey: STORAGE_KEY,
+      locale: 'en',
+      buildFreshTrips: buildInitialTrips,
+    }),
+    null,
+  );
+
+  // Missing saved data -> do nothing.
+  storage.delete(STORAGE_KEY);
+  assert.equal(
+    resolveDemoReseed({
+      readStorage: key => storage.get(key) ?? null,
+      storageKey: STORAGE_KEY,
+      locale: 'en',
+      buildFreshTrips: buildInitialTrips,
+    }),
+    null,
+  );
+
+  // Malformed JSON or non-array saved value (even if hash matches marker) -> do nothing.
+  for (const bad of ['{not json', JSON.stringify({ not: 'an array' })]) {
+    storage.set(STORAGE_KEY, bad);
+    storage.set(DEMO_SEED_KEY, formatDemoSeedMarker('zh-CN', bad));
+    assert.equal(
+      resolveDemoReseed({
+        readStorage: key => storage.get(key) ?? null,
+        storageKey: STORAGE_KEY,
+        locale: 'en',
+        buildFreshTrips: buildInitialTrips,
+      }),
+      null,
+    );
+  }
+
+  // Current localStorage still matches marker -> reseeds in new language.
+  storage.set(STORAGE_KEY, initialSerialized);
+  storage.set(DEMO_SEED_KEY, initialMarker);
+  const reseeded = resolveDemoReseed({
+    readStorage: key => storage.get(key) ?? null,
+    storageKey: STORAGE_KEY,
+    locale: 'en',
+    buildFreshTrips: buildInitialTrips,
+  });
+  assert.ok(reseeded);
+  assert.ok(reseeded[0].title.startsWith('EN:demo.'));
+});
+
+test('re-seeding carries over poll timestamps and state so deadlines never reset and expired polls stay expired', t => {
+  t.after(() => setActiveTranslator(createTranslator({})));
+  const STORAGE_KEY = 'friplan_notebook_trips_v5';
+  const HOUR = 60 * 60 * 1000;
+  const t0 = 1_700_000_000_000;
+  const t1 = t0 + 20 * HOUR; // Past poll-belem-tart (16h42m) and poll-kyo-night (8h30m); poll-roca-sunset has 1h15m left.
+
+  const initialSeeded: Trip[] = buildInitialTrips().map(trip => ({
+    ...trip,
+    polls: trip.polls.map(poll => restorePoll(poll, trip.members.length, t0)),
+  }));
+  const initialSerialized = serializeDemoTrips(initialSeeded);
+  const initialMarker = formatDemoSeedMarker('zh-CN', initialSerialized);
+  const storage = new Map<string, string>([
+    [STORAGE_KEY, initialSerialized],
+    [DEMO_SEED_KEY, initialMarker],
+  ]);
+
+  const fakeDict: Dictionary = {};
+  for (const key of Object.keys(zhCN) as Key[]) {
+    if (key.startsWith('demo.')) fakeDict[key] = `EN:${key}`;
+  }
+  setActiveTranslator(createTranslator(fakeDict));
+
+  const reseededRaw = resolveDemoReseed({
+    readStorage: key => storage.get(key) ?? null,
+    storageKey: STORAGE_KEY,
+    locale: 'en',
+    buildFreshTrips: buildInitialTrips,
+  });
+  assert.ok(reseededRaw);
+
+  const reseeded: Trip[] = reseededRaw.map(trip => ({
+    ...trip,
+    polls: trip.polls.map(poll => restorePoll(poll, trip.members.length, t1)),
+  }));
+
+  // Every poll keeps exact original createdAt, memberCount, and votes while switching readable text.
+  for (let i = 0; i < initialSeeded.length; i++) {
+    for (let j = 0; j < initialSeeded[i].polls.length; j++) {
+      const before = initialSeeded[i].polls[j];
+      const after = reseeded[i].polls[j];
+      assert.equal(after.id, before.id);
+      assert.equal(after.createdAt, before.createdAt);
+      assert.equal(after.memberCount, before.memberCount);
+      assert.deepEqual(after.votes, before.votes);
+      assert.equal(after.location, before.location);
+      assert.ok(after.title.startsWith('EN:demo.'));
+      assert.ok(after.description.startsWith('EN:demo.'));
+    }
+  }
+
+  // Expired polls must NOT reopen on re-seed.
+  const belem = reseeded[0].polls.find(p => p.id === 'poll-belem-tart')!;
+  assert.equal(belem.status, 'expired');
+  assert.equal(belem.remainingHours, 0);
+  assert.equal(belem.remainingMinutes, 0);
+
+  const kyoNight = reseeded[1].polls.find(p => p.id === 'poll-kyo-night')!;
+  assert.equal(kyoNight.status, 'expired');
+  assert.equal(kyoNight.remainingHours, 0);
+  assert.equal(kyoNight.remainingMinutes, 0);
+
+  // Active poll keeps its remaining 1h15m from the original deadline (not reset to 21h15m).
+  const roca = reseeded[0].polls.find(p => p.id === 'poll-roca-sunset')!;
+  assert.equal(roca.status, 'active');
+  assert.equal(roca.remainingHours, 1);
+  assert.equal(roca.remainingMinutes, 15);
+
+  // Adopted polls stay adopted.
+  const ramiro = reseeded[0].polls.find(p => p.id === 'poll-ramiro-adopted')!;
+  assert.equal(ramiro.status, 'adopted');
+  const pngDone = reseeded[2].polls.find(p => p.id === 'poll-png-done')!;
+  assert.equal(pngDone.status, 'adopted');
+
+  // Optional non-text poll state fields (changes, pending flags, revivedFrom) are preserved too.
+  const savedWithExtras = JSON.parse(initialSerialized) as SavedDemoTrip[];
+  const targetSavedPoll = savedWithExtras[0].polls[0];
+  assert.ok('votes' in targetSavedPoll);
+  targetSavedPoll.changes = [{ id: 'ch-1', kind: 'cancel', byUid: 'm-xiaoting', byName: '晓婷', createdAt: t0 + 5000 }];
+  targetSavedPoll.changesPending = true;
+  targetSavedPoll.votesPending = false;
+  targetSavedPoll.revivedFrom = 'poll-old';
+
+  const carried = carryOverDemoPollState(buildInitialTrips(), savedWithExtras);
+  const carriedPoll = carried[0].polls[0];
+  assert.ok('votes' in carriedPoll);
+  assert.deepEqual(carriedPoll.changes, targetSavedPoll.changes);
+  assert.equal(carriedPoll.changesPending, true);
+  assert.equal(carriedPoll.votesPending, false);
+  assert.equal(carriedPoll.revivedFrom, 'poll-old');
 });
