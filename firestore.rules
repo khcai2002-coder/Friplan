@@ -429,9 +429,12 @@ service cloud.firestore {
           && request.resource.data.avatarBg is string && request.resource.data.removedAt == request.time
           && request.resource.data.by == request.auth.uid;
         allow delete: if organizerDeleting(tripId)
-          || (signedIn() && uid == request.auth.uid && activeTrip(tripData(tripId))
+          || (signedIn() && uid == request.auth.uid && resource.data.by == request.auth.uid
+            && activeTrip(tripData(tripId))
             && !exists(/databases/$(database)/documents/trips/$(tripId)/members/$(uid))
-            && existsAfter(/databases/$(database)/documents/trips/$(tripId)/members/$(uid)));
+            && existsAfter(/databases/$(database)/documents/trips/$(tripId)/members/$(uid)))
+          || (signedIn() && tripData(tripId).organizerUid == request.auth.uid && uid != request.auth.uid
+            && activeTrip(tripData(tripId)));
       }
     }
 
