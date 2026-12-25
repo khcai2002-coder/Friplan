@@ -2,6 +2,7 @@ import React from 'react';
 import { ArrowLeft, Calendar, MapPin, ShieldCheck } from 'lucide-react';
 import type { PublicShare } from '../utils/publicShare';
 import { categoryLabel } from '../utils/categories';
+import { destinationLabel } from '../utils/destinationLabel';
 import { useT } from '../i18n';
 import {
   DoodleCompass,
@@ -77,7 +78,7 @@ export function PureSharePreview({ data, onBack }: PureSharePreviewProps) {
             <h1 className="font-serif text-2xl sm:text-3xl font-bold text-[#3B2E2A] leading-tight [text-wrap:balance]">
               {data.title}
             </h1>
-            <p className="text-sm text-[#6E5D57]">{data.destination}</p>
+            <p className="text-sm text-[#6E5D57]">{destinationLabel(data.destination)}</p>
             <p className="text-xs text-[#6E5D57] inline-flex items-center gap-1.5 font-mono tabular-nums">
               <Calendar className="w-3.5 h-3.5 text-[#D98A3C]" />
               {t('share.dateRange', { start: data.startDate, end: data.endDate, days: data.daysCount })}

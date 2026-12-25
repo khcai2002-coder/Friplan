@@ -1,11 +1,13 @@
 import { getLocale } from '../i18n/locales.ts';
-import { tr } from '../i18n/translate.ts';
+import { tr, type Translator } from '../i18n/translate.ts';
+import type { Destination } from '../data/destinations.ts';
 import type { Member, Trip, UserRole } from '../types/trip';
 import { shelfGroups } from './shelf.ts';
 import {
   calculateTripDaysInclusive, canDeleteTrip, canLeaveTrip, canRemoveMember, editable, isHistoryTrip,
 } from './tripRules.ts';
-import { formatBoardingPassDate, getTicketCountryMeta } from './tripTicketMeta.ts';
+import { formatBoardingPassDate, getTicketCountryMeta, splitDestination } from './tripTicketMeta.ts';
+import { cityLabel, countryLabel } from './destinationLabel.ts';
 
 export const dayCountOf = calculateTripDaysInclusive;
 
@@ -25,17 +27,19 @@ export function ticketMember(trip: Trip, memberId: string) {
 
 export function ticketModel(trip: Trip, memberId: string) {
   const { country, city } = getTicketCountryMeta(trip.destination);
+  const displayCountry = countryLabel(country);
+  const displayCity = cityLabel(city);
   const organizer = trip.members.find(m => m.role === 'organizer');
   const others = trip.members.filter(m => m !== organizer)
     .sort((a, b) => (a.joinedAt ?? Number.MAX_SAFE_INTEGER) - (b.joinedAt ?? Number.MAX_SAFE_INTEGER));
   const avatars = organizer ? [organizer, ...others.slice(0, 3)] : others.slice(0, 4);
   const isHistory = finished(trip);
   return {
-    country, city,
+    country: displayCountry, city: displayCity,
     dateStart: formatBoardingPassDate(trip.startDate).monthDay.replace('/', '.'),
     dateEnd: formatBoardingPassDate(trip.endDate).monthDay.replace('/', '.'),
     days: dayCountOf(trip.startDate, trip.endDate),
-    title: trip.title.trim() || tr('ticket.defaultTitle', { place: city || country }),
+    title: trip.title.trim() || tr('ticket.defaultTitle', { place: displayCity || displayCountry }),
     avatars, more: trip.members.length - avatars.length, organizer,
     isOrganizer: ticketMember(trip, memberId)?.role === 'organizer', isHistory, done: isHistory,
   };
@@ -113,6 +117,15 @@ export function datesShrinkImpact(trip: Trip, newStart: string, newEnd: string) 
   return { newDays, moved };
 }
 
+export function resolveSavedTripTitle(
+  title: string,
+  destination: Pick<Destination, 'country' | 'city'>,
+  translate: Translator = tr,
+): string {
+  return title.replace(/\s+/g, ' ').trim()
+    || translate('ticket.defaultTitle', { place: destination.city.trim() || destination.country });
+}
+
 export type PastCompanion = Pick<Member, 'id' | 'name' | 'avatarBg'> & {
   key: string; viaTripId: string; tripLabels: string[];
 };
@@ -121,22 +134,28 @@ export function pastCompanions(allTrips: Trip[], current: Pick<Trip, 'id' | 'mem
   const myKey = companionKey(me);
   const excluded = new Set([me, ...current.members, ...current.departed].map(companionKey));
   const shared = allTrips.filter(t => !t.deleting && t.id !== current.id && t.members.some(m => companionKey(m) === myKey));
-  const people = new Map<string, PastCompanion>();
+  const people = new Map<string, { person: PastCompanion; places: Set<string> }>();
   for (const trip of shared.sort(newestReturn)) {
+    const raw = splitDestination(trip.destination);
+    const placeKey = raw.city || raw.country;
     const { city, country } = getTicketCountryMeta(trip.destination);
-    const label = city || country;
+    const label = city ? cityLabel(city) : countryLabel(country);
     for (const member of trip.members) {
       const key = companionKey(member);
       if (excluded.has(key)) continue;
-      const person = people.get(key);
-      if (!person) {
+      const entry = people.get(key);
+      if (!entry) {
         people.set(key, {
-          key, id: member.id, viaTripId: trip.id, name: member.name, avatarBg: member.avatarBg, tripLabels: [label],
+          person: {
+            key, id: member.id, viaTripId: trip.id, name: member.name, avatarBg: member.avatarBg, tripLabels: [label],
+          },
+          places: new Set([placeKey]),
         });
-      } else if (person.tripLabels.length < 2 && !person.tripLabels.includes(label)) {
-        person.tripLabels.push(label);
+      } else if (entry.person.tripLabels.length < 2 && !entry.places.has(placeKey)) {
+        entry.places.add(placeKey);
+        entry.person.tripLabels.push(label);
       }
     }
   }
-  return [...people.values()];
+  return [...people.values()].map(entry => entry.person);
 }

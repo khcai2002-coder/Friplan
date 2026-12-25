@@ -1,17 +1,19 @@
 import { useId, useRef, useState } from 'react';
 import {
-  COUNTRY_PRESETS, destinationNames, filterDestinations, getCities, matchDestination,
+  COUNTRY_PRESETS, destinationNames, getCities, matchDestination,
   type Destination, type DestinationOption,
 } from '../data/destinations';
 import { useT } from '../i18n';
+import { cityLabel, countryLabel, destinationBoxModel } from '../utils/destinationLabel';
 
-function DestinationBox({ label, value, options, required, disabled, onChange }: {
+function DestinationBox({ label, value, options, required, disabled, onChange, format }: {
   label: string;
   value: string;
   options: DestinationOption[];
   required?: boolean;
   disabled?: boolean;
   onChange: (value: string) => void;
+  format: (value: string) => string;
 }) {
   const { t } = useT();
   const id = useId();
@@ -19,7 +21,8 @@ function DestinationBox({ label, value, options, required, disabled, onChange }:
   const [query, setQuery] = useState<string>();
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
-  const results = filterDestinations(options, query ?? '');
+  const { inputValue, rows } = destinationBoxModel(value, query, options, format);
+  const results = rows.map(row => row.option);
 
   function close() {
     setOpen(false);
@@ -40,7 +43,7 @@ function DestinationBox({ label, value, options, required, disabled, onChange }:
       <input id={id} ref={input} role="combobox" autoComplete="off" aria-autocomplete="list"
         aria-expanded={open} aria-controls={open ? id + '-options' : undefined}
         aria-activedescendant={active >= 0 ? id + '-' + active : undefined}
-        required={required} disabled={disabled} maxLength={12} value={query ?? value}
+        required={required} disabled={disabled} maxLength={12} value={inputValue}
         placeholder={t(required ? 'destination.searchCountry' : 'destination.enterCity')}
         className="block mt-1 w-full min-h-11 rounded-xl border border-[#D8C4A4] bg-[#FCF8EE] px-2.5 text-sm text-[#3E2F25] focus:border-[#B85E47] disabled:opacity-60"
         onFocus={e => { e.target.select(); setOpen(true); }}
@@ -86,18 +89,15 @@ function DestinationBox({ label, value, options, required, disabled, onChange }:
         <div id={id + '-options'} role="listbox" aria-label={label}
           className="absolute inset-x-0 top-full z-10 mt-1 max-h-[min(220px,35dvh)] overflow-y-auto overscroll-contain rounded-xl border border-[#D8C4A4] bg-[#fffaf0] shadow-lg"
           onMouseDown={e => e.preventDefault()}>
-          {results.map((option, i) => {
-            const [name, english] = destinationNames(option);
-            return (
-              <div key={name} id={id + '-' + i} role="option" aria-selected={name === value}
-                className={`flex min-h-11 items-center justify-between gap-2 px-3 cursor-pointer hover:bg-[#F5E6D1] ${i === active ? 'bg-[#F5E6D1]' : ''}`}
-                onClick={() => pick(option)}>
-                <span className="text-sm">{name}</span>
-                <span className="text-right text-[#705C4E]">{english}</span>
-              </div>
-            );
-          })}
-          {!results.length && <div className="p-3">{t(required ? 'destination.countryNotFound' : 'destination.keepCustomPlace')}</div>}
+          {rows.map(({ option, name, label: optionLabel, english, selected }, i) => (
+            <div key={name} id={id + '-' + i} role="option" aria-selected={selected}
+              className={`flex min-h-11 items-center justify-between gap-2 px-3 cursor-pointer hover:bg-[#F5E6D1] ${i === active ? 'bg-[#F5E6D1]' : ''}`}
+              onClick={() => pick(option)}>
+              <span className="text-sm">{optionLabel}</span>
+              <span className="text-right text-[#705C4E]">{english}</span>
+            </div>
+          ))}
+          {!rows.length && <div className="p-3">{t(required ? 'destination.countryNotFound' : 'destination.keepCustomPlace')}</div>}
         </div>
       )}
     </div>
@@ -114,8 +114,10 @@ export function DestinationFields({ value, onChange, disabled }: {
   return (
     <>
       <DestinationBox label={t('destination.country')} disabled={disabled} required value={country} options={COUNTRY_PRESETS}
+        format={countryLabel}
         onChange={next => onChange({ country: next, city: next === country ? city : '' })} />
       <DestinationBox label={t('destination.city')} disabled={disabled || !country} value={city} options={getCities(country)}
+        format={cityLabel}
         onChange={next => onChange({ country, city: next })} />
     </>
   );

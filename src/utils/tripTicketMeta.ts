@@ -1,4 +1,5 @@
 import { COUNTRY_PRESETS, DESTINATION_PRESETS, type Destination } from '../data/destinations.ts';
+import { tr } from '../i18n/translate.ts';
 
 export interface TicketCountryMeta {
   country: string;
@@ -167,7 +168,9 @@ const COUNTRY_WISH_RULES: CountryWishRule[] = [
   },
 ];
 
-const WEEKDAY_CN = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'] as const;
+const WEEKDAY_KEYS = [
+  'weekday.sun', 'weekday.mon', 'weekday.tue', 'weekday.wed', 'weekday.thu', 'weekday.fri', 'weekday.sat',
+] as const;
 
 const CITY_AIRPORT_RULES: Array<{
   keywords: string[];
@@ -225,7 +228,7 @@ export function getTicketCountryMeta(destination: string): TicketCountryMeta {
   const { country, city } = splitDestination(destination);
   const region = COUNTRY_PRESETS.find(p => p.country === country);
   const matched = COUNTRY_WISH_RULES.find(r => r.country === country)
-    ?? (region && { ...region, wishSignature: '旅途愉快', isLatinScript: false });
+    ?? (region && { ...region, wishSignature: tr('ticket.fallbackWish'), isLatinScript: false });
   const lower = (city || country).toLowerCase();
   const matchedCity = CITY_AIRPORT_RULES.find((rule) =>
     rule.keywords.some((kw) => lower.includes(kw.toLowerCase()))
@@ -244,7 +247,7 @@ export function getTicketCountryMeta(destination: string): TicketCountryMeta {
     };
   }
 
-  const fallbackCountry = country || '旅程';
+  const fallbackCountry = country || tr('ticket.fallbackCountry');
   return {
     country: fallbackCountry,
     countryEn: 'JOURNEY',
@@ -252,7 +255,7 @@ export function getTicketCountryMeta(destination: string): TicketCountryMeta {
     city,
     cityEn: matchedCity?.cityEn ?? (city || fallbackCountry).toUpperCase(),
     airportCode: matchedCity?.airportCode ?? 'FRP',
-    wishSignature: '旅途愉快',
+    wishSignature: tr('ticket.fallbackWish'),
     isLatinScript: false,
   };
 }
@@ -283,7 +286,8 @@ export function formatBoardingPassDate(isoDate: string): BoardingPassDateParts {
   const month = Number(match[2]);
   const day = Number(match[3]);
   const utcDate = new Date(Date.UTC(year, month - 1, day));
-  const weekday = WEEKDAY_CN[utcDate.getUTCDay()] ?? '';
+  const weekdayKey = WEEKDAY_KEYS[utcDate.getUTCDay()];
+  const weekday = weekdayKey ? tr(weekdayKey) : '';
   return {
     monthDay: `${match[2]}/${match[3]}`,
     weekdayYear: `${weekday} · ${match[1]}`,
