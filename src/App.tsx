@@ -394,9 +394,9 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     if (!data || !openTripId || !uid) return;
     const replaceCosts = (costs: Trip['costs']) => setTrips(previous =>
       previous.map(trip => trip.id === openTripId ? { ...trip, costs } : trip));
-    const stop = data.subscribeCosts(openTripId, costs => {
+    const stop = data.subscribeCosts(openTripId, (costs, serverConfirmed) => {
       replaceCosts(costs);
-      setCostsSyncedId(openTripId);
+      if (serverConfirmed) setCostsSyncedId(openTripId);
     }, code => {
       replaceCosts([]);
       setCostsSyncedId('');
