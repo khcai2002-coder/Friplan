@@ -432,6 +432,19 @@
   text-align: left;
 }
 .tk-row em { margin-left: auto; font-style: normal; color: var(--soft); font-size: 14px; text-align: right; }
+.tk-removed { margin-top: 14px; }
+.tk-form .tk-removed {
+  grid-column: 1 / -1;
+  margin-top: 0;
+  padding: 10px 14px 18px 16px;
+  border-top: 1px solid var(--line);
+}
+@media (min-width: 720px) {
+  .tk-form .tk-removed { padding: 12px 22px 24px 26px; }
+}
+.tk-removed h3 { font: 700 14px/1.4 var(--font-sans); color: var(--soft); margin: 0 0 4px; }
+.tk-row-name { overflow-wrap: anywhere; }
+.tk-row .tk-row-btn { flex: none; margin-left: auto; font-size: 14px; padding: 0 12px; }
 .tk-check {
   margin-left: auto;
   width: 26px;

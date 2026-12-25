@@ -1,9 +1,9 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useT } from '../../../i18n';
 
-export function TicketDialog({ title, children, cancel, confirm, danger, disabled, onClose, onConfirm }: {
+export function TicketDialog({ title, children, cancel, confirm, danger, disabled, toast, onClose, onConfirm }: {
   title: string; children: ReactNode; cancel?: string; confirm?: string; danger?: boolean;
-  disabled?: boolean; onClose: () => void; onConfirm?: () => void;
+  disabled?: boolean; toast?: string | null; onClose: () => void; onConfirm?: () => void;
 }) {
   const { t } = useT();
   const id = useId();
@@ -29,5 +29,6 @@ export function TicketDialog({ title, children, cancel, confirm, danger, disable
       {confirm && <button type="button" className={'tk-btn ' + (danger ? 'tk-red' : 'tk-primary')}
         disabled={disabled} onClick={() => { onClose(); onConfirm?.(); }}>{confirm}</button>}
     </div>
+    {toast && <div role="status" className="tk-toast">{toast}</div>}
   </dialog>;
 }

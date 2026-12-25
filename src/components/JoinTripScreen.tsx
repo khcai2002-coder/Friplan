@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { User } from 'firebase/auth';
-import { getInvite, joinTrip, type Invite } from '../firebase/trips';
+import { getInvite, joinTrip, RemovedFromTripError, type Invite } from '../firebase/trips';
 import { useT } from '../i18n';
 import type { Trip } from '../types/trip';
 import { DoodleSuitcase, StickerButton } from './NotebookDecor';
@@ -19,6 +19,7 @@ export function JoinTripScreen({ token, user, trips, onClose }: JoinTripScreenPr
   const [joining, setJoining] = useState(false);
   const [joinedId, setJoinedId] = useState<string>();
   const [error, setError] = useState('');
+  const [removedByOrganizer, setRemovedByOrganizer] = useState(false);
   const name = draft ?? user.displayName?.trim().slice(0, 20) ?? '';
 
   useEffect(() => {
@@ -40,15 +41,19 @@ export function JoinTripScreen({ token, user, trips, onClose }: JoinTripScreenPr
   }, [existing, joinedId, onClose]);
 
   async function join() {
-    if (!token || !invite || !name.trim() || joining) return;
+    if (!token || !invite || !name.trim() || joining || removedByOrganizer) return;
     setJoining(true);
     setError('');
     try {
       const id = await joinTrip(user, token, name.trim());
       if (id) setJoinedId(id);
       else setInvite(null);
-    } catch {
-      setError(t('join.joinFailed'));
+    } catch (failure) {
+      if (failure instanceof RemovedFromTripError) {
+        setRemovedByOrganizer(true);
+      } else {
+        setError(t('join.joinFailed'));
+      }
     } finally {
       setJoining(false);
     }
@@ -62,7 +67,7 @@ export function JoinTripScreen({ token, user, trips, onClose }: JoinTripScreenPr
         </h1>
         {invite === undefined && !error && <p role="status">{t('join.loading')}</p>}
         {invite === null && <p role="alert">{t('join.invalidInvite')}</p>}
-        {invite && !existing && (
+        {invite && !existing && !removedByOrganizer && (
           <form className="space-y-4" onSubmit={event => {
             event.preventDefault();
             void join();
@@ -80,7 +85,8 @@ export function JoinTripScreen({ token, user, trips, onClose }: JoinTripScreenPr
             </StickerButton>
           </form>
         )}
-        {error && <p role="alert" className="text-red-800">{error}</p>}
+        {removedByOrganizer && <p role="alert" className="text-red-800">{t('join.removedByOrganizer')}</p>}
+        {!removedByOrganizer && error && <p role="alert" className="text-red-800">{error}</p>}
         <button type="button" className="w-full min-h-11 underline" disabled={joining}
           onClick={() => onClose()}>{t('join.backToDesk')}</button>
       </section>

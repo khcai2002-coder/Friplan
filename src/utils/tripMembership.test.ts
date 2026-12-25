@@ -91,3 +91,21 @@ test('only confirmed departures transfer public content management, preserving a
   assert.equal(canManageItem(rejoined, item, 'a'), false);
   assert.equal(canManageItem(rejoined, item, 'd'), true);
 });
+
+test('departedMembers copies string by as removedBy and omits it when absent or invalid', () => {
+  const removed = [
+    { id: 'u1', data: () => ({ displayName: 'Left', avatarBg: '#111', by: 'u1' }) },
+    { id: 'u2', data: () => ({ displayName: 'Kicked', avatarBg: '#222', by: 'a' }) },
+    { id: 'u3', data: () => ({ displayName: 'Legacy', avatarBg: '#333' }) },
+    { id: 'u4', data: () => ({ displayName: 'BadBy', avatarBg: '#444', by: 123 }) },
+    { id: 'u5', data: () => ({ displayName: 'EmptyBy', avatarBg: '#555', by: '' }) },
+  ];
+  const withRemoved = docToTrip({ id: 't', data: () => fields }, docs, '', now, removed);
+  assert.deepEqual(withRemoved.departed, [
+    { id: 'u1', name: 'Left', avatarBg: '#111', removedBy: 'u1' },
+    { id: 'u2', name: 'Kicked', avatarBg: '#222', removedBy: 'a' },
+    { id: 'u3', name: 'Legacy', avatarBg: '#333' },
+    { id: 'u4', name: 'BadBy', avatarBg: '#444' },
+    { id: 'u5', name: 'EmptyBy', avatarBg: '#555' },
+  ]);
+});

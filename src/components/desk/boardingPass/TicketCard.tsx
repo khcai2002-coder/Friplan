@@ -1,9 +1,12 @@
-import { useLayoutEffect, useRef, type CSSProperties } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Ellipsis, Pencil, Trash2 } from 'lucide-react';
 import { useT } from '../../../i18n';
 import { ticketImages } from '../../../assets/ticketImages';
+import { isRealMode } from '../../../firebase/config';
 import type { Member, Trip } from '../../../types/trip';
-import { canAddCompanion, canDeleteFromTicket, ticketMember, ticketModel } from '../../../utils/ticket';
+import {
+  canAddCompanion, canDeleteFromTicket, canEditTicketMeta, organizerRemovedMembers, ticketMember, ticketModel,
+} from '../../../utils/ticket';
 import { ticketFit, type ticketSize } from '../../../utils/ticketLayout';
 import { generateBarcodeBars } from '../../../utils/tripTicketMeta';
 import './ticket.css';
@@ -23,6 +26,47 @@ export function TicketAvatar({ person }: { person: Pick<Member, 'avatarBg' | 'na
   return <span className="tk-av" style={{ backgroundColor: person.avatarBg }} aria-hidden>
     {Array.from(person.name).at(-1)}
   </span>;
+}
+
+export function RemovedPeopleSection({ trip, role, disabled, onAllowRejoin, onToast }: {
+  trip: Trip;
+  role: Member['role'];
+  disabled?: boolean;
+  onAllowRejoin?: (uid: string) => Promise<void>;
+  onToast: (message: string) => void;
+}) {
+  const { t } = useT();
+  const [allowingId, setAllowingId] = useState<string>();
+  const people = isRealMode && onAllowRejoin && canEditTicketMeta(trip, role)
+    ? organizerRemovedMembers(trip)
+    : [];
+  if (!people.length) return null;
+
+  async function letBack(person: Trip['departed'][number]) {
+    if (!onAllowRejoin || disabled || allowingId) return;
+    setAllowingId(person.id);
+    try {
+      await onAllowRejoin(person.id);
+      onToast(t('ticket.letBackDone', { name: person.name }));
+    } catch {
+      onToast(t('ticket.letBackFailed'));
+    } finally {
+      setAllowingId(undefined);
+    }
+  }
+
+  return <section className="tk-removed" aria-label={t('ticket.removedPeople', { count: people.length })}>
+    <h3>{t('ticket.removedPeople', { count: people.length })}</h3>
+    {people.map(person => <div className="tk-row" key={person.id}>
+      <TicketAvatar person={person} />
+      <span className="tk-row-name">{person.name}</span>
+      <button type="button" className="tk-btn tk-row-btn" disabled={disabled || !!allowingId}
+        aria-label={t('ticket.letBackAria', { name: person.name })}
+        onClick={() => void letBack(person)}>
+        {t('ticket.letBack')}
+      </button>
+    </div>)}
+  </section>;
 }
 
 export function ticketActions(trip: Trip, memberId: string) {

@@ -110,6 +110,10 @@ export function canRemoveFromTicket(actor: Pick<Member, 'id'>, trip: Trip, targe
   return actor.id === target.id ? canLeaveTrip(actor, trip) : canRemoveMember(actor, trip, target);
 }
 
+export function organizerRemovedMembers(trip: Pick<Trip, 'departed'>): Trip['departed'] {
+  return trip.departed.filter(person => !!person.removedBy && person.removedBy !== person.id);
+}
+
 export function datesShrinkImpact(trip: Trip, newStart: string, newEnd: string) {
   const newDays = dayCountOf(newStart, newEnd);
   const moved = newDays >= trip.daysCount ? 0 : shelfGroups({ ...trip, daysCount: newDays })

@@ -182,7 +182,7 @@ export interface Trip {
   isHistory: boolean;
   endedAt?: number;
   deleting?: boolean;
-  departed: Pick<Member, 'id' | 'name' | 'avatarBg'>[];
+  departed: (Pick<Member, 'id' | 'name' | 'avatarBg'> & { removedBy?: string })[];
   coverImage: string;
   albumUrl: string;
   albumLabel: string;

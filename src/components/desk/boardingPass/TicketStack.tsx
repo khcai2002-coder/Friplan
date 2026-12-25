@@ -7,7 +7,7 @@ import { historyOrder, outsideTapAction, ticketModel, ticketOrder } from '../../
 import { paperHeight, ticketLayout, ticketOffset } from '../../../utils/ticketLayout';
 import { editable } from '../../../utils/tripRules';
 import type { BoardingProps, TicketActions } from '../drawers/BoardingPassDrawer';
-import { TicketAvatar, TicketCard, TicketPaper, ticketActions, ticketStyle } from './TicketCard';
+import { RemovedPeopleSection, TicketAvatar, TicketCard, TicketPaper, ticketActions, ticketStyle } from './TicketCard';
 import { TicketDialog } from './TicketDialog';
 import { TicketForm } from './TicketForm';
 
@@ -253,17 +253,18 @@ export function TicketStack(props: BoardingProps) {
       <Secondary actions={live} organizer={!!model?.isOrganizer} onClose={() => onChoose(front.id)} />
       <small>{t('ticket.version', { sha: __BUILD_SHA__ })}</small>
     </div>}
-    {toast && <div role="status" className="tk-toast">{toast}</div>}
+    {toast && !dialog && <div role="status" className="tk-toast">{toast}</div>}
     {dialog === 'delete' && live && <TicketDialog title={t('ticket.deleteTripTitle', { title: model.title })} danger confirm={t('common.delete')}
-      onClose={() => setDialog(undefined)} onConfirm={remove}>
+      toast={toast} onClose={() => setDialog(undefined)} onConfirm={remove}>
       {t('ticket.deleteTripBody')}
     </TicketDialog>}
     {dialog === 'people' && live && <TicketDialog title={t('ticket.companionsCount', { count: front.members.length })} cancel={t('common.close')}
-      onClose={() => setDialog(undefined)}>
+      toast={toast} onClose={() => setDialog(undefined)}>
       {front.members.map(person => <div className="tk-row" key={person.id}>
         <TicketAvatar person={person} /><span>{person.id === me.id ? t('ticket.memberSelf', { name: person.name }) : person.name}</span>
         {person.role === 'organizer' && <em>{t('ticket.organizer')}</em>}
       </div>)}
+      <RemovedPeopleSection trip={live.trip} role={me.role} onAllowRejoin={live.onAllowRejoin} onToast={onToast} />
     </TicketDialog>}
   </dialog>;
 }

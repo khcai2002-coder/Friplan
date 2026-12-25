@@ -13,7 +13,7 @@ import { formatDestination, splitDestination } from '../../../utils/tripTicketMe
 import { cityLabel } from '../../../utils/destinationLabel';
 import { DestinationFields } from '../../DestinationFields';
 import type { BoardingProps } from '../drawers/BoardingPassDrawer';
-import { TicketAvatar, TicketPaper } from './TicketCard';
+import { RemovedPeopleSection, TicketAvatar, TicketPaper } from './TicketCard';
 import { TicketDialog } from './TicketDialog';
 
 function CompanionPicker({ people, onClose, onAdd }: {
@@ -215,6 +215,8 @@ export function TicketForm({ currentMember: me, trips, creating, actions, onCrea
             onClick={() => setDialog('picker')}><span className="tk-av tk-plus">+</span>{t('ticket.add')}</button>}
         </div>
       </div>
+      {actions && <RemovedPeopleSection trip={actions.trip} role={me.role} disabled={busy}
+        onAllowRejoin={actions.onAllowRejoin} onToast={onToast} />}
     </form>
     {dialog === 'picker' && <CompanionPicker onClose={close} onAdd={people => setSelected([...added, ...people])}
       people={pastCompanions(trips, trip ?? { id: createdId ?? '', members: [me], departed: [] }, me)

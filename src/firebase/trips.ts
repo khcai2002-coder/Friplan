@@ -1,6 +1,6 @@
 import type { User } from 'firebase/auth';
 import {
-  collection, doc, getDoc, getDocFromServer, getDocsFromServer, limit, onSnapshot, query,
+  collection, deleteDoc, doc, getDoc, getDocFromServer, getDocsFromServer, limit, onSnapshot, query,
   runTransaction, serverTimestamp, setDoc, snapshotEqual, updateDoc, writeBatch,
   type QueryDocumentSnapshot, type Unsubscribe,
 } from 'firebase/firestore';
@@ -16,9 +16,9 @@ import { db } from './db';
 import { auth } from './authClient';
 import { isRealMode } from './config';
 import { cleanupPointer, finishDeparture, clearPrivate, deleteTripTree, type CleanupStore } from './tripCleanup';
-import { docToTrip, generateInviteToken, isTripAccessLost } from './tripData';
+import { docToTrip, generateInviteToken, isRemovedByOrganizer, isTripAccessLost, RemovedFromTripError } from './tripData';
 
-export { docToTrip, generateInviteToken };
+export { docToTrip, generateInviteToken, RemovedFromTripError };
 
 export async function updateMemberNames(uid: string, displayName: string) {
   const store = db();
@@ -114,6 +114,9 @@ export async function joinTrip(user: Pick<User, 'uid'>, token: string, displayNa
   const pointer = doc(store, 'users', user.uid, 'trips', tripId);
   const removed = doc(store, 'trips', tripId, 'removedMembers', user.uid);
   const tombstone = await getDocFromServer(removed);
+  if (tombstone.exists() && isRemovedByOrganizer(tombstone.data(), user.uid)) {
+    throw new RemovedFromTripError();
+  }
   if (!tombstone.exists() && (await getDocFromServer(pointer)).exists()) return tripId;
 
   const name = displayName.trim();
@@ -185,6 +188,10 @@ export async function removeMember(trip: Trip, member: Member) {
   const by = auth().currentUser?.uid;
   if (!by || by === member.id || !canRemoveMember({ id: by }, trip, member)) throw new Error(tr('trip.cannotRemoveCompanion'));
   await departure(trip, member.id, by, member.name, member.avatarBg).commit();
+}
+
+export function allowRejoin(trip: Pick<Trip, 'id'>, uid: string) {
+  return deleteDoc(doc(db(), 'trips', trip.id, 'removedMembers', uid));
 }
 
 function cleanupStore(guard?: QueryDocumentSnapshot): CleanupStore {
