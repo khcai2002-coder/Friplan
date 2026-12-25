@@ -13,7 +13,6 @@ import { canDeleteFromTicket, historyOrder, pickDeskTrip, pickTripAfterHistory, 
 import React, { useEffect, useState } from 'react';
 import type {
   ItineraryItem,
-  LegacyPoll,
   Member,
   LocalPoll,
   PollChangeInput,
@@ -24,8 +23,16 @@ import type {
 } from './types/trip';
 import {
   COVER_IMAGES,
-  INITIAL_TRIPS,
+  buildInitialTrips,
 } from './data/mockTrips';
+import {
+  DEMO_SEED_KEY,
+  commitDemoReseed,
+  formatDemoSeedMarker,
+  resolveDemoReseed,
+  serializeDemoTrips,
+  type SavedDemoTrip,
+} from './utils/demoSeed';
 import {
   applyPollVote,
   canDeleteMemo, canEditStop, canEndTrip, canLeaveTrip, canManageItem, canManageMemo, canRemoveMember,
@@ -42,6 +49,7 @@ import { rememberCurrency } from './utils/defaultCurrency';
 import { pickInitialTripId, shouldShowEmptyDesk } from './utils/desk';
 import { isRealMode } from './firebase/config';
 import { useT } from './i18n';
+import { DEFAULT_LOCALE, type Locale } from './i18n/locales';
 import { useAuth } from './firebase/AuthProvider';
 import { canReadMemo, isMemoTickedByMember, pendingConfirmation, pendingTodos, rememberPendingStops, toggleMemoForMember } from './utils/todos';
 import {
@@ -58,7 +66,7 @@ import {
 
 const STORAGE_KEY = 'friplan_notebook_trips_v5';
 
-type SavedTrip = Omit<Trip, 'polls'> & { polls: (LegacyPoll | LocalPoll)[] };
+type SavedTrip = SavedDemoTrip;
 
 function normalizeTripData(trip: SavedTrip): Trip {
   const now = Date.now();
@@ -115,19 +123,19 @@ function normalizeTripData(trip: SavedTrip): Trip {
   };
 }
 
-function loadInitialTrips(): Trip[] {
-  if (isRealMode) return [];
+function loadInitialTrips(readyLocale: Locale): { trips: Trip[]; seededLocale: Locale | null } {
+  if (isRealMode) return { trips: [], seededLocale: null };
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return INITIAL_TRIPS.map(normalizeTripData);
+    if (!raw) return { trips: buildInitialTrips().map(normalizeTripData), seededLocale: readyLocale };
     const parsed = JSON.parse(raw) as SavedTrip[];
     if (Array.isArray(parsed)) {
-      return parsed.map(normalizeTripData);
+      return { trips: parsed.map(normalizeTripData), seededLocale: null };
     }
   } catch {
     // Ignore storage errors in restricted environments
   }
-  return INITIAL_TRIPS.map(normalizeTripData);
+  return { trips: buildInitialTrips().map(normalizeTripData), seededLocale: readyLocale };
 }
 
 function rememberStopCurrency({ costAmount, currency }: Pick<StopInput, 'costAmount' | 'currency'>) {
@@ -135,7 +143,7 @@ function rememberStopCurrency({ costAmount, currency }: Pick<StopInput, 'costAmo
 }
 
 export default function App({ data }: { data?: typeof import('./firebase/data') }) {
-  const { t } = useT(); // Recompute ticket order and formatted amounts when the language changes.
+  const { t, locale, ready: localeReady } = useT(); // Recompute ticket order and formatted amounts when the language changes.
   const tRef = React.useRef(t);
   React.useLayoutEffect(() => { tRef.current = t; }, [t]);
   const { user } = useAuth();
@@ -145,10 +153,15 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('autostart') === '1';
 
-  const [demoMe, setDemoMe] = useState(INITIAL_TRIPS[0].members[0]);
+  const [initialDemo] = useState(() => loadInitialTrips(localeReady ? locale : DEFAULT_LOCALE));
+  const pendingSeed = React.useRef<{ kind: 'initial' | 'reseed'; locale: Locale; trips: Trip[] } | null>(
+    initialDemo.seededLocale ? { kind: 'initial', locale: initialDemo.seededLocale, trips: initialDemo.trips } : null
+  );
+  const skipSaveTrips = React.useRef<Trip[] | null>(null);
+  const [demoMe, setDemoMe] = useState(() => buildInitialTrips()[0].members[0]);
   const viewerId = uid ?? demoMe.id;
   const [boarding, setBoarding] = useState<BoardingMode>();
-  const [storedTrips, setTrips] = useState<Trip[]>(loadInitialTrips);
+  const [storedTrips, setTrips] = useState<Trip[]>(initialDemo.trips);
   const [pollClock, setPollClock] = useState(Date.now);
   const trips = React.useMemo(() => storedTrips.filter(t => ticketMember(t, viewerId)).map(trip => {
     const isHistory = trip.isHistory || isHistoryTrip(trip, new Date(pollClock));
@@ -156,7 +169,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   }), [storedTrips, pollClock, viewerId]);
   // null keeps an intentionally empty desk stable across history-only snapshots.
   const [activeTripId, setActiveTripId] = useState<string | null>(() =>
-    isRealMode ? '' : pickTripAfterHistory(trips, INITIAL_TRIPS[0].id, viewerId)?.id ?? null);
+    isRealMode ? '' : pickTripAfterHistory(trips, buildInitialTrips()[0].id, viewerId)?.id ?? null);
   const latestDesk = React.useRef({ trips, boarding });
   React.useLayoutEffect(() => {
     latestDesk.current = { trips, boarding };
@@ -237,16 +250,50 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
 
   useEffect(() => {
     if (isRealMode) return;
+    if (skipSaveTrips.current === storedTrips) {
+      skipSaveTrips.current = null;
+      return;
+    }
+    const pending = pendingSeed.current;
+    pendingSeed.current = null;
     try {
-      const saved = storedTrips.map(trip => ({
-        ...trip,
-        polls: trip.polls.map(({ status, remainingHours, remainingMinutes, yesVoterIds, noVoterIds, ...poll }) => poll),
-      }));
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+      const serialized = serializeDemoTrips(storedTrips);
+      if (pending && pending.trips === storedTrips && pending.kind === 'reseed') {
+        const result = commitDemoReseed({
+          readStorage: key => window.localStorage.getItem(key),
+          writeStorage: (key, value) => window.localStorage.setItem(key, value),
+          storageKey: STORAGE_KEY,
+          locale: pending.locale,
+          serialized,
+        });
+        if (result.status === 'skipped' && result.reloadTrips) {
+          const reloaded = result.reloadTrips.map(normalizeTripData);
+          skipSaveTrips.current = reloaded;
+          setTrips(reloaded);
+        }
+        return;
+      }
+      window.localStorage.setItem(STORAGE_KEY, serialized);
+      if (pending && pending.trips === storedTrips) {
+        window.localStorage.setItem(DEMO_SEED_KEY, formatDemoSeedMarker(pending.locale, serialized));
+      }
     } catch {
       // Ignore quota errors
     }
   }, [storedTrips]);
+
+  useEffect(() => {
+    if (isRealMode || !localeReady) return;
+    const fresh = resolveDemoReseed({
+      readStorage: key => window.localStorage.getItem(key),
+      storageKey: STORAGE_KEY,
+      buildFreshTrips: buildInitialTrips,
+      normalizeTrips: list => list.map(normalizeTripData),
+    });
+    if (!fresh) return;
+    pendingSeed.current = { kind: 'reseed', locale, trips: fresh };
+    setTrips(fresh);
+  }, [locale, localeReady, t]);
 
   const showToast = (msg: string) => {
     setToast(msg);

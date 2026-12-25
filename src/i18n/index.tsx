@@ -4,7 +4,7 @@ import { createTranslator, loadDictionary, setActiveTranslator, type Dictionary 
 
 export { getLocale } from './locales';
 
-type I18n = { t: ReturnType<typeof createTranslator>; locale: Locale; setLocale: (locale: Locale) => void };
+type I18n = { t: ReturnType<typeof createTranslator>; locale: Locale; ready: boolean; setLocale: (locale: Locale) => void };
 const Context = createContext<I18n | null>(null);
 
 export function I18nProvider({ children }: { children: ReactNode }) {
@@ -24,11 +24,12 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     saveLocale(next);
     select(next);
   }
+  const ready = locale === DEFAULT_LOCALE || loaded?.locale === locale;
   const dictionary = loaded?.locale === locale ? loaded.dictionary : undefined;
   const t = useMemo(() => createTranslator(dictionary ?? {}), [dictionary]);
   setActiveTranslator(t);
   useLayoutEffect(() => { setActiveTranslator(t); }, [t]);
-  return <Context.Provider value={{ t, locale, setLocale }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ t, locale, ready, setLocale }}>{children}</Context.Provider>;
 }
 
 export function useT() {
