@@ -6,6 +6,7 @@ import type { Trip } from '../types/trip';
 import {
   DEMO_SEED_KEY,
   carryOverDemoPollState,
+  commitDemoReseed,
   formatDemoSeedMarker,
   parseDemoSeedMarker,
   resolveDemoReseed,
@@ -240,7 +241,8 @@ test('fake translated dictionary translates readable text while keeping keys, na
   }
 });
 
-test('demo re-seed decision: untouched reseeds, edited/missing-marker keep, same-language is no-op', () => {
+test('demo re-seed decision: untouched reseeds when text differs (even same locale), edited/missing-marker keep, same text is no-op', t => {
+  t.after(() => setActiveTranslator(createTranslator({})));
   const now = 1_700_000_000_000;
   const seeded: Trip[] = buildInitialTrips().map(trip => ({
     ...trip,
@@ -253,15 +255,30 @@ test('demo re-seed decision: untouched reseeds, edited/missing-marker keep, same
   assert.equal(marker.locale, 'zh-CN');
   assert.equal(marker.signature, stableHash(savedSerialized));
 
-  // Untouched seed + different language -> reseed
-  assert.equal(shouldReseedDemoTrips({ savedSerialized, marker, locale: 'en' }), true);
-  assert.equal(shouldReseedDemoTrips({ savedSerialized, marker, locale: 'ja' }), true);
+  const fakeDict: Dictionary = {};
+  for (const key of Object.keys(zhCN) as Key[]) {
+    if (key.startsWith('demo.')) fakeDict[key] = `EN:${key}`;
+  }
+  setActiveTranslator(createTranslator(fakeDict));
+  const freshEn: Trip[] = buildInitialTrips().map(trip => ({
+    ...trip,
+    polls: trip.polls.map(poll => restorePoll(poll, trip.members.length, now)),
+  }));
+  const freshSerialized = serializeDemoTrips(freshEn);
+  assert.notEqual(freshSerialized, savedSerialized);
 
-  // Same language -> no-op
-  assert.equal(shouldReseedDemoTrips({ savedSerialized, marker, locale: 'zh-CN' }), false);
+  // Untouched seed + changed text -> reseed (both different locale and same locale marker)
+  assert.equal(shouldReseedDemoTrips({ savedSerialized, freshSerialized, marker }), true);
+  const sameLocaleMarker = parseDemoSeedMarker(formatDemoSeedMarker('en', savedSerialized));
+  assert.ok(sameLocaleMarker);
+  assert.equal(shouldReseedDemoTrips({ savedSerialized, freshSerialized, marker: sameLocaleMarker }), true);
+
+  // Same text (same locale or fallback) -> no-op
+  assert.equal(shouldReseedDemoTrips({ savedSerialized, freshSerialized: savedSerialized, marker }), false);
+  assert.equal(shouldReseedDemoTrips({ savedSerialized, freshSerialized: savedSerialized, marker: sameLocaleMarker }), false);
 
   // Missing or malformed marker -> keep
-  assert.equal(shouldReseedDemoTrips({ savedSerialized, marker: null, locale: 'en' }), false);
+  assert.equal(shouldReseedDemoTrips({ savedSerialized, freshSerialized, marker: null }), false);
   assert.equal(parseDemoSeedMarker(null), null);
   assert.equal(parseDemoSeedMarker('not-json'), null);
   assert.equal(parseDemoSeedMarker(JSON.stringify({ locale: 'xx', signature: 'abc' })), null);
@@ -293,7 +310,7 @@ test('demo re-seed decision: untouched reseeds, edited/missing-marker keep, same
 
   for (const variant of [editedTitle, editedVote, editedComment, editedMemo]) {
     assert.equal(
-      shouldReseedDemoTrips({ savedSerialized: serializeDemoTrips(variant), marker, locale: 'en' }),
+      shouldReseedDemoTrips({ savedSerialized: serializeDemoTrips(variant), freshSerialized, marker }),
       false,
     );
   }
@@ -304,8 +321,12 @@ test('demo re-seed decision: untouched reseeds, edited/missing-marker keep, same
     polls: trip.polls.map(poll => restorePoll(poll, trip.members.length, now + 60_000)),
   }));
   assert.equal(
-    shouldReseedDemoTrips({ savedSerialized: serializeDemoTrips(reloaded), marker, locale: 'en' }),
+    shouldReseedDemoTrips({ savedSerialized: serializeDemoTrips(reloaded), freshSerialized, marker }),
     true,
+  );
+  assert.equal(
+    shouldReseedDemoTrips({ savedSerialized: serializeDemoTrips(reloaded), freshSerialized: savedSerialized, marker }),
+    false,
   );
 });
 
@@ -343,7 +364,6 @@ test('resolveDemoReseed reads current localStorage fresh so a stale tab cannot o
     resolveDemoReseed({
       readStorage: key => storage.get(key) ?? null,
       storageKey: STORAGE_KEY,
-      locale: 'en',
       buildFreshTrips: buildInitialTrips,
     }),
     null,
@@ -354,7 +374,6 @@ test('resolveDemoReseed reads current localStorage fresh so a stale tab cannot o
     resolveDemoReseed({
       readStorage: () => { throw new Error('SecurityError'); },
       storageKey: STORAGE_KEY,
-      locale: 'en',
       buildFreshTrips: buildInitialTrips,
     }),
     null,
@@ -366,7 +385,6 @@ test('resolveDemoReseed reads current localStorage fresh so a stale tab cannot o
     resolveDemoReseed({
       readStorage: key => storage.get(key) ?? null,
       storageKey: STORAGE_KEY,
-      locale: 'en',
       buildFreshTrips: buildInitialTrips,
     }),
     null,
@@ -380,7 +398,6 @@ test('resolveDemoReseed reads current localStorage fresh so a stale tab cannot o
       resolveDemoReseed({
         readStorage: key => storage.get(key) ?? null,
         storageKey: STORAGE_KEY,
-        locale: 'en',
         buildFreshTrips: buildInitialTrips,
       }),
       null,
@@ -393,7 +410,6 @@ test('resolveDemoReseed reads current localStorage fresh so a stale tab cannot o
   const reseeded = resolveDemoReseed({
     readStorage: key => storage.get(key) ?? null,
     storageKey: STORAGE_KEY,
-    locale: 'en',
     buildFreshTrips: buildInitialTrips,
   });
   assert.ok(reseeded);
@@ -427,7 +443,6 @@ test('re-seeding carries over poll timestamps and state so deadlines never reset
   const reseededRaw = resolveDemoReseed({
     readStorage: key => storage.get(key) ?? null,
     storageKey: STORAGE_KEY,
-    locale: 'en',
     buildFreshTrips: buildInitialTrips,
   });
   assert.ok(reseededRaw);
@@ -491,4 +506,214 @@ test('re-seeding carries over poll timestamps and state so deadlines never reset
   assert.equal(carriedPoll.changesPending, true);
   assert.equal(carriedPoll.votesPending, false);
   assert.equal(carriedPoll.revivedFrom, 'poll-old');
+});
+
+test('same-locale dictionary release: changed text reseeds once with updated marker, same text is no-op, edited keeps', t => {
+  t.after(() => setActiveTranslator(createTranslator({})));
+  const STORAGE_KEY = 'friplan_notebook_trips_v5';
+  const t0 = 1_700_000_000_000;
+
+  // Visitor first loaded in 'en' before English demo translations existed (fallback Chinese saved with marker.locale = 'en').
+  setActiveTranslator(createTranslator({}));
+  const fallbackSeeded: Trip[] = buildInitialTrips().map(trip => ({
+    ...trip,
+    polls: trip.polls.map(poll => restorePoll(poll, trip.members.length, t0)),
+  }));
+  const fallbackSerialized = serializeDemoTrips(fallbackSeeded);
+  const enFallbackMarker = formatDemoSeedMarker('en', fallbackSerialized);
+  const storage = new Map<string, string>([
+    [STORAGE_KEY, fallbackSerialized],
+    [DEMO_SEED_KEY, enFallbackMarker],
+  ]);
+
+  // Same locale + same text -> no-op.
+  assert.equal(
+    resolveDemoReseed({
+      readStorage: key => storage.get(key) ?? null,
+      storageKey: STORAGE_KEY,
+      buildFreshTrips: buildInitialTrips,
+    }),
+    null,
+  );
+
+  // Later release ships English demo translations while locale is still 'en'.
+  const enDict: Dictionary = {};
+  for (const key of Object.keys(zhCN) as Key[]) {
+    if (key.startsWith('demo.')) enDict[key] = `EN:${key}`;
+  }
+  setActiveTranslator(createTranslator(enDict));
+
+  // Same locale + changed text -> reseeds.
+  const reseeded = resolveDemoReseed({
+    readStorage: key => storage.get(key) ?? null,
+    storageKey: STORAGE_KEY,
+    buildFreshTrips: buildInitialTrips,
+  });
+  assert.ok(reseeded);
+  assert.ok(reseeded[0].title.startsWith('EN:demo.'));
+
+  // Commit updates storage + marker (locale = 'en', new signature).
+  const committed = commitDemoReseed({
+    readStorage: key => storage.get(key) ?? null,
+    writeStorage: (key, value) => { storage.set(key, value); },
+    storageKey: STORAGE_KEY,
+    locale: 'en',
+    serialized: serializeDemoTrips(reseeded),
+  });
+  assert.deepEqual(committed, { status: 'written' });
+  const nextMarker = parseDemoSeedMarker(storage.get(DEMO_SEED_KEY));
+  assert.ok(nextMarker);
+  assert.equal(nextMarker.locale, 'en');
+  assert.equal(nextMarker.signature, stableHash(storage.get(STORAGE_KEY)!));
+
+  // Next check with same locale + now-matching text -> no-op (no loop).
+  assert.equal(
+    resolveDemoReseed({
+      readStorage: key => storage.get(key) ?? null,
+      storageKey: STORAGE_KEY,
+      buildFreshTrips: buildInitialTrips,
+    }),
+    null,
+  );
+
+  // Edited saved trips with same locale + changed text -> keep.
+  const editedFallback = fallbackSeeded.map((trip, i) => i === 0
+    ? { ...trip, items: trip.items.map((it, j) => j === 0 ? { ...it, title: 'Custom edited stop' } : it) }
+    : trip);
+  storage.set(STORAGE_KEY, serializeDemoTrips(editedFallback));
+  storage.set(DEMO_SEED_KEY, enFallbackMarker);
+  assert.equal(
+    resolveDemoReseed({
+      readStorage: key => storage.get(key) ?? null,
+      storageKey: STORAGE_KEY,
+      buildFreshTrips: buildInitialTrips,
+    }),
+    null,
+  );
+
+  // Missing or malformed marker with same locale + changed text -> keep.
+  storage.set(STORAGE_KEY, fallbackSerialized);
+  storage.delete(DEMO_SEED_KEY);
+  assert.equal(
+    resolveDemoReseed({
+      readStorage: key => storage.get(key) ?? null,
+      storageKey: STORAGE_KEY,
+      buildFreshTrips: buildInitialTrips,
+    }),
+    null,
+  );
+  storage.set(DEMO_SEED_KEY, '{bad');
+  assert.equal(
+    resolveDemoReseed({
+      readStorage: key => storage.get(key) ?? null,
+      storageKey: STORAGE_KEY,
+      buildFreshTrips: buildInitialTrips,
+    }),
+    null,
+  );
+});
+
+test('commitDemoReseed re-checks storage right before writing so another tab edit/vote/comment is never overwritten', t => {
+  t.after(() => setActiveTranslator(createTranslator({})));
+  const STORAGE_KEY = 'friplan_notebook_trips_v5';
+  const t0 = 1_700_000_000_000;
+
+  const seeded: Trip[] = buildInitialTrips().map(trip => ({
+    ...trip,
+    polls: trip.polls.map(poll => restorePoll(poll, trip.members.length, t0)),
+  }));
+  const initialSerialized = serializeDemoTrips(seeded);
+  const initialMarker = formatDemoSeedMarker('zh-CN', initialSerialized);
+
+  const enDict: Dictionary = {};
+  for (const key of Object.keys(zhCN) as Key[]) {
+    if (key.startsWith('demo.')) enDict[key] = `EN:${key}`;
+  }
+  setActiveTranslator(createTranslator(enDict));
+
+  const storage = new Map<string, string>([
+    [STORAGE_KEY, initialSerialized],
+    [DEMO_SEED_KEY, initialMarker],
+  ]);
+
+  // Step 1: Tab A decides to re-seed while storage is still untouched.
+  const pendingReseed = resolveDemoReseed({
+    readStorage: key => storage.get(key) ?? null,
+    storageKey: STORAGE_KEY,
+    buildFreshTrips: buildInitialTrips,
+  });
+  assert.ok(pendingReseed);
+  const pendingSerialized = serializeDemoTrips(pendingReseed);
+
+  // Step 2: Before Tab A saves, Tab B casts a vote and adds a comment in storage.
+  const otherTabTrips = seeded.map((trip, i) => i === 0
+    ? {
+        ...trip,
+        polls: trip.polls.map((p, j) => j === 0
+          ? {
+              ...p,
+              votes: { ...p.votes, 'm-xiaolin': { choice: 'yes' as const, votedAt: t0 + 2000 } },
+              comments: [...p.comments, { id: 'c-tab-b', authorId: 'm-xiaolin', authorName: '小林', content: 'Tab B comment', createdAt: '刚刚' }],
+            }
+          : p),
+      }
+    : trip);
+  const otherTabSerialized = serializeDemoTrips(otherTabTrips);
+  storage.set(STORAGE_KEY, otherTabSerialized);
+
+  // Step 3: Tab A's save effect calls commitDemoReseed -> skips write and returns Tab B's data to reload.
+  let writes = 0;
+  const skipped = commitDemoReseed({
+    readStorage: key => storage.get(key) ?? null,
+    writeStorage: (key, value) => { writes++; storage.set(key, value); },
+    storageKey: STORAGE_KEY,
+    locale: 'en',
+    serialized: pendingSerialized,
+  });
+  assert.equal(writes, 0);
+  assert.equal(storage.get(STORAGE_KEY), otherTabSerialized);
+  assert.equal(storage.get(DEMO_SEED_KEY), initialMarker);
+  assert.equal(skipped.status, 'skipped');
+  assert.ok(skipped.reloadTrips);
+  assert.equal(serializeDemoTrips(skipped.reloadTrips), otherTabSerialized);
+
+  // Unreadable storage or missing saved value -> skips without writing or throwing.
+  const unreadable = commitDemoReseed({
+    readStorage: () => { throw new Error('SecurityError'); },
+    writeStorage: () => { writes++; },
+    storageKey: STORAGE_KEY,
+    locale: 'en',
+    serialized: pendingSerialized,
+  });
+  assert.equal(writes, 0);
+  assert.deepEqual(unreadable, { status: 'skipped', reloadTrips: null });
+
+  storage.delete(STORAGE_KEY);
+  const missing = commitDemoReseed({
+    readStorage: key => storage.get(key) ?? null,
+    writeStorage: () => { writes++; },
+    storageKey: STORAGE_KEY,
+    locale: 'en',
+    serialized: pendingSerialized,
+  });
+  assert.equal(writes, 0);
+  assert.deepEqual(missing, { status: 'skipped', reloadTrips: null });
+
+  // Untouched storage -> writes re-seeded trips and updates marker.
+  storage.set(STORAGE_KEY, initialSerialized);
+  storage.set(DEMO_SEED_KEY, initialMarker);
+  const written = commitDemoReseed({
+    readStorage: key => storage.get(key) ?? null,
+    writeStorage: (key, value) => { writes++; storage.set(key, value); },
+    storageKey: STORAGE_KEY,
+    locale: 'en',
+    serialized: pendingSerialized,
+  });
+  assert.equal(writes, 2);
+  assert.deepEqual(written, { status: 'written' });
+  assert.equal(storage.get(STORAGE_KEY), pendingSerialized);
+  assert.deepEqual(parseDemoSeedMarker(storage.get(DEMO_SEED_KEY)), {
+    locale: 'en',
+    signature: stableHash(pendingSerialized),
+  });
 });

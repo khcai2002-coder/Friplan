@@ -10,10 +10,15 @@ export type DemoSeedMarker = {
   signature: string;
 };
 
-export function serializeDemoTrips(trips: Trip[]): string {
+export function serializeDemoTrips(trips: (Trip | SavedDemoTrip)[]): string {
   const saved = trips.map(trip => ({
     ...trip,
-    polls: trip.polls.map(({ status, remainingHours, remainingMinutes, yesVoterIds, noVoterIds, ...poll }) => poll),
+    polls: trip.polls.map(poll => {
+      const { status, remainingHours, remainingMinutes, yesVoterIds, noVoterIds, ...rest } =
+        poll as LegacyPoll & Partial<LocalPoll>;
+      void status; void remainingHours; void remainingMinutes; void yesVoterIds; void noVoterIds;
+      return rest;
+    }),
   }));
   return JSON.stringify(saved);
 }
@@ -49,13 +54,13 @@ export function parseDemoSeedMarker(raw: string | null | undefined): DemoSeedMar
 
 export function shouldReseedDemoTrips(input: {
   savedSerialized: string | null | undefined;
+  freshSerialized: string | null | undefined;
   marker: DemoSeedMarker | null;
-  locale: Locale;
 }): boolean {
-  const { savedSerialized, marker, locale } = input;
-  if (!savedSerialized || !marker) return false;
-  if (marker.locale === locale) return false;
-  return stableHash(savedSerialized) === marker.signature;
+  const { savedSerialized, freshSerialized, marker } = input;
+  if (!savedSerialized || !freshSerialized || !marker) return false;
+  if (stableHash(savedSerialized) !== marker.signature) return false;
+  return freshSerialized !== savedSerialized;
 }
 
 function isSavedLocalPoll(poll: LegacyPoll | LocalPoll): poll is LocalPoll {
@@ -103,14 +108,14 @@ export function carryOverDemoPollState(
   });
 }
 
-export function resolveDemoReseed(input: {
+export function resolveDemoReseed<T extends Trip | SavedDemoTrip = SavedDemoTrip>(input: {
   readStorage: (key: string) => string | null;
   storageKey: string;
   markerKey?: string;
-  locale: Locale;
   buildFreshTrips: () => SavedDemoTrip[];
-}): SavedDemoTrip[] | null {
-  const { readStorage, storageKey, markerKey = DEMO_SEED_KEY, locale, buildFreshTrips } = input;
+  normalizeTrips?: (trips: SavedDemoTrip[]) => T[];
+}): T[] | null {
+  const { readStorage, storageKey, markerKey = DEMO_SEED_KEY, buildFreshTrips, normalizeTrips } = input;
   let rawSaved: string | null;
   let rawMarker: string | null;
   try {
@@ -120,13 +125,56 @@ export function resolveDemoReseed(input: {
     return null;
   }
   const marker = parseDemoSeedMarker(rawMarker);
-  if (!shouldReseedDemoTrips({ savedSerialized: rawSaved, marker, locale })) return null;
+  if (!rawSaved || !marker || stableHash(rawSaved) !== marker.signature) return null;
   let parsed: unknown;
   try {
-    parsed = JSON.parse(rawSaved!);
+    parsed = JSON.parse(rawSaved);
   } catch {
     return null;
   }
   if (!Array.isArray(parsed)) return null;
-  return carryOverDemoPollState(buildFreshTrips(), parsed as SavedDemoTrip[]);
+  const carried = carryOverDemoPollState(buildFreshTrips(), parsed as SavedDemoTrip[]);
+  const fresh = (normalizeTrips ? normalizeTrips(carried) : carried) as T[];
+  const freshSerialized = serializeDemoTrips(fresh);
+  if (!shouldReseedDemoTrips({ savedSerialized: rawSaved, freshSerialized, marker })) return null;
+  return fresh;
+}
+
+export type DemoReseedCommitResult =
+  | { status: 'written' }
+  | { status: 'skipped'; reloadTrips: SavedDemoTrip[] | null };
+
+export function commitDemoReseed(input: {
+  readStorage: (key: string) => string | null;
+  writeStorage: (key: string, value: string) => void;
+  storageKey: string;
+  markerKey?: string;
+  locale: Locale;
+  serialized: string;
+}): DemoReseedCommitResult {
+  const { readStorage, writeStorage, storageKey, markerKey = DEMO_SEED_KEY, locale, serialized } = input;
+  let rawSaved: string | null;
+  let rawMarker: string | null;
+  try {
+    rawSaved = readStorage(storageKey);
+    rawMarker = readStorage(markerKey);
+  } catch {
+    return { status: 'skipped', reloadTrips: null };
+  }
+  const marker = parseDemoSeedMarker(rawMarker);
+  if (!rawSaved || !marker || stableHash(rawSaved) !== marker.signature) {
+    let reloadTrips: SavedDemoTrip[] | null = null;
+    if (rawSaved) {
+      try {
+        const parsed: unknown = JSON.parse(rawSaved);
+        if (Array.isArray(parsed)) reloadTrips = parsed as SavedDemoTrip[];
+      } catch {
+        reloadTrips = null;
+      }
+    }
+    return { status: 'skipped', reloadTrips };
+  }
+  writeStorage(storageKey, serialized);
+  writeStorage(markerKey, formatDemoSeedMarker(locale, serialized));
+  return { status: 'written' };
 }

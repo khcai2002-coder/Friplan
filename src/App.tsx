@@ -27,6 +27,7 @@ import {
 } from './data/mockTrips';
 import {
   DEMO_SEED_KEY,
+  commitDemoReseed,
   formatDemoSeedMarker,
   resolveDemoReseed,
   serializeDemoTrips,
@@ -153,9 +154,10 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     new URLSearchParams(window.location.search).get('autostart') === '1';
 
   const [initialDemo] = useState(() => loadInitialTrips(localeReady ? locale : DEFAULT_LOCALE));
-  const pendingSeed = React.useRef<{ locale: Locale; trips: Trip[] } | null>(
-    initialDemo.seededLocale ? { locale: initialDemo.seededLocale, trips: initialDemo.trips } : null
+  const pendingSeed = React.useRef<{ kind: 'initial' | 'reseed'; locale: Locale; trips: Trip[] } | null>(
+    initialDemo.seededLocale ? { kind: 'initial', locale: initialDemo.seededLocale, trips: initialDemo.trips } : null
   );
+  const skipSaveTrips = React.useRef<Trip[] | null>(null);
   const [demoMe, setDemoMe] = useState(() => buildInitialTrips()[0].members[0]);
   const viewerId = uid ?? demoMe.id;
   const [boarding, setBoarding] = useState<BoardingMode>();
@@ -248,13 +250,33 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
 
   useEffect(() => {
     if (isRealMode) return;
+    if (skipSaveTrips.current === storedTrips) {
+      skipSaveTrips.current = null;
+      return;
+    }
+    const pending = pendingSeed.current;
+    pendingSeed.current = null;
     try {
       const serialized = serializeDemoTrips(storedTrips);
-      window.localStorage.setItem(STORAGE_KEY, serialized);
-      if (pendingSeed.current && pendingSeed.current.trips === storedTrips) {
-        window.localStorage.setItem(DEMO_SEED_KEY, formatDemoSeedMarker(pendingSeed.current.locale, serialized));
+      if (pending && pending.trips === storedTrips && pending.kind === 'reseed') {
+        const result = commitDemoReseed({
+          readStorage: key => window.localStorage.getItem(key),
+          writeStorage: (key, value) => window.localStorage.setItem(key, value),
+          storageKey: STORAGE_KEY,
+          locale: pending.locale,
+          serialized,
+        });
+        if (result.status === 'skipped' && result.reloadTrips) {
+          const reloaded = result.reloadTrips.map(normalizeTripData);
+          skipSaveTrips.current = reloaded;
+          setTrips(reloaded);
+        }
+        return;
       }
-      pendingSeed.current = null;
+      window.localStorage.setItem(STORAGE_KEY, serialized);
+      if (pending && pending.trips === storedTrips) {
+        window.localStorage.setItem(DEMO_SEED_KEY, formatDemoSeedMarker(pending.locale, serialized));
+      }
     } catch {
       // Ignore quota errors
     }
@@ -262,15 +284,14 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
 
   useEffect(() => {
     if (isRealMode || !localeReady) return;
-    const reseeded = resolveDemoReseed({
+    const fresh = resolveDemoReseed({
       readStorage: key => window.localStorage.getItem(key),
       storageKey: STORAGE_KEY,
-      locale,
       buildFreshTrips: buildInitialTrips,
+      normalizeTrips: list => list.map(normalizeTripData),
     });
-    if (!reseeded) return;
-    const fresh = reseeded.map(normalizeTripData);
-    pendingSeed.current = { locale, trips: fresh };
+    if (!fresh) return;
+    pendingSeed.current = { kind: 'reseed', locale, trips: fresh };
     setTrips(fresh);
   }, [locale, localeReady, t]);
 
