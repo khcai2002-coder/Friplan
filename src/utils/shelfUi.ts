@@ -1,15 +1,19 @@
+import { tr } from '../i18n/translate.ts';
 import { adjacentPlannerDay } from './desk.ts';
 import { shelfGroups, type ShelfEntry } from './shelf.ts';
 
-const headings = {
-  deleted: '已删除', voteFailed: '投票没通过', cancelledAfterVote: '通过后取消', outOfRange: '不在日期内',
-};
+const headingKeys = {
+  deleted: 'shelf.deleted',
+  voteFailed: 'shelf.voteFailed',
+  cancelledAfterVote: 'shelf.cancelledAfterVote',
+  outOfRange: 'shelf.outOfRange',
+} as const;
 
 export function shelfSections(trip: Parameters<typeof shelfGroups>[0]) {
   const groups = shelfGroups(trip);
-  return (Object.keys(headings) as ShelfEntry['group'][])
+  return (Object.keys(headingKeys) as ShelfEntry['group'][])
     .filter(group => groups[group].length)
-    .map(group => ({ heading: headings[group], entries: groups[group] as ShelfEntry[] }));
+    .map(group => ({ heading: tr(headingKeys[group]), entries: groups[group] as ShelfEntry[] }));
 }
 
 export type ShelfSections = ReturnType<typeof shelfSections>;
@@ -25,5 +29,5 @@ export function restoreDay(day: number, daysCount: number) {
 }
 
 export function restoreLabel(group: ShelfEntry['group']) {
-  return group === 'voteFailed' ? '重新投票' : '恢复计划';
+  return tr(group === 'voteFailed' ? 'shelf.revote' : 'shelf.restorePlan');
 }

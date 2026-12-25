@@ -1,6 +1,7 @@
 import React from 'react';
 import { TicketDialog } from './boardingPass/TicketDialog';
 import { historyOrder, ticketOrder } from '../../utils/ticket';
+import { headerStatusText } from '../../utils/desk';
 import { canShareItinerary } from '../../utils/publicShare';
 import { canEndTrip } from '../../utils/tripRules';
 import { Folder, Settings } from 'lucide-react';
@@ -129,7 +130,7 @@ export function DeskHeader({
         Friplan
       </button>
       <span role="status" className="ml-auto min-w-0 text-right text-[11px] sm:text-sm text-[#405c3c]">
-        {!connected ? t('header.offline') : trip ? (sync === 'synced' ? t('header.onlineSynced', { n: count ?? 0 }) : `${count} online · ${sync}`) : ''}
+        {headerStatusText(connected, !!trip, count, sync, t)}
       </span>
       {onHistory && <>
         <button type="button" aria-label={t('header.tripFolder')} aria-haspopup="dialog" onClick={() => setExpanded(true)}

@@ -1,3 +1,4 @@
+import { tr } from '../i18n/translate.ts';
 import { isShelved } from './shelf.ts';
 import type { ItineraryItem, Member, MemoItem, PollProposal, Trip, TripStatus } from '../types/trip';
 
@@ -37,7 +38,7 @@ export function toggleMemoForMember(
 }
 
 export function formatPublicMemoProgress(done: number, total: number): string {
-  return `${done}/${total} 人完成`;
+  return tr('memo.doneProgress', { done, total });
 }
 
 export function memoProgress(memo: MemoItem, members: Member[]) {
@@ -124,7 +125,7 @@ export function pendingTodos(items: Stop[], members: Member[] = [], daysCount?: 
     // Older demo stops stored the adder's display name.
     const creator = item.addedBy ?? members.find(m => m.name === item.createdBy)?.id ?? item.createdBy;
     return {
-      id: `pending-${item.id}`, text: `确认「${item.title.replace(/（待确认）$/, '')}」`, scope: 'public',
+      id: `pending-${item.id}`, text: tr('memo.confirmStop', { title: item.title.replace(/（待确认）$/, '') }), scope: 'public',
       ...(item.createdAt !== undefined && { createdAt: item.createdAt }),
       ownerMode: 'some', ownerIds: [creator], createdBy: creator,
       derived: true, sourceItemId: item.id, doneBy: item.confirmed === false ? [] : [creator],
