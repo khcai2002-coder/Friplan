@@ -24,8 +24,15 @@ import type {
 } from './types/trip';
 import {
   COVER_IMAGES,
-  INITIAL_TRIPS,
+  buildInitialTrips,
 } from './data/mockTrips';
+import {
+  DEMO_SEED_KEY,
+  formatDemoSeedMarker,
+  parseDemoSeedMarker,
+  serializeDemoTrips,
+  shouldReseedDemoTrips,
+} from './utils/demoSeed';
 import {
   applyPollVote,
   canDeleteMemo, canEditStop, canEndTrip, canLeaveTrip, canManageItem, canManageMemo, canRemoveMember,
@@ -42,6 +49,7 @@ import { rememberCurrency } from './utils/defaultCurrency';
 import { pickInitialTripId, shouldShowEmptyDesk } from './utils/desk';
 import { isRealMode } from './firebase/config';
 import { useT } from './i18n';
+import { DEFAULT_LOCALE, type Locale } from './i18n/locales';
 import { useAuth } from './firebase/AuthProvider';
 import { canReadMemo, isMemoTickedByMember, pendingConfirmation, pendingTodos, rememberPendingStops, toggleMemoForMember } from './utils/todos';
 import {
@@ -115,19 +123,19 @@ function normalizeTripData(trip: SavedTrip): Trip {
   };
 }
 
-function loadInitialTrips(): Trip[] {
-  if (isRealMode) return [];
+function loadInitialTrips(readyLocale: Locale): { trips: Trip[]; seededLocale: Locale | null } {
+  if (isRealMode) return { trips: [], seededLocale: null };
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return INITIAL_TRIPS.map(normalizeTripData);
+    if (!raw) return { trips: buildInitialTrips().map(normalizeTripData), seededLocale: readyLocale };
     const parsed = JSON.parse(raw) as SavedTrip[];
     if (Array.isArray(parsed)) {
-      return parsed.map(normalizeTripData);
+      return { trips: parsed.map(normalizeTripData), seededLocale: null };
     }
   } catch {
     // Ignore storage errors in restricted environments
   }
-  return INITIAL_TRIPS.map(normalizeTripData);
+  return { trips: buildInitialTrips().map(normalizeTripData), seededLocale: readyLocale };
 }
 
 function rememberStopCurrency({ costAmount, currency }: Pick<StopInput, 'costAmount' | 'currency'>) {
@@ -135,7 +143,7 @@ function rememberStopCurrency({ costAmount, currency }: Pick<StopInput, 'costAmo
 }
 
 export default function App({ data }: { data?: typeof import('./firebase/data') }) {
-  const { t } = useT(); // Recompute ticket order and formatted amounts when the language changes.
+  const { t, locale, ready: localeReady } = useT(); // Recompute ticket order and formatted amounts when the language changes.
   const tRef = React.useRef(t);
   React.useLayoutEffect(() => { tRef.current = t; }, [t]);
   const { user } = useAuth();
@@ -145,10 +153,16 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
     typeof window !== 'undefined' &&
     new URLSearchParams(window.location.search).get('autostart') === '1';
 
-  const [demoMe, setDemoMe] = useState(INITIAL_TRIPS[0].members[0]);
+  const [initialDemo] = useState(() => loadInitialTrips(localeReady ? locale : DEFAULT_LOCALE));
+  const pendingSeed = React.useRef<{ locale: Locale; trips: Trip[] } | null>(
+    initialDemo.seededLocale ? { locale: initialDemo.seededLocale, trips: initialDemo.trips } : null
+  );
+  const [demoMe, setDemoMe] = useState(() => buildInitialTrips()[0].members[0]);
   const viewerId = uid ?? demoMe.id;
   const [boarding, setBoarding] = useState<BoardingMode>();
-  const [storedTrips, setTrips] = useState<Trip[]>(loadInitialTrips);
+  const [storedTrips, setTrips] = useState<Trip[]>(initialDemo.trips);
+  const storedTripsRef = React.useRef(storedTrips);
+  React.useLayoutEffect(() => { storedTripsRef.current = storedTrips; }, [storedTrips]);
   const [pollClock, setPollClock] = useState(Date.now);
   const trips = React.useMemo(() => storedTrips.filter(t => ticketMember(t, viewerId)).map(trip => {
     const isHistory = trip.isHistory || isHistoryTrip(trip, new Date(pollClock));
@@ -156,7 +170,7 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   }), [storedTrips, pollClock, viewerId]);
   // null keeps an intentionally empty desk stable across history-only snapshots.
   const [activeTripId, setActiveTripId] = useState<string | null>(() =>
-    isRealMode ? '' : pickTripAfterHistory(trips, INITIAL_TRIPS[0].id, viewerId)?.id ?? null);
+    isRealMode ? '' : pickTripAfterHistory(trips, buildInitialTrips()[0].id, viewerId)?.id ?? null);
   const latestDesk = React.useRef({ trips, boarding });
   React.useLayoutEffect(() => {
     latestDesk.current = { trips, boarding };
@@ -238,15 +252,30 @@ export default function App({ data }: { data?: typeof import('./firebase/data') 
   useEffect(() => {
     if (isRealMode) return;
     try {
-      const saved = storedTrips.map(trip => ({
-        ...trip,
-        polls: trip.polls.map(({ status, remainingHours, remainingMinutes, yesVoterIds, noVoterIds, ...poll }) => poll),
-      }));
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+      const serialized = serializeDemoTrips(storedTrips);
+      window.localStorage.setItem(STORAGE_KEY, serialized);
+      if (pendingSeed.current && pendingSeed.current.trips === storedTrips) {
+        window.localStorage.setItem(DEMO_SEED_KEY, formatDemoSeedMarker(pendingSeed.current.locale, serialized));
+      }
+      pendingSeed.current = null;
     } catch {
       // Ignore quota errors
     }
   }, [storedTrips]);
+
+  useEffect(() => {
+    if (isRealMode || !localeReady) return;
+    try {
+      const marker = parseDemoSeedMarker(window.localStorage.getItem(DEMO_SEED_KEY));
+      const savedSerialized = serializeDemoTrips(storedTripsRef.current);
+      if (!shouldReseedDemoTrips({ savedSerialized, marker, locale })) return;
+      const fresh = buildInitialTrips().map(normalizeTripData);
+      pendingSeed.current = { locale, trips: fresh };
+      setTrips(fresh);
+    } catch {
+      // Ignore storage errors in restricted environments
+    }
+  }, [locale, localeReady, t]);
 
   const showToast = (msg: string) => {
     setToast(msg);
