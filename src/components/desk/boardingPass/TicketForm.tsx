@@ -10,6 +10,7 @@ import {
 import { isHistoryTrip } from '../../../utils/tripRules';
 import { validateTripDates } from '../../../utils/tripDates';
 import { formatDestination, splitDestination } from '../../../utils/tripTicketMeta';
+import { cityLabel, countryLabel } from '../../../utils/destinationLabel';
 import { DestinationFields } from '../../DestinationFields';
 import type { BoardingProps } from '../drawers/BoardingPassDrawer';
 import { TicketAvatar, TicketPaper } from './TicketCard';
@@ -116,7 +117,7 @@ export function TicketForm({ currentMember: me, trips, creating, actions, onCrea
       let targetId = createdId ?? trip?.id;
       if (!createdId && editable && dates.ok) {
         const input = {
-          title: title.replace(/\s+/g, ' ').trim() || t('ticket.defaultTitle', { place: destination.city.trim() || destination.country }),
+          title: title.replace(/\s+/g, ' ').trim() || t('ticket.defaultTitle', { place: destination.city.trim() ? cityLabel(destination.city.trim()) : countryLabel(destination.country) }),
           destination: formatDestination(destination), startDate, endDate, daysCount: dates.days,
         };
         if (!actions) {
@@ -193,7 +194,7 @@ export function TicketForm({ currentMember: me, trips, creating, actions, onCrea
       </div>
       <div className="tk-right">
         <label>{t('ticket.tripName')}<textarea ref={titleBox} maxLength={24} data-testid="trip-meta-title-input"
-          disabled={metaDisabled} placeholder={destination.city ? t('ticket.defaultTitle', { place: destination.city }) : t('ticket.tripTitlePlaceholder')} value={title}
+          disabled={metaDisabled} placeholder={destination.city ? t('ticket.defaultTitle', { place: cityLabel(destination.city) }) : t('ticket.tripTitlePlaceholder')} value={title}
           onChange={event => setDraft({ ...draft, title: event.target.value })} /></label>
         <div className="tk-members">
           {members.map(person => {

@@ -6,6 +6,7 @@ import {
   calculateTripDaysInclusive, canDeleteTrip, canLeaveTrip, canRemoveMember, editable, isHistoryTrip,
 } from './tripRules.ts';
 import { formatBoardingPassDate, getTicketCountryMeta } from './tripTicketMeta.ts';
+import { cityLabel, countryLabel } from './destinationLabel.ts';
 
 export const dayCountOf = calculateTripDaysInclusive;
 
@@ -25,17 +26,19 @@ export function ticketMember(trip: Trip, memberId: string) {
 
 export function ticketModel(trip: Trip, memberId: string) {
   const { country, city } = getTicketCountryMeta(trip.destination);
+  const displayCountry = countryLabel(country);
+  const displayCity = cityLabel(city);
   const organizer = trip.members.find(m => m.role === 'organizer');
   const others = trip.members.filter(m => m !== organizer)
     .sort((a, b) => (a.joinedAt ?? Number.MAX_SAFE_INTEGER) - (b.joinedAt ?? Number.MAX_SAFE_INTEGER));
   const avatars = organizer ? [organizer, ...others.slice(0, 3)] : others.slice(0, 4);
   const isHistory = finished(trip);
   return {
-    country, city,
+    country: displayCountry, city: displayCity,
     dateStart: formatBoardingPassDate(trip.startDate).monthDay.replace('/', '.'),
     dateEnd: formatBoardingPassDate(trip.endDate).monthDay.replace('/', '.'),
     days: dayCountOf(trip.startDate, trip.endDate),
-    title: trip.title.trim() || tr('ticket.defaultTitle', { place: city || country }),
+    title: trip.title.trim() || tr('ticket.defaultTitle', { place: displayCity || displayCountry }),
     avatars, more: trip.members.length - avatars.length, organizer,
     isOrganizer: ticketMember(trip, memberId)?.role === 'organizer', isHistory, done: isHistory,
   };
@@ -124,7 +127,7 @@ export function pastCompanions(allTrips: Trip[], current: Pick<Trip, 'id' | 'mem
   const people = new Map<string, PastCompanion>();
   for (const trip of shared.sort(newestReturn)) {
     const { city, country } = getTicketCountryMeta(trip.destination);
-    const label = city || country;
+    const label = city ? cityLabel(city) : countryLabel(country);
     for (const member of trip.members) {
       const key = companionKey(member);
       if (excluded.has(key)) continue;
