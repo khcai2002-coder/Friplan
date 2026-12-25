@@ -17,6 +17,7 @@ import {
 
 function LoginForm() {
   const { t } = useT();
+<<<<<<< HEAD
   const { signInWithGoogle, signInWithEmail, signUpWithEmail, signInAsGuest, resetPassword, busy, error, clearError } = useAuth();
   const [register, setRegister] = useState(false);
   const [showGuest, setShowGuest] = useState(false);
@@ -24,6 +25,13 @@ function LoginForm() {
   const [resetSentEmail, setResetSentEmail] = useState('');
   const emailRef = useRef<HTMLInputElement>(null);
   const guestEnabled = guestLoginEnabled(import.meta.env.VITE_GUEST_LOGIN);
+=======
+  const { signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword, busy, error, clearError } = useAuth();
+  const [register, setRegister] = useState(false);
+  const [needEmail, setNeedEmail] = useState(false);
+  const [resetSentEmail, setResetSentEmail] = useState('');
+  const emailRef = useRef<HTMLInputElement>(null);
+>>>>>>> origin/main
   const field = 'block mt-1 w-full min-h-11 px-3 rounded-xl bg-[#FFFDF8] border border-[#3B2E2A]/20';
   const formError = needEmail ? t('login.resetNeedEmail') : error;
 
@@ -46,6 +54,7 @@ function LoginForm() {
   }
 
   return (
+<<<<<<< HEAD
     <div className="mt-6">
       <form onChange={clearMessages} onSubmit={event => {
         event.preventDefault();
@@ -134,6 +143,56 @@ function LoginForm() {
         </div>
       )}
     </div>
+=======
+    <form className="mt-6" onChange={clearMessages} onSubmit={event => {
+      event.preventDefault();
+      clearMessages();
+      const data = new FormData(event.currentTarget);
+      const email = String(data.get('email'));
+      const password = String(data.get('password'));
+      if (register) void signUpWithEmail(email, password, String(data.get('displayName')));
+      else void signInWithEmail(email, password);
+    }}>
+      <fieldset disabled={busy} className="space-y-3 text-sm text-[#3B2E2A] disabled:opacity-60">
+        <StickerButton type="button" variant="primary" size="lg" className="w-full" onClick={() => {
+          clearMessages();
+          void signInWithGoogle();
+        }}>
+          {t('login.googleButton')}
+        </StickerButton>
+        {register && (
+          <label className="block">{t('login.displayName')}
+            <input className={field} name="displayName" autoComplete="nickname" required pattern=".*\S.*" title={t('login.displayNameRequired')} />
+          </label>
+        )}
+        <label className="block">{t('login.email')}
+          <input ref={emailRef} className={field} name="email" type="email" autoComplete="username" required />
+        </label>
+        <label className="block">{t('login.passwordMinSix')}
+          <input className={field} name="password" type="password" minLength={6} required
+            autoComplete={register ? 'new-password' : 'current-password'} />
+        </label>
+        {!register && (
+          <button type="button" className="w-full min-h-11 underline" onClick={() => void handleForgotPassword()}>
+            {t('login.forgotPassword')}
+          </button>
+        )}
+        {formError && <p role="alert" className="text-red-800 break-words">{formError}</p>}
+        {!formError && resetSentEmail && (
+          <p role="status" className="text-sage-deep break-words">{t('login.resetSent', { email: resetSentEmail })}</p>
+        )}
+        <StickerButton type="submit" variant="amber" size="lg" className="w-full">
+          {busy ? t('login.busy') : register ? t('login.signUpAndIn') : t('login.emailButton')}
+        </StickerButton>
+        <button type="button" className="w-full min-h-11 underline" onClick={() => {
+          clearMessages();
+          setRegister(!register);
+        }}>
+          {register ? t('login.haveAccount') : t('login.noAccount')}
+        </button>
+      </fieldset>
+    </form>
+>>>>>>> origin/main
   );
 }
 
@@ -144,10 +203,10 @@ export function LoginTripListScreen({ onLogin }: { onLogin: (method: 'google' | 
 
   if (isRealMode) {
     return (
-      <main className="fixed inset-0 flex items-center justify-center bg-cream px-4">
+      <main className="fixed inset-x-0 bottom-0 top-[var(--test-banner-h,0px)] flex items-center justify-center bg-cream px-4">
         <EmptyMap />
         <section role="dialog" aria-labelledby="login-title"
-          className="relative w-full max-w-sm max-h-[calc(100dvh-4rem)] overflow-y-auto rounded-3xl bg-sand border border-kraft p-5 sm:p-7 shadow-xl">
+          className="relative w-full max-w-sm max-h-[calc(100dvh-var(--test-banner-h,0px)-4rem)] overflow-y-auto rounded-3xl bg-sand border border-kraft p-5 sm:p-7 shadow-xl">
           <h1 id="login-title" className="flex items-center gap-2 font-serif text-2xl font-bold">
             <DoodleCompass className="size-7 text-terracotta-dark" />
             {t('login.brandName')}
@@ -158,7 +217,7 @@ export function LoginTripListScreen({ onLogin }: { onLogin: (method: 'google' | 
     );
   }
   return (
-    <main className="min-h-screen flex items-center justify-center px-4 py-10">
+    <main className="min-h-[calc(100vh-var(--test-banner-h,0px))] flex items-center justify-center px-4 py-10">
       <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
         {/* Editorial notebook hero cover card */}
         <div className="lg:col-span-6 relative">

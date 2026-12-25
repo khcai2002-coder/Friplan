@@ -37,9 +37,9 @@ export function PureSharePreview({ data, onBack }: PureSharePreviewProps) {
   const days = Array.from({ length: data.daysCount }, (_, idx) => idx + 1);
 
   return (
-    <div className="min-h-screen pb-16">
+    <div className="min-h-[calc(100vh-var(--test-banner-h,0px))] pb-16">
       {/* Compact Sticky Return Bar */}
-      <header className="sticky top-0 z-30 min-h-14 bg-[#FAF5EB]/95 backdrop-blur-md border-b border-dashed border-[#3B2E2A]/20 px-4">
+      <header className="sticky top-[var(--test-banner-h,0px)] z-30 min-h-14 bg-[#FAF5EB]/95 backdrop-blur-md border-b border-dashed border-[#3B2E2A]/20 px-4">
         <div className="max-w-4xl mx-auto min-h-14 py-1 flex items-center justify-between gap-3">
           <button
             type="button"

@@ -74,7 +74,7 @@ function VintageCompassLogo({ className = 'w-9 h-9' }: { className?: string }) {
   );
 }
 
-const panel = 'fixed inset-auto top-14 right-2 sm:right-5 m-0 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-4rem)] overflow-auto rounded-xl bg-sand text-espresso text-sm shadow-xl border border-kraft';
+const panel = 'fixed inset-auto top-[calc(3.5rem+var(--test-banner-h,0px))] right-2 sm:right-5 m-0 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-var(--test-banner-h,0px)-4rem)] overflow-auto rounded-xl bg-sand text-espresso text-sm shadow-xl border border-kraft';
 
 function GuestSignOutDialog({
   disabled, onClose, onSaveFirst, onConfirmSignOut,

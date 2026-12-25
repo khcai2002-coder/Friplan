@@ -58,9 +58,20 @@
     overflow-x: hidden;
   }
 
-  :is(html, body, #root):has(.desk-workspace) {
+  html.has-test-banner body {
+    padding-top: var(--test-banner-h);
+  }
+
+  :is(html, body):has(.desk-workspace) {
     min-height: 0;
     height: 100dvh;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
+  #root:has(.desk-workspace) {
+    min-height: 0;
+    height: calc(100dvh - var(--test-banner-h, 0px));
     overflow: hidden;
     overscroll-behavior: none;
   }

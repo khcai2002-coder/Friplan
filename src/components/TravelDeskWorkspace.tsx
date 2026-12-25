@@ -108,7 +108,7 @@ export function EmptyTravelDesk({ empty, failed, onCreate, boarding, onDemoLogou
   const { t } = useT();
   const desktop = useDesktop();
   return (
-    <div className="h-[100dvh] overflow-hidden flex flex-col bg-cream">
+    <div className="h-[calc(100dvh-var(--test-banner-h,0px))] overflow-hidden flex flex-col bg-cream">
       <DeskHeader historyCount={historyCount} onHistory={empty && historyCount ? onHistory : undefined}
         onBoarding={empty ? onCreate : undefined} onDemoLogout={onDemoLogout} />
       <main aria-label={t('desk.workspaceAria')} className="relative flex-1 grid place-items-center">
@@ -300,7 +300,7 @@ export function TravelDeskWorkspace({
   };
 
   return (
-    <div className="h-[100dvh] overflow-hidden flex flex-col bg-[#DFD3BA]">
+    <div className="h-[calc(100dvh-var(--test-banner-h,0px))] overflow-hidden flex flex-col bg-[#DFD3BA]">
       <DeskHeader
         trip={trip}
         role={role}

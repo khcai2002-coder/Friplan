@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { User } from 'firebase/auth';
+<<<<<<< HEAD
 import {
   authErrorMessage,
   guestAlreadyLinkedOutcome,
@@ -7,6 +8,9 @@ import {
   guestSaveOutcome,
   resetOutcome,
 } from './authError';
+=======
+import { authErrorMessage, resetOutcome } from './authError';
+>>>>>>> origin/main
 import { accountCapabilities, type AccountChange } from './account';
 import { useT } from '../i18n';
 import { parseJoinHash } from '../utils/invite';
@@ -208,6 +212,7 @@ function useAuthState(sdk?: AuthClient) {
     }
   }
 
+<<<<<<< HEAD
   async function signInAsGuest(name: string) {
     if (!sdk || busy) return;
     const displayName = name.trim();
@@ -230,6 +235,10 @@ function useAuthState(sdk?: AuthClient) {
     user, loading, busy, error, saveAccount, resetPassword, signInAsGuest,
     guestNotice: user && guestNotice?.uid === user.uid ? t(guestNotice.key) : '',
     clearGuestNotice: () => setGuestNotice(null),
+=======
+  return {
+    user, loading, busy, error, saveAccount, resetPassword,
+>>>>>>> origin/main
     clearError: () => setError(''),
     signInWithGoogle: () => run(async ({ auth, GoogleAuthProvider, signInWithPopup, signInWithRedirect }) => {
       const provider = new GoogleAuthProvider();

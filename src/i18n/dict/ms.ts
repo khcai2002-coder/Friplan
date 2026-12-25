@@ -403,10 +403,13 @@ export default {
   'login.forgotPassword': 'Lupa kata laluan?',
   'login.resetNeedEmail': 'Masukkan e-mel di atas dahulu, kemudian tekan “Lupa kata laluan?”.',
   'login.resetSent': 'Jika ada akaun untuk {email}, e-mel tetapan semula kata laluan akan dihantar. Semak folder spam juga. Jika anda daftar dengan Google, guna butang Google.',
+<<<<<<< HEAD
   'login.guestButton': 'Cuba sebagai tetamu',
   'login.guestName': 'Nama anda',
   'login.guestEnter': 'Masuk sebagai tetamu',
   'login.guestWarning': 'Akaun tetamu hanya untuk mencuba. Jika anda log keluar, tukar telefon atau padam data pelayar, anda tidak boleh masuk semula. Untuk kekalkan, simpan akaun di ⚙ dahulu.',
+=======
+>>>>>>> origin/main
   'login.brandName': 'Friplan',
   'login.heroAlt': 'Sinaran Lisbon dan trem kuning klasik',
   'login.heroEyebrow': 'Jurnal mesra · Buku jalan kawan',
@@ -582,4 +585,5 @@ export default {
   'demo.penang.poll.1.title': 'Muzium Peranakan & Cendol Teochew',
   'demo.penang.poll.1.desc': 'Aktiviti klasik wajib pergi!',
   'demo.penang.memo.1': 'Bawa semburan pelindung suria & payung lipat',
+  'testSite.banner': 'Ini tapak ujian. Sila guna alamat baharu: {host}',
 } satisfies Dictionary;

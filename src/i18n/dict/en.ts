@@ -403,10 +403,13 @@ export default {
   'login.forgotPassword': 'Forgot password?',
   'login.resetNeedEmail': 'Enter your email above first, then tap “Forgot password?”.',
   'login.resetSent': 'If an account exists for {email}, a password reset email is on its way. Check your spam folder too. If you signed up with Google, use the Google button instead.',
+<<<<<<< HEAD
   'login.guestButton': 'Guest trial',
   'login.guestName': 'Your name',
   'login.guestEnter': 'Enter as guest',
   'login.guestWarning': 'Guest accounts are for trying out the app. Signing out, switching devices, or clearing browser data will lock you out. To keep it, save your account in ⚙ first.',
+=======
+>>>>>>> origin/main
   'login.brandName': 'Friplan',
   'login.heroAlt': 'Warm Lisbon sunlight and vintage yellow tram',
   'login.heroEyebrow': 'Cozy journal · Friends\' travel book',
@@ -582,4 +585,5 @@ export default {
   'demo.penang.poll.1.title': 'Peranakan Mansion & Teochew cendol',
   'demo.penang.poll.1.desc': 'A must-do classic!',
   'demo.penang.memo.1': 'Bring sunscreen spray and a folding umbrella',
+  'testSite.banner': 'This is the test site. Please use the new address: {host}',
 } satisfies Dictionary;

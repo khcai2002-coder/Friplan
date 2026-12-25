@@ -1,4 +1,29 @@
 import { tr, type Key } from '../i18n/translate.ts';
+<<<<<<< HEAD
+=======
+
+export type ResetOutcome =
+  | 'sent'
+  | Extract<Key, 'auth.tooManyRequests' | 'auth.networkFailed' | 'auth.invalidEmail' | 'auth.actionFailed'>;
+
+export function resetOutcome(code: string | undefined, online = true): ResetOutcome {
+  if (!online) return 'auth.networkFailed';
+  switch (code) {
+    case undefined:
+    case 'auth/user-not-found':
+    case 'auth/user-disabled':
+      return 'sent';
+    case 'auth/too-many-requests':
+      return 'auth.tooManyRequests';
+    case 'auth/network-request-failed':
+      return 'auth.networkFailed';
+    case 'auth/invalid-email':
+      return 'auth.invalidEmail';
+    default:
+      return 'auth.actionFailed';
+  }
+}
+>>>>>>> origin/main
 
 export type ResetOutcome =
   | 'sent'

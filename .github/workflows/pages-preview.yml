@@ -44,7 +44,11 @@ jobs:
           VITE_FIREBASE_STORAGE_BUCKET: ${{ vars.VITE_FIREBASE_STORAGE_BUCKET }}
           VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
+<<<<<<< HEAD
           VITE_GUEST_LOGIN: ${{ vars.VITE_GUEST_LOGIN }}
+=======
+          VITE_TEST_BANNER_URL: ${{ vars.VITE_TEST_BANNER_URL }}
+>>>>>>> origin/main
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist
