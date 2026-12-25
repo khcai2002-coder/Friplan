@@ -1,4 +1,4 @@
-import { normalizeCategory, type StickerKey } from '../utils/categories';
+import { categoryLabel, normalizeCategory, type StickerKey } from '../utils/categories';
 import airport from '../assets/stickers/airport.png';
 import hotel from '../assets/stickers/hotel.png';
 import transit from '../assets/stickers/transit.png';
@@ -18,7 +18,7 @@ export function CategorySticker({ category, className = 'size-9' }: {
   className?: string;
 }) {
   return (
-    <img src={stickers[normalizeCategory(category)]} alt={category}
+    <img src={stickers[normalizeCategory(category)]} alt={categoryLabel(category)}
       loading="lazy" decoding="async" draggable={false}
       className={`object-contain shrink-0 ${className}`} />
   );

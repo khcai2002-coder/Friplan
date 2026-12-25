@@ -4,6 +4,7 @@ import {
   runTransaction, serverTimestamp, setDoc, snapshotEqual, updateDoc, writeBatch,
   type QueryDocumentSnapshot, type Unsubscribe,
 } from 'firebase/firestore';
+import { tr } from '../i18n/translate.ts';
 import type { ItineraryItem, Member, Trip } from '../types/trip';
 import type { PastCompanion } from '../utils/ticket';
 import { companionWrites } from './companionData';
@@ -46,7 +47,7 @@ export async function createTrip(
   const store = db();
   const trip = doc(collection(store, 'trips'));
   const inviteToken = generateInviteToken();
-  const organizerName = user.displayName?.trim() || '发起人';
+  const organizerName = user.displayName?.trim() || '发起人'; // stored in Firestore: data value, not translated
   const createdAt = serverTimestamp();
   const batch = writeBatch(store);
   batch.set(trip, {
@@ -81,7 +82,7 @@ export async function addCompanions(
   trip: Pick<Trip, 'id'>, people: PastCompanion[],
 ): Promise<{ added: number; failed: number }> {
   const addedBy = auth().currentUser?.uid;
-  if (!addedBy) throw new Error('请先登录');
+  if (!addedBy) throw new Error(tr('trip.signInRequired'));
   const store = db();
   let added = 0;
   for (const person of people) {
@@ -116,7 +117,7 @@ export async function joinTrip(user: Pick<User, 'uid'>, token: string, displayNa
   if (!tombstone.exists() && (await getDocFromServer(pointer)).exists()) return tripId;
 
   const name = displayName.trim();
-  if (!name || name.length > 20) throw new Error('请输入 1 至 20 个字符的名字');
+  if (!name || name.length > 20) throw new Error(tr('trip.invalidNameLength'));
   const joinedAt = serverTimestamp();
   const batch = writeBatch(store);
   if (tombstone.exists()) {
@@ -168,7 +169,7 @@ function departure(trip: Trip, uid: string, by: string, displayName: string, ava
 }
 
 export async function leaveTrip(uid: string, trip: Trip, displayName: string, avatarBg: string) {
-  if (!canLeaveTrip({ id: uid }, trip) || auth().currentUser?.uid !== uid) throw new Error('无法退出行程');
+  if (!canLeaveTrip({ id: uid }, trip) || auth().currentUser?.uid !== uid) throw new Error(tr('trip.cannotLeave'));
   const batch = departure(trip, uid, uid, displayName, avatarBg);
   // Include private items in the leave batch so a rejected leave preserves them.
   const personal = collection(db(), 'trips', trip.id, 'privateMemos', uid, 'items');
@@ -182,7 +183,7 @@ export async function leaveTrip(uid: string, trip: Trip, displayName: string, av
 
 export async function removeMember(trip: Trip, member: Member) {
   const by = auth().currentUser?.uid;
-  if (!by || by === member.id || !canRemoveMember({ id: by }, trip, member)) throw new Error('无法移除旅伴');
+  if (!by || by === member.id || !canRemoveMember({ id: by }, trip, member)) throw new Error(tr('trip.cannotRemoveCompanion'));
   await departure(trip, member.id, by, member.name, member.avatarBg).commit();
 }
 
@@ -200,7 +201,7 @@ function cleanupStore(guard?: QueryDocumentSnapshot): CleanupStore {
       // A concurrent rejoin replaces the pointer and removes the tombstone.
       // Never let a stale cleanup erase the new membership or its private items.
       if (guard) return runTransaction(store, async tx => {
-        if (!snapshotEqual(await tx.get(guard.ref), guard)) throw new Error('行程成员已变更');
+        if (!snapshotEqual(await tx.get(guard.ref), guard)) throw new Error(tr('trip.membersChanged'));
         for (const path of paths) tx.delete(doc(store, path));
       });
       const batch = writeBatch(store);
@@ -214,7 +215,7 @@ function cleanupStore(guard?: QueryDocumentSnapshot): CleanupStore {
 export async function deleteTrip(trip: Trip, uid: string) {
   const current = (await getDocFromServer(doc(db(), 'trips', trip.id))).data();
   if (!current) return;
-  if (uid !== current.organizerUid || auth().currentUser?.uid !== uid) throw new Error('无法删除行程');
+  if (uid !== current.organizerUid || auth().currentUser?.uid !== uid) throw new Error(tr('trip.cannotDelete'));
   await deleteTripTree(cleanupStore(), trip.id, uid, current.inviteToken ?? '', current.deleting === true);
 }
 

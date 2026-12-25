@@ -1,3 +1,4 @@
+import { tr, type Key } from '../i18n/translate.ts';
 import { canTick, isMemoTickedByMember, memoProgress, orderedMemoRows } from './todos.ts';
 import { buildAdoptedItem, canChangeAdoptedStop, evaluatePoll, presentPoll } from './polls.ts';
 export { getMajorityThreshold } from './polls.ts';
@@ -44,11 +45,11 @@ export function extractTextSegments(description: string): TextSegment[] {
         text: description.slice(lastIndex, match.index),
       });
     }
-    let platform: TextSegment['platform'] = '参考链接';
+    let platform: TextSegment['platform'] = tr('trip.linkReference');
     if (/xiaohongshu\.com|xhslink\.com/i.test(url)) {
-      platform = '小红书攻略';
+      platform = tr('trip.linkXiaohongshu');
     } else if (/instagram\.com|instagr\.am/i.test(url)) {
-      platform = 'Instagram 灵感';
+      platform = tr('trip.linkInstagram');
     }
     segments.push({
       type: 'link',
@@ -291,7 +292,7 @@ export function departedMembers(docs: { id: string; data(): { displayName?: unkn
   return docs.map(doc => {
     const { displayName, avatarBg } = doc.data();
     return {
-      id: doc.id, name: typeof displayName === 'string' && displayName.trim() || '旅伴',
+      id: doc.id, name: typeof displayName === 'string' && displayName.trim() || tr('common.companion'),
       avatarBg: typeof avatarBg === 'string' && avatarBg || '#5A7D66',
     };
   });
@@ -301,7 +302,7 @@ export function stopAdderLabel(item: Pick<ItineraryItem, 'addedBy' | 'createdBy'
   const member = trip.members.find(m => m.id === item.addedBy);
   if (member) return member.name;
   const former = trip.departed.find(m => m.id === item.addedBy);
-  return former ? `${former.name} 已离开` : item.createdBy || '旅伴';
+  return former ? tr('stop.adderLeft', { name: former.name }) : item.createdBy || tr('common.companion');
 }
 
 export function canManageItem(trip: Roster, item: Pick<ItineraryItem, 'addedBy'>, uid: string) {
@@ -411,19 +412,19 @@ export interface ReceiptSummary {
   usagePercent: number;
 }
 
-const RECEIPT_CATEGORY_LABELS: Record<ItineraryCategory, string> = {
-  机场: '往返航班与机场',
-  住宿: '酒店住宿',
-  餐饮: '餐饮美食',
-  咖啡馆: '咖啡馆与甜品',
-  交通: '当地交通',
-  景点: '景点门票',
-  演出: '演出',
-  博物馆: '博物馆',
-  购物: '购物手信',
-  活动: '活动体验',
-  体验: '当地体验',
-  其他: '其他支出',
+const RECEIPT_CATEGORY_LABEL_KEYS: Record<ItineraryCategory, Key> = {
+  机场: 'receipt.catAirport',
+  住宿: 'receipt.catHotel',
+  餐饮: 'receipt.catFood',
+  咖啡馆: 'receipt.catCafe',
+  交通: 'receipt.catTransit',
+  景点: 'receipt.catSight',
+  演出: 'category.show',
+  博物馆: 'category.museum',
+  购物: 'receipt.catShopping',
+  活动: 'receipt.catActivity',
+  体验: 'receipt.catExperience',
+  其他: 'receipt.catOther',
 };
 
 const RECEIPT_CATEGORY_ORDER: ItineraryCategory[] = [
@@ -478,7 +479,7 @@ export function aggregateReceiptByCategory(
     const entry = byCat.get(cat)!;
     return {
       category: cat,
-      label: RECEIPT_CATEGORY_LABELS[cat],
+      label: tr(RECEIPT_CATEGORY_LABEL_KEYS[cat]),
       amount: fromMinor(entry.cents, activeGroup.currency),
       itemCount: entry.items.length,
     };
