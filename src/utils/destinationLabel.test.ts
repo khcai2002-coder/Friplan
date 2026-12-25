@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { createTranslator, setActiveTranslator } from '../i18n/translate.ts';
+import { getLocale, saveLocale } from '../i18n/locales.ts';
+import { createTranslator, loadDictionary, setActiveTranslator } from '../i18n/translate.ts';
 import { COUNTRY_PRESETS, filterDestinations, getCities, matchDestination } from '../data/destinations.ts';
 import { cityLabel, countryLabel, destinationBoxModel, destinationLabel } from './destinationLabel.ts';
 import { ticketModel, pastCompanions, resolveSavedTripTitle } from './ticket.ts';
@@ -117,7 +118,7 @@ test('destination search and exact matching ignore translated labels', t => {
   assert.equal(matchDestination(jpCities, 'Kyoto')?.city, '京都');
 });
 
-test('saved fallback trip title uses original stored country or city, never translated labels', t => {
+test('saved fallback trip title uses displayed place labels while keeping zh-CN and typed titles', t => {
   t.after(() => setActiveTranslator(createTranslator({})));
   assert.equal(resolveSavedTripTitle('', { country: '日本', city: '京都' }), '京都之旅');
   assert.equal(resolveSavedTripTitle('  ', { country: '日本', city: ' ' }), '日本之旅');
@@ -129,9 +130,26 @@ test('saved fallback trip title uses original stored country or city, never tran
   });
   setActiveTranslator(translated);
 
-  assert.equal(resolveSavedTripTitle('', { country: '日本', city: '京都' }, translated), '京都 Trip');
-  assert.equal(resolveSavedTripTitle('   ', { country: '日本', city: '  ' }, translated), '日本 Trip');
+  assert.equal(resolveSavedTripTitle('', { country: '日本', city: '京都' }, translated), 'Kyoto Trip');
+  assert.equal(resolveSavedTripTitle('   ', { country: '日本', city: '  ' }, translated), 'Japan Trip');
   assert.equal(resolveSavedTripTitle('  Autumn   Leaf  ', { country: '日本', city: '京都' }, translated), 'Autumn Leaf');
+});
+
+test('saved fallback trip title in English uses displayed Kyoto without altering stored destination', async t => {
+  const prevLocale = getLocale();
+  t.after(() => {
+    saveLocale(prevLocale);
+    setActiveTranslator(createTranslator({}));
+  });
+  saveLocale('en');
+  const enTranslator = createTranslator(await loadDictionary('en'));
+  setActiveTranslator(enTranslator);
+
+  const destination = { country: '日本', city: '京都' };
+  const title = resolveSavedTripTitle('', destination, enTranslator);
+  assert.ok(title.includes('Kyoto'));
+  assert.ok(!title.includes('京都'));
+  assert.deepEqual(destination, { country: '日本', city: '京都' });
 });
 
 test('pastCompanions deduplicates by original stored place names rather than translated labels', t => {

@@ -122,8 +122,9 @@ export function resolveSavedTripTitle(
   destination: Pick<Destination, 'country' | 'city'>,
   translate: Translator = tr,
 ): string {
+  const city = destination.city.trim();
   return title.replace(/\s+/g, ' ').trim()
-    || translate('ticket.defaultTitle', { place: destination.city.trim() || destination.country });
+    || translate('ticket.defaultTitle', { place: city ? cityLabel(city) : countryLabel(destination.country) });
 }
 
 export type PastCompanion = Pick<Member, 'id' | 'name' | 'avatarBg'> & {
