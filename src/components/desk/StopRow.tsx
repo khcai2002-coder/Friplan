@@ -58,7 +58,7 @@ export function NotebookEntry({ item, member, name, status, actions, onFocus }: 
   return (
     <article>
       <div className="flex items-start gap-1.5">
-        <time className="planner-time tabular-nums">
+        <time className="planner-time shrink-0 tabular-nums">
           <AlarmClock size={20} strokeWidth={1.6} />{item.time || '--:--'}
         </time>
         {status}
@@ -100,9 +100,9 @@ export function StopRow({ trip, item, memberId, primary, notebook, onFocus, onOp
   const editable = !poll && (item.fromPollId ? canChangeAdoptedStop(trip, item, memberId)
     : canManageItem(trip, item, memberId));
   const status = poll || pending ? (
-    <button type="button" className={notebook ? 'cursor-pointer' : 'min-h-11 cursor-pointer'}
+    <button type="button" className={notebook ? 'flex min-h-(--rule-step) min-w-0 items-center cursor-pointer' : 'min-h-11 min-w-0 cursor-pointer'}
       onClick={() => onOpenMemo({ kind: poll ? 'poll' : 'pending', id: item.id })}>
-      <span className={`whitespace-nowrap rounded-full px-2 ${notebook ? '' : 'py-1 text-sm font-medium'} ${poll ? 'bg-blue-100 text-blue-900' : 'bg-amber-100 text-amber-900'}`}>
+      <span className={`inline-block max-w-full rounded-full px-2 leading-tight [overflow-wrap:anywhere] ${notebook ? 'py-0.5' : 'py-1 text-sm font-medium'} ${poll ? 'bg-blue-100 text-blue-900' : 'bg-amber-100 text-amber-900'}`}>
         {t(poll ? 'stop.pendingVote' : 'stop.pendingConfirm')}
       </span>
     </button>
@@ -139,7 +139,7 @@ export function StopRow({ trip, item, memberId, primary, notebook, onFocus, onOp
     <article className="w-full min-w-0 wrap-anywhere">
       <div className="flex min-h-11 items-center gap-1.5">
         <AlarmClock size={22} strokeWidth={1.6} className="shrink-0" />
-        <time className="whitespace-nowrap text-[22px] font-bold tabular-nums">{item.time || '--:--'}</time>
+        <time className="shrink-0 whitespace-nowrap text-[22px] font-bold tabular-nums">{item.time || '--:--'}</time>
         {status}
         {actions}
       </div>

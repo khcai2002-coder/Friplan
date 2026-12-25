@@ -21,6 +21,7 @@ import {
   buildGoogleMapsDirectionsUrl, computeMapCameraFocus, dayPrimary, getMapDisplayItems, routeStops,
 } from '../../utils/tripRules';
 import { CategorySticker } from '../ItineraryIcons';
+import { FitLabel } from '../FitLabel';
 
 export type PendingSearchPlace = Place;
 
@@ -365,9 +366,9 @@ export function LiveMap({
       })}
 
       <div hidden={!!searchPreview} className="absolute top-3 left-1/2 -translate-x-1/2 flex justify-center gap-2 w-[calc(100%-8rem)] max-w-[424px] z-10">
-        <label className="relative grid place-content-center text-center shrink-0 size-11 rounded-xl bg-[#fffaf0] shadow-md text-xs font-bold text-terracotta-dark focus-within:ring-2">
-          <CalendarDays aria-hidden className="mx-auto" size={17} />
-          {overview ? t('common.all') : `D${mapDayFilter}`}
+        <label className="relative flex flex-col items-center justify-center px-0.5 text-center shrink-0 size-11 rounded-xl bg-[#fffaf0] shadow-md text-xs font-bold text-terracotta-dark focus-within:ring-2">
+          <CalendarDays aria-hidden className="shrink-0" size={17} />
+          <FitLabel text={overview ? t('common.all') : `D${mapDayFilter}`} minPx={9} />
           <select aria-label={t('map.selectDay')} value={dayPicker.value} className="absolute inset-0 size-full cursor-pointer opacity-0"
             onChange={event => onChangeMapDayFilter(event.target.value === 'all' ? 'all' : Number(event.target.value))}>
             {dayPicker.placeholder && <option value="" disabled hidden />}
