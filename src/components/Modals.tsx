@@ -22,7 +22,7 @@ import {
   X,
 } from 'lucide-react';
 import type { ItineraryIconKey, ItineraryItem, Member, Trip } from '../types/trip';
-import { categoryPage, categoryPages, normalizeCategory, stepCategoryPage, swipeDirection, type StickerKey } from '../utils/categories';
+import { categoryLabel, categoryPage, categoryPages, normalizeCategory, stepCategoryPage, swipeDirection, type StickerKey } from '../utils/categories';
 import { CategorySticker } from './ItineraryIcons';
 import { getDestinationPreset } from '../data/destinations';
 import { Avatar, DeleteButton, stopAdder } from './desk/StopRow';
@@ -115,14 +115,14 @@ function CategoryPicker({ selected, onSelect }: {
         {categoryPages.map((options, index) => (
           <div key={index} inert={index !== page} className="grid w-full shrink-0 grid-cols-6">
             {options.map(opt => (
-              <button key={opt.key} type="button" aria-label={opt.category} aria-pressed={selected === opt.key}
+              <button key={opt.key} type="button" aria-label={categoryLabel(opt.category)} aria-pressed={selected === opt.key}
                 onClick={() => onSelect(opt.category)}
                 className="flex min-w-0 cursor-pointer flex-col items-center gap-1 px-0.5 text-sm -outline-offset-2">
                 <span className={`grid aspect-square w-full max-w-13 place-items-center rounded-full border p-1 ${selected === opt.key
                   ? 'border-amber-500 bg-[#FDE7B8]' : 'border-espresso/25 hover:bg-espresso/5'}`}>
                   <CategorySticker category={opt.category} className="size-full min-h-0 min-w-0" />
                 </span>
-                {opt.category}
+                {categoryLabel(opt.category)}
               </button>
             ))}
           </div>

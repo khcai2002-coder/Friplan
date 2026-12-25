@@ -208,5 +208,5 @@ export interface TextSegment {
   type: 'text' | 'link';
   text: string;
   url?: string;
-  platform?: '小红书攻略' | 'Instagram 灵感' | '参考链接';
+  platform?: string;
 }

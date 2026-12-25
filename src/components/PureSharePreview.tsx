@@ -1,6 +1,7 @@
 import React from 'react';
 import { ArrowLeft, Calendar, MapPin, ShieldCheck } from 'lucide-react';
 import type { PublicShare } from '../utils/publicShare';
+import { categoryLabel } from '../utils/categories';
 import {
   DoodleCompass,
   StickerButton,
@@ -109,7 +110,7 @@ export function PureSharePreview({ data, onBack }: PureSharePreviewProps) {
                             <MapPin className="w-3.5 h-3.5 text-[#D98A3C] shrink-0" />
                             <span>{item.location}</span>
                             <span aria-hidden="true">·</span>
-                            <span>{item.category}</span>
+                            <span>{categoryLabel(item.category)}</span>
                           </p>
                         </div>
                       </div>
