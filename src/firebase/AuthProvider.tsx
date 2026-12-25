@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import type { User } from 'firebase/auth';
 import { authErrorMessage } from './authError';
 import { accountCapabilities, type AccountChange } from './account';
+import { useT } from '../i18n';
 import { parseJoinHash } from '../utils/invite';
 
 const pendingInvite = 'friplan_pending_invite';
@@ -36,6 +37,7 @@ function errorCode(error: unknown) {
 type AuthClient = typeof import('./authClient');
 
 function useAuthState(sdk?: AuthClient) {
+  const { t } = useT();
   const [user, setUser] = useState<Account | null>(null);
   const [loading, setLoading] = useState(Boolean(sdk));
   const [busy, setBusy] = useState(false);
@@ -68,33 +70,33 @@ function useAuthState(sdk?: AuthClient) {
 
   async function saveAccount(change: AccountChange): Promise<string> {
     const current = sdk?.auth().currentUser;
-    if (!sdk || !current || current.uid !== user?.uid) return '请重新登录后再试。';
-    if (busy) return '请稍后再试。';
+    if (!sdk || !current || current.uid !== user?.uid) return t('auth.requiresRecentLogin');
+    if (busy) return t('auth.tryAgainLater');
     setBusy(true);
     try {
       if (change.kind === 'name') {
         const displayName = change.displayName.trim();
-        if (!displayName || Array.from(displayName).length > 20) return '显示名称需为 1 至 20 个字符。';
+        if (!displayName || Array.from(displayName).length > 20) return t('account.displayNameLength');
         await sdk.updateProfile(current, { displayName });
         if (sdk.auth().currentUser === current) setUser(account(current));
         try {
           const { updateMemberNames } = await import('./trips');
           const { succeeded, failed } = await updateMemberNames(current.uid, displayName);
-          return `名称已保存。行程同步成功 ${succeeded} 个，失败 ${failed} 个。`;
+          return t('account.nameSavedSyncSummary', { succeeded, failed });
         } catch {
-          return '名称已保存，无法读取行程列表，请稍后重新保存。';
+          return t('account.nameSavedSyncFailed');
         }
       }
-      if (!current.email || !user.capabilities.canChangePassword) return '无法修改登录信息。';
+      if (!current.email || !user.capabilities.canChangePassword) return t('account.cannotChangeLogin');
       const credential = sdk.EmailAuthProvider.credential(current.email, change.currentPassword);
       await sdk.reauthenticateWithCredential(current, credential);
       if (change.kind === 'email') {
         const newEmail = change.newEmail.trim();
         await sdk.verifyBeforeUpdateEmail(current, newEmail);
-        return `验证邮件已发送到 ${newEmail}，点击邮件里的链接后邮箱才会更换；在此之前仍用旧邮箱登录。`;
+        return t('account.verifyEmailSent', { email: newEmail });
       }
       await sdk.updatePassword(current, change.password);
-      return '密码已更新。';
+      return t('account.passwordUpdated');
     } catch (reason) {
       return authErrorMessage(errorCode(reason), 'account');
     } finally {
@@ -131,7 +133,7 @@ function useAuthState(sdk?: AuthClient) {
         await updateProfile(result.user, { displayName: displayName.trim() });
         if (auth().currentUser === result.user) setUser(account(result.user));
       } catch {
-        setError('账号已创建，但显示名称未能保存。');
+        setError(t('auth.accountCreatedNameFailed'));
       }
     }),
     signOut: () => run(({ auth, signOut }) => signOut(auth())),

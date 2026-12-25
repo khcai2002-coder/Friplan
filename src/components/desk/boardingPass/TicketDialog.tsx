@@ -1,9 +1,11 @@
 import { useId, useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useT } from '../../../i18n';
 
-export function TicketDialog({ title, children, cancel = '取消', confirm, danger, disabled, onClose, onConfirm }: {
+export function TicketDialog({ title, children, cancel, confirm, danger, disabled, onClose, onConfirm }: {
   title: string; children: ReactNode; cancel?: string; confirm?: string; danger?: boolean;
   disabled?: boolean; onClose: () => void; onConfirm?: () => void;
 }) {
+  const { t } = useT();
   const id = useId();
   const ref = useRef<HTMLDialogElement>(null);
   useLayoutEffect(() => {
@@ -23,7 +25,7 @@ export function TicketDialog({ title, children, cancel = '取消', confirm, dang
     <h2 id={id}>{title}</h2>
     <div className="tk-body">{children}</div>
     <div className="tk-btns">
-      <button type="button" className="tk-btn" onClick={onClose}>{cancel}</button>
+      <button type="button" className="tk-btn" onClick={onClose}>{cancel ?? t('common.cancel')}</button>
       {confirm && <button type="button" className={'tk-btn ' + (danger ? 'tk-red' : 'tk-primary')}
         disabled={disabled} onClick={() => { onClose(); onConfirm?.(); }}>{confirm}</button>}
     </div>

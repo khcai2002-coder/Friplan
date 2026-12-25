@@ -2,6 +2,7 @@ import type { CostChange } from '../../firebase/costData';
 import type { PlannerShelf } from './PlannerNavigation';
 import type { ShelfEntry } from '../../utils/shelf';
 import React, { useLayoutEffect, useRef } from 'react';
+import { useT } from '../../i18n';
 import { cornerTransform } from '../../utils/desk';
 import { X } from 'lucide-react';
 import type { ItineraryItem, Member, MemoItem, MemoOwners, Trip, UserRole } from '../../types/trip';
@@ -60,15 +61,18 @@ export type DrawerProps<T = DeskModuleDrawersProps> = T & {
 
 const drawerConfig = {
   receipt: {
-    label: '预算收据',
+    labelKey: 'desk.receiptDrawer' as const,
+    closeKey: 'desk.collapseReceipt' as const,
     closeClassName: 'min-h-[38px] min-w-[38px] rounded-xl text-[#705C4E] hover:bg-[#F5EDDC] flex items-center justify-center cursor-pointer',
   },
   memo: {
-    label: '备忘录',
+    labelKey: 'desk.memo' as const,
+    closeKey: 'desk.collapseMemo' as const,
     closeClassName: 'ml-auto grid size-10 shrink-0 place-items-center rounded-full bg-black/5 hover:bg-black/10 cursor-pointer [&>svg]:size-5',
   },
   planner: {
-    label: '螺旋笔记本',
+    labelKey: 'desk.plannerDrawer' as const,
+    closeKey: 'desk.collapsePlanner' as const,
     closeClassName: 'ml-auto size-11 rounded-full bg-black/5 hover:bg-black/10 grid place-items-center cursor-pointer shrink-0 [&>svg]:size-5',
   },
 };
@@ -82,6 +86,7 @@ export function DeskModuleDrawers(props: DeskModuleDrawersProps | BoardingProps)
 }
 
 function DeskPanels(props: DeskModuleDrawersProps) {
+  const { t } = useT();
   const { activeDrawer, onClose } = props;
 
   const dialog = useRef<HTMLDialogElement>(null);
@@ -155,7 +160,7 @@ function DeskPanels(props: DeskModuleDrawersProps) {
   const renderShell = (content: React.ReactNode) => (
     <dialog
       ref={dialog}
-      aria-label={voting ? '投票' : activeDrawer ? drawerConfig[activeDrawer].label : undefined}
+      aria-label={voting ? t('vote.title') : activeDrawer ? t(drawerConfig[activeDrawer].labelKey) : undefined}
       onCancel={event => { event.preventDefault(); shrink(); }}
       data-testid={`desk-drawer-${activeDrawer}`}
       onFocusCapture={handleDrawerFocusCapture}
@@ -171,11 +176,11 @@ function DeskPanels(props: DeskModuleDrawersProps) {
 
   const getShell = (drawer: keyof typeof drawerConfig) => {
     if (drawer !== activeDrawer) return null;
-    const { label, closeClassName } = drawerConfig[drawer];
+    const { closeKey, closeClassName } = drawerConfig[drawer];
     return {
       originAnim: 'desk-panel',
       closeButton: (
-        <button type="button" onClick={shrink} aria-label={`收起${label}`} className={closeClassName}>
+        <button type="button" onClick={shrink} aria-label={t(closeKey)} className={closeClassName}>
           <X className="w-4 h-4" />
         </button>
       ),

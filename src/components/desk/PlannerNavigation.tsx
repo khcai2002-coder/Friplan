@@ -1,5 +1,6 @@
 import { useRef, type HTMLAttributes } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { useT } from '../../i18n';
 import { adjacentPage, type ShelfSections } from '../../utils/shelfUi';
 
 export interface PlannerShelf {
@@ -9,6 +10,7 @@ export interface PlannerShelf {
 }
 
 export function usePlannerNavigation(day: number | 'all', availableDays: number[], onChange: (day: number | 'all') => void, shelf: PlannerShelf) {
+  const { t } = useT();
   const adjacent = (step: -1 | 1) => adjacentPage(shelf.open ? 'shelf' : day,
     availableDays.length, shelf.sections.length > 0, step);
   const start = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -49,7 +51,7 @@ export function usePlannerNavigation(day: number | 'all', availableDays: number[
   function arrow(step: -1 | 1, small = false) {
     const previous = step < 0;
     const next = adjacent(step);
-    const label = next === 'shelf' ? '搁置的计划' : next === 'all' ? '全部' : previous ? '前一天' : '后一天';
+    const label = next === 'shelf' ? t('desk.shelvedPlans') : next === 'all' ? t('common.all') : t(previous ? 'planner.prevDay' : 'planner.nextDay');
     const Icon = previous ? ChevronLeft : ChevronRight;
     return (
       <button type="button" aria-label={label}

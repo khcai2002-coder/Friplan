@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { isRealMode } from '../../firebase/config';
+import { useT } from '../../i18n';
 import type { Trip, UserRole } from '../../types/trip';
 import { boardingInviteLink } from '../../utils/invite';
 
@@ -9,6 +10,7 @@ export function InviteLinkPanel({ trip, role, onCopyInviteLink, testId }: {
   onCopyInviteLink: (link: string) => Promise<boolean>;
   testId: string;
 }) {
+  const { t } = useT();
   const inviteLink = boardingInviteLink(
     role,
     trip.inviteCode,
@@ -24,7 +26,7 @@ export function InviteLinkPanel({ trip, role, onCopyInviteLink, testId }: {
   if (!inviteLink) return null;
   return (
     <div className="rounded-xl border border-[#D8C4A4] bg-[#FCF8EE] p-3 text-xs text-[#49382C]">
-      <p className="font-bold">邀请链接{!isRealMode && '（示例）'}</p>
+      <p className="font-bold">{t(isRealMode ? 'invite.title' : 'invite.demoTitle')}</p>
       <div className="flex items-center gap-2 my-1">
         <span className="flex-1 min-w-0 break-all font-mono select-all">{inviteLink}</span>
         <button
@@ -34,10 +36,10 @@ export function InviteLinkPanel({ trip, role, onCopyInviteLink, testId }: {
           aria-live="polite"
           className="min-h-[44px] min-w-[64px] shrink-0 rounded-lg bg-[#49382C] text-[#FBF7EE] font-bold cursor-pointer"
         >
-          {copiedLink === inviteLink ? '已复制' : '复制'}
+          {t(copiedLink === inviteLink ? 'invite.copied' : 'invite.copy')}
         </button>
       </div>
-      <p>好友通过链接加入时自行填写昵称。</p>
+      <p>{t('invite.nicknameHint')}</p>
     </div>
   );
 }

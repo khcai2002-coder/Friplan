@@ -1,13 +1,15 @@
 import React from 'react';
 import { ChevronLeft, X } from 'lucide-react';
+import { useT } from '../i18n';
 
 export function NotebookPageHeader({ title, closeLabel, onBack, onClose }: {
   title: string; closeLabel: string; onBack: () => void; onClose: () => void;
 }) {
+  const { t } = useT();
   const button = 'grid size-11 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-espresso/5';
   return (
     <header className="flex min-h-16 shrink-0 items-center border-b border-black/15 px-5 pt-[env(safe-area-inset-top)]">
-      <button type="button" aria-label="返回日程" className={button} onClick={onBack}>
+      <button type="button" aria-label={t('planner.backToSchedule')} className={button} onClick={onBack}>
         <ChevronLeft size={26} />
       </button>
       <h2 className="min-w-0 flex-1 text-center text-lg font-bold sm:text-xl">{title}</h2>

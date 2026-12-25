@@ -1,10 +1,12 @@
 import { Check } from 'lucide-react';
+import { useT } from '../../i18n';
 
 export function ConfirmChip({ disabled, onConfirm }: { disabled: boolean; onConfirm: () => void }) {
+  const { t } = useT();
   return (
-    <button type="button" disabled={disabled} onClick={onConfirm} aria-label="待确认，点击确认景点"
+    <button type="button" disabled={disabled} onClick={onConfirm} aria-label={t('stop.confirmStopAria')}
       className="inline-flex min-h-[44px] shrink-0 items-center gap-1 rounded-full border border-dashed border-terracotta-dark bg-[#FAECE7] px-3 text-xs font-bold text-terracotta-dark cursor-pointer hover:bg-[#F5D9CE] disabled:cursor-not-allowed disabled:opacity-60">
-      <Check size={16} /> 待确认
+      <Check size={16} /> {t('stop.pendingConfirm')}
     </button>
   );
 }
@@ -16,10 +18,11 @@ interface StampButtonProps {
 }
 
 export function StampButton({ completed, disabled, onToggle }: StampButtonProps) {
+  const { t } = useT();
   return (
     <button
       type="button"
-      aria-label={completed ? '取消打卡' : '盖章打卡'}
+      aria-label={t(completed ? 'stop.uncheckStamp' : 'stop.checkStamp')}
       aria-pressed={completed}
       disabled={disabled}
       onClick={onToggle}

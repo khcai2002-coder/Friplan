@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { User } from 'firebase/auth';
 import { getInvite, joinTrip, type Invite } from '../firebase/trips';
+import { useT } from '../i18n';
 import type { Trip } from '../types/trip';
 import { DoodleSuitcase, StickerButton } from './NotebookDecor';
 
@@ -12,6 +13,7 @@ interface JoinTripScreenProps {
 }
 
 export function JoinTripScreen({ token, user, trips, onClose }: JoinTripScreenProps) {
+  const { t } = useT();
   const [invite, setInvite] = useState<Invite | null | undefined>(token ? undefined : null);
   const [draft, setDraft] = useState<string>();
   const [joining, setJoining] = useState(false);
@@ -25,7 +27,7 @@ export function JoinTripScreen({ token, user, trips, onClose }: JoinTripScreenPr
     getInvite(token).then(result => {
       if (active) setInvite(result);
     }).catch(() => {
-      if (active) setError('无法读取邀请，请检查网络后重试。');
+      if (active) setError(t('join.loadFailed'));
     });
     return () => { active = false; };
   }, [token]);
@@ -46,7 +48,7 @@ export function JoinTripScreen({ token, user, trips, onClose }: JoinTripScreenPr
       if (id) setJoinedId(id);
       else setInvite(null);
     } catch {
-      setError('无法加入行程，请检查网络或向发起人确认邀请仍然有效。');
+      setError(t('join.joinFailed'));
     } finally {
       setJoining(false);
     }
@@ -56,31 +58,31 @@ export function JoinTripScreen({ token, user, trips, onClose }: JoinTripScreenPr
     <main className="min-h-screen grid place-items-center px-4 py-10 text-[#3B2E2A]">
       <section className="notebook-card rounded-3xl p-6 w-full min-w-0 max-w-md space-y-4">
         <h1 className="flex items-center gap-2 font-serif text-xl font-bold">
-          <DoodleSuitcase className="w-6 h-6 text-[#C85A32]" /> 行程邀请
+          <DoodleSuitcase className="w-6 h-6 text-[#C85A32]" /> {t('join.title')}
         </h1>
-        {invite === undefined && !error && <p role="status">正在读取邀请…</p>}
-        {invite === null && <p role="alert">邀请链接无效或已失效，请向发起人索取新链接。</p>}
+        {invite === undefined && !error && <p role="status">{t('join.loading')}</p>}
+        {invite === null && <p role="alert">{t('join.invalidInvite')}</p>}
         {invite && !existing && (
           <form className="space-y-4" onSubmit={event => {
             event.preventDefault();
             void join();
           }}>
-            <p className="break-words">{invite.organizerName} 邀请你加入</p>
+            <p className="break-words">{t('join.invitedBy', { name: invite.organizerName })}</p>
             <h2 className="font-serif text-2xl font-bold break-words">{invite.tripTitle}</h2>
-            <label className="block text-sm">你在行程中的名字（最多 20 个字符）
+            <label className="block text-sm">{t('join.nameLabel')}
               <input required maxLength={20} autoComplete="nickname" value={name} disabled={joining}
                 onChange={event => setDraft(event.target.value)}
                 className="block mt-2 w-full min-h-11 px-3 text-base rounded-xl bg-[#FFFDF8] border border-[#3B2E2A]/20" />
             </label>
             <StickerButton type="submit" size="lg" className="w-full disabled:opacity-60"
               disabled={joining || !name.trim()}>
-              {joining ? '正在加入…' : '加入'}
+              {joining ? t('join.joining') : t('join.joinButton')}
             </StickerButton>
           </form>
         )}
         {error && <p role="alert" className="text-red-800">{error}</p>}
         <button type="button" className="w-full min-h-11 underline" disabled={joining}
-          onClick={() => onClose()}>返回旅行桌面</button>
+          onClick={() => onClose()}>{t('join.backToDesk')}</button>
       </section>
     </main>
   );
