@@ -4,10 +4,11 @@ import { historyOrder, ticketOrder } from '../../utils/ticket';
 import { headerStatusText } from '../../utils/desk';
 import { canShareItinerary } from '../../utils/publicShare';
 import { canEndTrip } from '../../utils/tripRules';
-import { Folder, Settings, X } from 'lucide-react';
+import { Folder, Settings } from 'lucide-react';
 import { useT } from '../../i18n';
 import { LOCALES, type Locale } from '../../i18n/locales';
 import { useAuth } from '../../firebase/AuthProvider';
+import { GuestNoticeBanner } from '../GuestNoticeBanner';
 import { InviteLinkPanel } from './InviteLinkPanel';
 import { AccountDialog } from './AccountDialog';
 import { isRealMode } from '../../firebase/config';
@@ -151,7 +152,7 @@ export function DeskHeader({
     };
   }, [trip?.id, currentMember?.id, trip?.isHistory, trip?.deleting]);
 
-  const { user, signOut, busy, error, guestNotice, clearGuestNotice } = useAuth();
+  const { user, signOut, busy, error } = useAuth();
   const isGuest = isRealMode && Boolean(user?.isAnonymous);
   const [accountOpen, setAccountOpen] = React.useState(false);
   const [signOutConfirmOpen, setSignOutConfirmOpen] = React.useState(false);
@@ -284,16 +285,7 @@ export function DeskHeader({
       {isRealMode && accountOpen && user &&
         <AccountDialog name={accountName} onClose={() => { setAccountOpen(false); settings.current?.focus(); }} />}
       </header>
-      {isRealMode && guestNotice && (
-        <div role="status"
-          className="relative z-20 flex items-center justify-between gap-2 shrink-0 px-3 sm:px-5 py-1 bg-cream-deep border-b border-kraft text-xs sm:text-sm text-espresso">
-          <p className="min-w-0 break-words py-1.5">{guestNotice}</p>
-          <button type="button" aria-label={t('common.close')} onClick={clearGuestNotice}
-            className="grid size-11 shrink-0 -mr-2 place-items-center rounded-xl hover:bg-cream cursor-pointer">
-            <X size={18} />
-          </button>
-        </div>
-      )}
+      <GuestNoticeBanner />
     </>
   );
 }
