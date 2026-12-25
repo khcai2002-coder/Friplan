@@ -55,6 +55,7 @@ const categoryLabelKeys = {
 export function categoryLabel(category: string): string {
   if (category === '咖啡馆') return tr('category.cafe');
   if (category === '活动') return tr('category.event');
+  if (category === '体验') return tr('category.experience');
   const known = stickerCategories.find(option => option.category === category || option.key === category);
   return known ? tr(categoryLabelKeys[known.key]) : category;
 }
