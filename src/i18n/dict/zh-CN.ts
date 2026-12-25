@@ -558,4 +558,5 @@ export default {
   'demo.penang.poll.1.title': '娘惹博物馆与潮州煎蕊消暑',
   'demo.penang.poll.1.desc': '经典必逛行程！',
   'demo.penang.memo.1': '带防晒喷雾与折叠晴雨伞',
+  'testSite.banner': '这是测试站，请改用新地址：{host}',
 };

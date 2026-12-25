@@ -560,4 +560,5 @@ export default {
   'demo.penang.poll.1.title': 'พิพิธภัณฑ์เปอรานากัน & ลอดช่องแต้จิ๋ว',
   'demo.penang.poll.1.desc': 'ทริปคลาสสิกที่ห้ามพลาด!',
   'demo.penang.memo.1': 'พกสเปรย์กันแดดและร่มพับกันฝนกันแดด',
+  'testSite.banner': 'นี่คือเว็บทดสอบ โปรดใช้ที่อยู่ใหม่: {host}',
 } satisfies Dictionary;

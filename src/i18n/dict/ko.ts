@@ -560,4 +560,5 @@ export default {
   'demo.penang.poll.1.title': '페라나칸 박물관 & 조주 첸돌',
   'demo.penang.poll.1.desc': '무조건 가야 할 클래식 코스!',
   'demo.penang.memo.1': '선스프레이와 접이식 양우산 챙기기',
+  'testSite.banner': '테스트 사이트입니다. 새 주소를 이용해 주세요: {host}',
 } satisfies Dictionary;

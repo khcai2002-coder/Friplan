@@ -560,4 +560,5 @@ export default {
   'demo.penang.poll.1.title': 'プラナカン博物館＆潮州チェンドル',
   'demo.penang.poll.1.desc': '外せない定番コース！',
   'demo.penang.memo.1': '日焼け止めスプレーと折りたたみ晴雨兼用傘を持参',
+  'testSite.banner': 'これはテストサイトです。新しいアドレスをご利用ください：{host}',
 } satisfies Dictionary;

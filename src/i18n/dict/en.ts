@@ -560,4 +560,5 @@ export default {
   'demo.penang.poll.1.title': 'Peranakan Mansion & Teochew cendol',
   'demo.penang.poll.1.desc': 'A must-do classic!',
   'demo.penang.memo.1': 'Bring sunscreen spray and a folding umbrella',
+  'testSite.banner': 'This is the test site. Please use the new address: {host}',
 } satisfies Dictionary;

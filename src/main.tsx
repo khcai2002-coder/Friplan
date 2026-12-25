@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react';
 import { isRealMode } from './firebase/config';
 import {createRoot} from 'react-dom/client';
 import { I18nProvider, useT } from './i18n';
+import { TestSiteBanner } from './components/TestSiteBanner';
 import App from './App.tsx';
 import { AuthProvider, useAuth } from './firebase/AuthProvider';
 import '@fontsource/jetbrains-mono/latin-400.css';
@@ -59,6 +60,7 @@ const RealSession = lazy(async () => {
 
 createRoot(document.getElementById('root')!).render(
   <I18nProvider>
+    <TestSiteBanner />
     <Suspense fallback={<LoadingScreen />}>
       {isRealMode ? <RealSession /> : <AuthProvider><App /></AuthProvider>}
     </Suspense>
