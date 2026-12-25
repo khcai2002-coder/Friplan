@@ -179,6 +179,8 @@ export default {
   'ticket.shrinkDatesTitle': '日程を短くしますか？',
   'ticket.shrinkDatesConfirm': '短くする',
   'ticket.shrinkDatesBody': '{count}件の予定が「保留中の予定」に移動します。日程を延ばすと自動で戻ります。',
+  'ticket.shrinkDatesBodyCosts': '{count}件の予定が「保留中の予定」に移動し、{costs}件の費用が一時的に非表示になります。日程を延ばすと自動で戻ります。',
+  'ticket.shrinkDatesBodyCostsOnly': '{costs}件の費用が一時的に非表示になります。日程を延ばすと自動で戻ります。',
   'ticket.externalAlbum': '外部クラウドアルバム',
   'ticket.setAlbum': 'アルバム設定',
   'ticket.noAlbumSet': '未設定',

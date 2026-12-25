@@ -116,9 +116,23 @@ export function organizerRemovedMembers(trip: Pick<Trip, 'departed'>): Trip['dep
 
 export function datesShrinkImpact(trip: Trip, newStart: string, newEnd: string) {
   const newDays = dayCountOf(newStart, newEnd);
-  const moved = newDays >= trip.daysCount ? 0 : shelfGroups({ ...trip, daysCount: newDays })
+  const shrinking = newDays < trip.daysCount;
+  const moved = !shrinking ? 0 : shelfGroups({ ...trip, daysCount: newDays })
     .outOfRange.filter(entry => entry.originalDay <= trip.daysCount).length;
-  return { newDays, moved };
+  const hiddenCosts = !shrinking ? 0 : (trip.costs ?? []).filter(
+    cost => cost.day > newDays && cost.day <= trip.daysCount,
+  ).length;
+  return { newDays, moved, hiddenCosts };
+}
+
+export function shortenDatesReady({ isRealMode, tripId, syncedItemsId, costsSyncedId, pollSync }: {
+  isRealMode: boolean;
+  tripId: string;
+  syncedItemsId: string;
+  costsSyncedId: string;
+  pollSync: Trip['pollSync'];
+}): boolean {
+  return !isRealMode || (syncedItemsId === tripId && costsSyncedId === tripId && pollSync === 'synced');
 }
 
 export function resolveSavedTripTitle(

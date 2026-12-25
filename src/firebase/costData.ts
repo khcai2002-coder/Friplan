@@ -18,3 +18,7 @@ export function costDocToCost(snapshot: { id: string; data(): Record<string, any
   const { name, amountMinor, currency, day, addedBy, createdAt } = snapshot.data();
   return { id: snapshot.id, name, amountMinor, currency, day, addedBy, createdAt: createdAt?.toMillis() };
 }
+
+export function costsServerConfirmed(metadata: { fromCache: boolean; hasPendingWrites: boolean }) {
+  return !metadata.fromCache && !metadata.hasPendingWrites;
+}

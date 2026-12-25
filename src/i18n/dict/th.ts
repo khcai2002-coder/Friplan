@@ -179,6 +179,8 @@ export default {
   'ticket.shrinkDatesTitle': 'ย่นวันเดินทาง?',
   'ticket.shrinkDatesConfirm': 'ยืนยันย่นวัน',
   'ticket.shrinkDatesBody': '{count} จุดแวะจะย้ายไปแผนที่พักไว้ หากขยายวันจะกลับมาอัตโนมัติ',
+  'ticket.shrinkDatesBodyCosts': '{count} จุดแวะจะย้ายไปแผนที่พักไว้ และค่าใช้จ่าย {costs} รายการจะถูกซ่อนชั่วคราว หากขยายวันจะกลับมาอัตโนมัติ',
+  'ticket.shrinkDatesBodyCostsOnly': 'ค่าใช้จ่าย {costs} รายการจะถูกซ่อนชั่วคราว หากขยายวันจะกลับมาอัตโนมัติ',
   'ticket.externalAlbum': 'อัลบั้มคลาวด์ภายนอก',
   'ticket.setAlbum': 'ตั้งค่าอัลบั้ม',
   'ticket.noAlbumSet': 'ยังไม่ได้ตั้งอัลบั้ม',

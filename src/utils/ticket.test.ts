@@ -6,8 +6,13 @@ import type { Member, Trip } from '../types/trip';
 import { buildAdoptedItem, presentPoll } from './polls.ts';
 import {
   canAddCompanion, canDeleteFromTicket, canEditTicketMeta, canRemoveFromTicket, companionKey,
+<<<<<<< HEAD
   datesShrinkImpact, dayCountOf, historyOrder, organizerRemovedMembers, outsideTapAction, pastCompanions, pickTripAfterHistory, pickTripAfterRemoval,
   pickDeskTrip, ticketMember, ticketModel, ticketOrder,
+=======
+  datesShrinkImpact, dayCountOf, historyOrder, outsideTapAction, pastCompanions, pickTripAfterHistory, pickTripAfterRemoval,
+  pickDeskTrip, shortenDatesReady, ticketMember, ticketModel, ticketOrder,
+>>>>>>> origin/main
 } from './ticket.ts';
 import { removeDemoMember } from './tripRules.ts';
 
@@ -171,10 +176,37 @@ test('only newly out-of-range visible stops count, including adopted polls exact
   const t = { ...trip, items: [...hidden, item], polls: [poll] };
   assert.equal(dayCountOf('2028-02-28', '2028-03-01'), 3);
   assert.equal(dayCountOf('2099-01-01', '2099-01-01'), 1);
-  assert.deepEqual(shrink(t), { newDays: 2, moved: 2 });
+  assert.deepEqual(shrink(t), { newDays: 2, moved: 2, hiddenCosts: 0 });
   assert.equal(shrink({ ...t, items: [item, buildAdoptedItem(poll)] }).moved, 2);
   assert.equal(shrink({ ...t, items: [...hidden, { ...item, day: 2, restoredFrom: 'poll-p' }] }).moved, 0);
   assert.equal(datesShrinkImpact(t, '2099-05-01', '2099-05-04').moved, 0);
+});
+
+test('shortening dates counts only newly hidden standalone costs on removed days', () => {
+  const cost = (id: string, day: number) => ({
+    id, name: `Cost ${day}`, amountMinor: 500, currency: 'JPY', day, addedBy: 'a',
+  });
+  const costs = [cost('pre', 0), cost('d1', 1), cost('d2', 2), cost('d3', 3), cost('d4', 4), cost('late', 5)];
+  const item = {
+    id: 's', day: 3, time: '10:00', title: 'Tea', category: '餐饮', createdBy: 'a',
+    location: 'Cafe', description: '', lat: 1, lng: 2, currency: 'JPY', costAmount: 0,
+  } as const;
+  assert.deepEqual(
+    datesShrinkImpact({ ...trip, items: [], costs }, '2099-04-01', '2099-04-02'),
+    { newDays: 2, moved: 0, hiddenCosts: 2 },
+  );
+  assert.deepEqual(
+    datesShrinkImpact({ ...trip, items: [item], costs }, '2099-04-01', '2099-04-02'),
+    { newDays: 2, moved: 1, hiddenCosts: 2 },
+  );
+  assert.deepEqual(
+    datesShrinkImpact({ ...trip, items: [item], costs }, '2099-05-01', '2099-05-04'),
+    { newDays: 4, moved: 0, hiddenCosts: 0 },
+  );
+  assert.deepEqual(
+    datesShrinkImpact({ ...trip, items: [item], costs }, '2099-05-01', '2099-05-05'),
+    { newDays: 5, moved: 0, hiddenCosts: 0 },
+  );
 });
 
 test('companions use the latest shared names and two distinct places, excluding current and departed', () => {
@@ -234,6 +266,7 @@ test('demo companions get new friend ids and stay excluded after removal, with a
   assert.deepEqual(deleteDemoTrip([trip, ended], trip.id), [ended]);
 });
 
+<<<<<<< HEAD
 test('organizerRemovedMembers returns only departed entries removed by someone else', () => {
   const departed = [
     { id: 'u1', name: 'Left', avatarBg: '#111', removedBy: 'u1' },
@@ -243,4 +276,24 @@ test('organizerRemovedMembers returns only departed entries removed by someone e
   ];
   assert.deepEqual(organizerRemovedMembers({ departed }), [departed[1]]);
   assert.deepEqual(organizerRemovedMembers({ departed: [] }), []);
+=======
+test('shortening dates waits for stops, costs, and polls in real mode but not demo mode', () => {
+  const ready = {
+    isRealMode: true, tripId: 'now', syncedItemsId: 'now', costsSyncedId: 'now', pollSync: 'synced' as const,
+  };
+  assert.equal(shortenDatesReady({
+    isRealMode: false, tripId: 'now', syncedItemsId: '', costsSyncedId: '', pollSync: undefined,
+  }), true);
+  assert.equal(shortenDatesReady({
+    isRealMode: false, tripId: 'now', syncedItemsId: '', costsSyncedId: '', pollSync: 'error',
+  }), true);
+  assert.equal(shortenDatesReady(ready), true);
+  assert.equal(shortenDatesReady({ ...ready, costsSyncedId: '' }), false);
+  assert.equal(shortenDatesReady({ ...ready, costsSyncedId: 'other' }), false);
+  assert.equal(shortenDatesReady({ ...ready, syncedItemsId: '' }), false);
+  assert.equal(shortenDatesReady({ ...ready, syncedItemsId: 'other' }), false);
+  assert.equal(shortenDatesReady({ ...ready, pollSync: undefined }), false);
+  assert.equal(shortenDatesReady({ ...ready, pollSync: 'syncing' }), false);
+  assert.equal(shortenDatesReady({ ...ready, pollSync: 'error' }), false);
+>>>>>>> origin/main
 });

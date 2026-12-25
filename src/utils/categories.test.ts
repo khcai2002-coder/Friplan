@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { categoryPage, categoryPages, normalizeCategory, stepCategoryPage, swipeDirection, type StickerKey } from './categories.ts';
+import { categoryLabel, categoryPage, categoryPages, normalizeCategory, stepCategoryPage, stickerCategories, swipeDirection, type StickerKey } from './categories.ts';
+import zhHant from '../i18n/dict/zh-Hant.ts';
 
 test('six stickers fit on the first page and the remaining three keep their order', () => {
   const keys: StickerKey[][] = [
@@ -36,4 +37,11 @@ test('stored categories select the matching sticker', () => {
   for (const [category, key] of Object.entries(expected)) {
     assert.equal(normalizeCategory(category), key, category);
   }
+});
+
+test('show category displays 表演 in zh-CN and zh-Hant while stored value stays 演出', () => {
+  assert.equal(stickerCategories.find(option => option.key === 'show')?.category, '演出');
+  assert.equal(categoryLabel('演出'), '表演');
+  assert.equal(categoryLabel('show'), '表演');
+  assert.equal(zhHant['category.show'], '表演');
 });
