@@ -407,7 +407,7 @@ export default {
   'share.loadFailed': 'Gagal muat jadual kongsi',
   'share.backToApp': 'Kembali ke Friplan',
   'share.backToTrip': 'Kembali ke trip',
-  'share.privacyNotice': 'Salinan baca sahaja: papar jadual & urutan sahaja. Tiada bajet, album, e-mel, nota peribadi atau undian.',
+  'share.privacyNotice': 'Salinan awam baca sahaja: papar jadual & urutan sahaja. Tiada bajet, album, e-mel, nota peribadi atau undian.',
   'share.sheetSubtitle': 'Friplan · Helaian jadual',
   'share.dateRange': '{start} ~ {end} ({days} hari)',
   'share.dailyScheduleAria': 'Jadual harian',

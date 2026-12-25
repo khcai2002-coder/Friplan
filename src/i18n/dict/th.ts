@@ -407,7 +407,7 @@ export default {
   'share.loadFailed': 'โหลดแผนที่แชร์ไม่สำเร็จ',
   'share.backToApp': 'กลับ Friplan',
   'share.backToTrip': 'กลับทริป',
-  'share.privacyNotice': 'สำเนาอ่านอย่างเดียว: แสดงเฉพาะแผนและลำดับจุด ไม่มีงบ อัลบั้ม อีเมล เมโมส่วนตัว หรือโหวต',
+  'share.privacyNotice': 'สำเนาสาธารณะแบบอ่านอย่างเดียว: แสดงเฉพาะแผนและลำดับจุด ไม่มีงบ อัลบั้ม อีเมล เมโมส่วนตัว หรือโหวต',
   'share.sheetSubtitle': 'Friplan · ใบสรุปแผนการเดินทาง',
   'share.dateRange': '{start} ~ {end} ({days} วัน)',
   'share.dailyScheduleAria': 'แผนการเดินทางรายวัน',
