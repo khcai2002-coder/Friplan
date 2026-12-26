@@ -45,6 +45,7 @@ jobs:
           VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ vars.VITE_FIREBASE_MESSAGING_SENDER_ID }}
           VITE_FIREBASE_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
           VITE_TEST_BANNER_URL: ${{ vars.VITE_TEST_BANNER_URL }}
+          VITE_GUEST_LOGIN: ${{ vars.VITE_GUEST_LOGIN }}
       - uses: actions/upload-pages-artifact@v4
         with:
           path: dist

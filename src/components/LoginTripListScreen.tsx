@@ -3,6 +3,7 @@ import { useAuth } from '../firebase/AuthProvider';
 import { useT } from '../i18n';
 import { EmptyMap } from './desk/LiveMap';
 import { isRealMode } from '../firebase/config';
+import { guestLoginEnabled } from '../utils/guestLogin';
 import { COVER_IMAGES } from '../data/mockTrips';
 import { Mail } from 'lucide-react';
 import {
@@ -16,11 +17,13 @@ import {
 
 function LoginForm() {
   const { t } = useT();
-  const { signInWithGoogle, signInWithEmail, signUpWithEmail, resetPassword, busy, error, clearError } = useAuth();
+  const { signInWithGoogle, signInWithEmail, signUpWithEmail, signInAsGuest, resetPassword, busy, error, clearError } = useAuth();
   const [register, setRegister] = useState(false);
+  const [showGuest, setShowGuest] = useState(false);
   const [needEmail, setNeedEmail] = useState(false);
   const [resetSentEmail, setResetSentEmail] = useState('');
   const emailRef = useRef<HTMLInputElement>(null);
+  const guestEnabled = guestLoginEnabled(import.meta.env.VITE_GUEST_LOGIN);
   const field = 'block mt-1 w-full min-h-11 px-3 rounded-xl bg-[#FFFDF8] border border-[#3B2E2A]/20';
   const formError = needEmail ? t('login.resetNeedEmail') : error;
 
@@ -43,54 +46,94 @@ function LoginForm() {
   }
 
   return (
-    <form className="mt-6" onChange={clearMessages} onSubmit={event => {
-      event.preventDefault();
-      clearMessages();
-      const data = new FormData(event.currentTarget);
-      const email = String(data.get('email'));
-      const password = String(data.get('password'));
-      if (register) void signUpWithEmail(email, password, String(data.get('displayName')));
-      else void signInWithEmail(email, password);
-    }}>
-      <fieldset disabled={busy} className="space-y-3 text-sm text-[#3B2E2A] disabled:opacity-60">
-        <StickerButton type="button" variant="primary" size="lg" className="w-full" onClick={() => {
-          clearMessages();
-          void signInWithGoogle();
-        }}>
-          {t('login.googleButton')}
-        </StickerButton>
-        {register && (
-          <label className="block">{t('login.displayName')}
-            <input className={field} name="displayName" autoComplete="nickname" required pattern=".*\S.*" title={t('login.displayNameRequired')} />
+    <div className="mt-6">
+      <form onChange={clearMessages} onSubmit={event => {
+        event.preventDefault();
+        clearMessages();
+        const data = new FormData(event.currentTarget);
+        const email = String(data.get('email'));
+        const password = String(data.get('password'));
+        if (register) void signUpWithEmail(email, password, String(data.get('displayName')));
+        else void signInWithEmail(email, password);
+      }}>
+        <fieldset disabled={busy} className="space-y-3 text-sm text-[#3B2E2A] disabled:opacity-60">
+          <StickerButton type="button" variant="primary" size="lg" className="w-full" onClick={() => {
+            clearMessages();
+            void signInWithGoogle();
+          }}>
+            {t('login.googleButton')}
+          </StickerButton>
+          {register && (
+            <label className="block">{t('login.displayName')}
+              <input className={field} name="displayName" autoComplete="nickname" required pattern=".*\S.*" title={t('login.displayNameRequired')} />
+            </label>
+          )}
+          <label className="block">{t('login.email')}
+            <input ref={emailRef} className={field} name="email" type="email" autoComplete="username" required />
           </label>
-        )}
-        <label className="block">{t('login.email')}
-          <input ref={emailRef} className={field} name="email" type="email" autoComplete="username" required />
-        </label>
-        <label className="block">{t('login.passwordMinSix')}
-          <input className={field} name="password" type="password" minLength={6} required
-            autoComplete={register ? 'new-password' : 'current-password'} />
-        </label>
-        {!register && (
-          <button type="button" className="w-full min-h-11 underline" onClick={() => void handleForgotPassword()}>
-            {t('login.forgotPassword')}
+          <label className="block">{t('login.passwordMinSix')}
+            <input className={field} name="password" type="password" minLength={6} required
+              autoComplete={register ? 'new-password' : 'current-password'} />
+          </label>
+          {!register && (
+            <button type="button" className="w-full min-h-11 underline" onClick={() => void handleForgotPassword()}>
+              {t('login.forgotPassword')}
+            </button>
+          )}
+          {formError && <p role="alert" className="text-red-800 break-words">{formError}</p>}
+          {!formError && resetSentEmail && (
+            <p role="status" className="text-sage-deep break-words">{t('login.resetSent', { email: resetSentEmail })}</p>
+          )}
+          <StickerButton type="submit" variant="amber" size="lg" className="w-full">
+            {busy ? t('login.busy') : register ? t('login.signUpAndIn') : t('login.emailButton')}
+          </StickerButton>
+          <button type="button" className="w-full min-h-11 underline" onClick={() => {
+            clearMessages();
+            setRegister(!register);
+          }}>
+            {register ? t('login.haveAccount') : t('login.noAccount')}
           </button>
-        )}
-        {formError && <p role="alert" className="text-red-800 break-words">{formError}</p>}
-        {!formError && resetSentEmail && (
-          <p role="status" className="text-sage-deep break-words">{t('login.resetSent', { email: resetSentEmail })}</p>
-        )}
-        <StickerButton type="submit" variant="amber" size="lg" className="w-full">
-          {busy ? t('login.busy') : register ? t('login.signUpAndIn') : t('login.emailButton')}
-        </StickerButton>
-        <button type="button" className="w-full min-h-11 underline" onClick={() => {
-          clearMessages();
-          setRegister(!register);
-        }}>
-          {register ? t('login.haveAccount') : t('login.noAccount')}
-        </button>
-      </fieldset>
-    </form>
+        </fieldset>
+      </form>
+      {guestEnabled && (
+        <div className="mt-4 pt-4 border-t border-dashed border-[#3B2E2A]/20">
+          {!showGuest ? (
+            <StickerButton type="button" variant="secondary" size="lg"
+              className="w-full whitespace-normal text-center" disabled={busy}
+              onClick={() => {
+                clearMessages();
+                setShowGuest(true);
+              }}>
+              {t('login.guestButton')}
+            </StickerButton>
+          ) : (
+            <form onChange={clearMessages} onSubmit={event => {
+              event.preventDefault();
+              clearMessages();
+              const data = new FormData(event.currentTarget);
+              void signInAsGuest(String(data.get('guestName') ?? ''));
+            }}>
+              <fieldset disabled={busy} className="space-y-3 text-sm text-[#3B2E2A] disabled:opacity-60">
+                <label className="block">{t('login.guestName')}
+                  <input className={field} name="guestName" autoComplete="nickname" maxLength={20}
+                    required pattern=".*\S.*" title={t('login.displayNameRequired')} />
+                </label>
+                <p className="text-xs text-[#6E5D57] leading-relaxed break-words">{t('login.guestWarning')}</p>
+                <StickerButton type="submit" variant="secondary" size="lg" className="w-full whitespace-normal text-center">
+                  {busy ? t('login.busy') : t('login.guestEnter')}
+                </StickerButton>
+                <button type="button" className="w-full min-h-11 underline" onClick={() => {
+                  clearMessages();
+                  setShowGuest(false);
+                }}>
+                  {t('login.collapse')}
+                </button>
+              </fieldset>
+            </form>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 

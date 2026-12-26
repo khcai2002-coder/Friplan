@@ -8,6 +8,7 @@ import { Folder, Settings } from 'lucide-react';
 import { useT } from '../../i18n';
 import { LOCALES, type Locale } from '../../i18n/locales';
 import { useAuth } from '../../firebase/AuthProvider';
+import { GuestNoticeBanner } from '../GuestNoticeBanner';
 import { InviteLinkPanel } from './InviteLinkPanel';
 import { AccountDialog } from './AccountDialog';
 import { isRealMode } from '../../firebase/config';
@@ -75,6 +76,62 @@ function VintageCompassLogo({ className = 'w-9 h-9' }: { className?: string }) {
 
 const panel = 'fixed inset-auto top-[calc(3.5rem+var(--test-banner-h,0px))] right-2 sm:right-5 m-0 max-w-[calc(100vw-1rem)] max-h-[calc(100dvh-var(--test-banner-h,0px)-4rem)] overflow-auto rounded-xl bg-sand text-espresso text-sm shadow-xl border border-kraft';
 
+function GuestSignOutDialog({
+  disabled, onClose, onSaveFirst, onConfirmSignOut,
+}: {
+  disabled: boolean;
+  onClose: () => void;
+  onSaveFirst: () => void;
+  onConfirmSignOut: () => void;
+}) {
+  const { t } = useT();
+  const dialog = React.useRef<HTMLDialogElement>(null);
+  const titleId = React.useId();
+  const bodyId = React.useId();
+
+  React.useEffect(() => {
+    const node = dialog.current!;
+    node.showModal();
+    return () => node.close();
+  }, []);
+
+  return (
+    <dialog ref={dialog} aria-labelledby={titleId} aria-describedby={bodyId}
+      className="m-auto max-h-[90dvh] w-96 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-xl bg-sand p-0 text-sm text-espresso shadow-xl backdrop:bg-black/40"
+      onCancel={event => { event.preventDefault(); onClose(); }}
+      onClick={event => { if (event.target === event.currentTarget) onClose(); }}
+      onKeyDown={event => {
+        event.stopPropagation();
+        if (event.key !== 'Tab') return;
+        const fields = event.currentTarget.querySelectorAll<HTMLElement>('button:enabled');
+        const first = fields[0], last = fields[fields.length - 1];
+        if (first && last && document.activeElement === (event.shiftKey ? first : last)) {
+          event.preventDefault();
+          (event.shiftKey ? last : first).focus();
+        }
+      }}>
+      <div className="p-5 space-y-4">
+        <h2 id={titleId} className="font-serif text-lg font-bold break-words">{t('guest.signOutTitle')}</h2>
+        <p id={bodyId} className="leading-relaxed text-espresso-muted break-words">{t('guest.signOutBody')}</p>
+        <div className="flex flex-col gap-2 pt-1">
+          <button type="button" onClick={onSaveFirst}
+            className="min-h-11 w-full rounded-lg bg-terracotta-dark px-4 py-2 font-bold text-white cursor-pointer">
+            {t('guest.signOutSaveFirst')}
+          </button>
+          <button type="button" onClick={onConfirmSignOut} disabled={disabled}
+            className="min-h-11 w-full rounded-lg border border-terracotta-dark/40 px-4 py-2 font-bold text-terracotta-dark hover:bg-cream-deep disabled:opacity-60 cursor-pointer">
+            {t('guest.signOutAnyway')}
+          </button>
+          <button type="button" onClick={onClose}
+            className="min-h-11 w-full rounded-lg border border-kraft px-4 py-2 font-medium hover:bg-cream-deep cursor-pointer">
+            {t('common.cancel')}
+          </button>
+        </div>
+      </div>
+    </dialog>
+  );
+}
+
 export function DeskHeader({
   trip, trips, historyCount, onHistory, onRequestLockTrip, role, currentMember, onBoarding, onToggleRole,
   onDemoLogout, onCopyInviteLink, onOpenPureSharePreview, onCopyPureShareLink,
@@ -96,12 +153,17 @@ export function DeskHeader({
   }, [trip?.id, currentMember?.id, trip?.isHistory, trip?.deleting]);
 
   const { user, signOut, busy, error } = useAuth();
+  const isGuest = isRealMode && Boolean(user?.isAnonymous);
   const [accountOpen, setAccountOpen] = React.useState(false);
+  const [signOutConfirmOpen, setSignOutConfirmOpen] = React.useState(false);
   const settings = React.useRef<HTMLButtonElement>(null);
   const accountName = user?.displayName || currentMember?.name || t('header.myAccount');
+  const accountSubtitle = isRealMode
+    ? (user?.isAnonymous ? t('account.guestLabel') : user?.email)
+    : currentMember?.mockEmail;
   const details = <>
     <strong>{accountName}</strong>
-    <span className="block text-xs text-espresso-muted">{isRealMode ? user?.email : currentMember?.mockEmail}</span>
+    <span className="block text-xs text-espresso-muted">{accountSubtitle}</span>
   </>;
   const [connected, setConnected] = React.useState(navigator.onLine);
   React.useEffect(() => {
@@ -122,7 +184,8 @@ export function DeskHeader({
   const [shareLink, setShareLink] = React.useState<string>();
   const [publishing, setPublishing] = React.useState(false);
   return (
-    <header className="relative z-30 flex items-center gap-1 sm:gap-3 min-h-15 shrink-0 px-2 sm:px-5 bg-[#FAF5E8] border-b border-espresso/20 text-espresso">
+    <>
+      <header className="relative z-30 flex items-center gap-1 sm:gap-3 min-h-15 shrink-0 px-2 sm:px-5 bg-[#FAF5E8] border-b border-espresso/20 text-espresso">
       <button type="button" onClick={onBoarding} data-testid="header-brand-back"
         disabled={!onBoarding} aria-label={t('header.backToTrips')} title={t('header.backToTrips')}
         className="flex items-center shrink-0 min-h-11 gap-1 font-serif font-bold sm:text-xl enabled:cursor-pointer">
@@ -199,14 +262,30 @@ export function DeskHeader({
           className="block text-left w-full min-h-11 px-2 rounded-lg hover:bg-cream-deep cursor-pointer">
           {t(role === 'organizer' ? 'header.switchToMember' : 'header.switchToOrganizer')}
         </button>}
-        <button type="button" onClick={isRealMode ? signOut : onDemoLogout} disabled={busy}
+        <button type="button"
+          popoverTarget={isGuest ? 'desk-settings' : undefined}
+          popoverTargetAction={isGuest ? 'hide' : undefined}
+          onClick={isRealMode
+            ? (isGuest ? () => { settings.current?.focus(); setSignOutConfirmOpen(true); } : signOut)
+            : onDemoLogout}
+          disabled={busy}
           className="block text-left w-full min-h-11 px-2 rounded-lg hover:bg-cream-deep text-terracotta-dark cursor-pointer">
           {t('header.signOut')}
         </button>
         {error && <p role="alert" className="p-2 text-red-800">{error}</p>}
       </div>
+      {isGuest && signOutConfirmOpen && (
+        <GuestSignOutDialog
+          disabled={busy}
+          onClose={() => { setSignOutConfirmOpen(false); settings.current?.focus(); }}
+          onSaveFirst={() => { setSignOutConfirmOpen(false); setAccountOpen(true); }}
+          onConfirmSignOut={() => { setSignOutConfirmOpen(false); void signOut(); }}
+        />
+      )}
       {isRealMode && accountOpen && user &&
-        <AccountDialog name={accountName} onClose={() => setAccountOpen(false)} />}
-    </header>
+        <AccountDialog name={accountName} onClose={() => { setAccountOpen(false); settings.current?.focus(); }} />}
+      </header>
+      <GuestNoticeBanner />
+    </>
   );
 }

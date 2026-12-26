@@ -1,6 +1,12 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { User } from 'firebase/auth';
-import { authErrorMessage, resetOutcome } from './authError';
+import {
+  authErrorMessage,
+  guestAlreadyLinkedOutcome,
+  guestPreLinkOutcome,
+  guestSaveOutcome,
+  resetOutcome,
+} from './authError';
 import { accountCapabilities, type AccountChange } from './account';
 import { useT } from '../i18n';
 import { parseJoinHash } from '../utils/invite';
@@ -19,14 +25,14 @@ function restoreInvite() {
   }
 }
 
-type Account = Pick<User, 'uid' | 'displayName' | 'email'> & {
+type Account = Pick<User, 'uid' | 'displayName' | 'email' | 'isAnonymous'> & {
   capabilities: ReturnType<typeof accountCapabilities>;
 };
 
 function account(user: User | null): Account | null {
   return user && {
-    uid: user.uid, displayName: user.displayName, email: user.email,
-    capabilities: accountCapabilities(user.providerData.map(provider => provider.providerId)),
+    uid: user.uid, displayName: user.displayName, email: user.email, isAnonymous: user.isAnonymous,
+    capabilities: accountCapabilities(user.providerData.map(provider => provider.providerId), user.isAnonymous),
   };
 }
 
@@ -42,6 +48,7 @@ function useAuthState(sdk?: AuthClient) {
   const [loading, setLoading] = useState(Boolean(sdk));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [guestNotice, setGuestNotice] = useState<{ uid: string; key: 'auth.accountCreatedNameFailed' } | null>(null);
 
   useEffect(() => {
     if (!sdk) return;
@@ -51,18 +58,19 @@ function useAuthState(sdk?: AuthClient) {
     getRedirectResult(client).catch(reason => setError(authErrorMessage(errorCode(reason))));
     return onAuthStateChanged(client, current => {
       setUser(account(current));
+      setGuestNotice(prev => (current && prev?.uid === current.uid ? prev : null));
       setLoading(false);
     });
   }, [sdk]);
 
-  async function run(action: (client: AuthClient) => Promise<unknown>) {
+  async function run(action: (client: AuthClient) => Promise<unknown>, context?: 'guest') {
     if (!sdk || busy) return;
     setBusy(true);
     setError('');
     try {
       await action(sdk);
     } catch (reason) {
-      setError(authErrorMessage(errorCode(reason)));
+      setError(authErrorMessage(errorCode(reason), context));
     } finally {
       setBusy(false);
     }
@@ -79,12 +87,82 @@ function useAuthState(sdk?: AuthClient) {
         if (!displayName || Array.from(displayName).length > 20) return t('account.displayNameLength');
         await sdk.updateProfile(current, { displayName });
         if (sdk.auth().currentUser === current) setUser(account(current));
+        setGuestNotice(prev => (prev?.uid === current.uid ? null : prev));
         try {
           const { updateMemberNames } = await import('./trips');
           const { succeeded, failed } = await updateMemberNames(current.uid, displayName);
           return t('account.nameSavedSyncSummary', { succeeded, failed });
         } catch {
           return t('account.nameSavedSyncFailed');
+        }
+      }
+      if (change.kind === 'saveGoogle' || change.kind === 'saveEmail') {
+        if (!user.capabilities.canSave) return t('account.cannotChangeLogin');
+        let activeUser = current;
+        if (change.kind === 'saveEmail') {
+          const email = change.email.trim();
+          if (!email) return t('auth.invalidEmail');
+          if (Array.from(change.password).length < 8) return t('account.passwordMinLength');
+          let reloadedBefore = false;
+          let preReloadErrorCode = '';
+          try {
+            await current.reload();
+            reloadedBefore = true;
+          } catch (reloadError) {
+            preReloadErrorCode = errorCode(reloadError);
+          }
+          const reloaded = sdk.auth().currentUser;
+          const preLink = guestPreLinkOutcome({
+            reloaded: reloadedBefore,
+            sameUser: Boolean(reloaded && reloaded.uid === current.uid),
+            isAnonymous: reloaded?.isAnonymous ?? true,
+            reloadErrorCode: preReloadErrorCode,
+          });
+          if (preLink !== 'continue') {
+            if (preLink === 'saved' && reloaded) {
+              setUser(account(reloaded));
+              return t('account.saved');
+            }
+            return t(preLink === 'saved' ? 'auth.actionFailed' : preLink);
+          }
+          activeUser = reloaded!;
+        }
+        try {
+          if (change.kind === 'saveGoogle') {
+            // No await before linkWithPopup: Safari/iPhone blocks popups opened outside the user tap.
+            const result = await sdk.linkWithPopup(current, new sdk.GoogleAuthProvider());
+            if (sdk.auth().currentUser?.uid === current.uid) setUser(account(result.user));
+            return t('account.saved');
+          }
+          const credential = sdk.EmailAuthProvider.credential(change.email.trim(), change.password);
+          const result = await sdk.linkWithCredential(activeUser, credential);
+          if (sdk.auth().currentUser?.uid === activeUser.uid) setUser(account(result.user));
+          return t('account.saved');
+        } catch (reason) {
+          const outcome = guestSaveOutcome(errorCode(reason));
+          if (outcome === 'saved') {
+            let reloadedAfter = false;
+            let reloadErrorCode = '';
+            try {
+              await activeUser.reload();
+              reloadedAfter = true;
+            } catch (reloadError) {
+              reloadErrorCode = errorCode(reloadError);
+            }
+            const refreshed = sdk.auth().currentUser;
+            const recovery = guestAlreadyLinkedOutcome({
+              reloaded: reloadedAfter,
+              sameUser: Boolean(refreshed && refreshed.uid === activeUser.uid),
+              isAnonymous: refreshed?.isAnonymous ?? true,
+              reloadErrorCode,
+            });
+            if (recovery === 'saved' && refreshed) {
+              setUser(account(refreshed));
+              return t('account.saved');
+            }
+            return t(recovery === 'saved' ? 'auth.actionFailed' : recovery);
+          }
+          return t(outcome);
         }
       }
       if (!current.email || !user.capabilities.canChangePassword) return t('account.cannotChangeLogin');
@@ -130,8 +208,28 @@ function useAuthState(sdk?: AuthClient) {
     }
   }
 
+  async function signInAsGuest(name: string) {
+    if (!sdk || busy) return;
+    const displayName = name.trim();
+    if (!displayName || Array.from(displayName).length > 20) {
+      setError(t('account.displayNameLength'));
+      return;
+    }
+    await run(async ({ auth, signInAnonymously, updateProfile }) => {
+      const result = await signInAnonymously(auth());
+      try {
+        await updateProfile(result.user, { displayName });
+        if (auth().currentUser === result.user) setUser(account(result.user));
+      } catch {
+        setGuestNotice({ uid: result.user.uid, key: 'auth.accountCreatedNameFailed' });
+      }
+    }, 'guest');
+  }
+
   return {
-    user, loading, busy, error, saveAccount, resetPassword,
+    user, loading, busy, error, saveAccount, resetPassword, signInAsGuest,
+    guestNotice: user && guestNotice?.uid === user.uid ? t(guestNotice.key) : '',
+    clearGuestNotice: () => setGuestNotice(null),
     clearError: () => setError(''),
     signInWithGoogle: () => run(async ({ auth, GoogleAuthProvider, signInWithPopup, signInWithRedirect }) => {
       const provider = new GoogleAuthProvider();

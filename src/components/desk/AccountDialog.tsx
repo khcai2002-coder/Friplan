@@ -28,7 +28,7 @@ export function AccountDialog({ name, onClose }: { name: string; onClose: () => 
     return () => node.close();
   }, []);
 
-  async function save(event: FormEvent<HTMLFormElement>, kind: AccountChange['kind']) {
+  async function save(event: FormEvent<HTMLFormElement>, kind: Exclude<AccountChange['kind'], 'saveGoogle'>) {
     event.preventDefault();
     if (busy) return;
     const form = event.currentTarget;
@@ -38,6 +38,10 @@ export function AccountDialog({ name, onClose }: { name: string; onClose: () => 
     let change: AccountChange;
     if (kind === 'name') {
       change = { kind, displayName: value('displayName') };
+    } else if (kind === 'saveEmail') {
+      const password = value('password');
+      if (Array.from(password).length < 8) return report(t('account.passwordMinLength'));
+      change = { kind, email: value('email'), password };
     } else {
       const currentPassword = value('currentPassword');
       if (kind === 'email') {
@@ -54,10 +58,16 @@ export function AccountDialog({ name, onClose }: { name: string; onClose: () => 
     report(await saveAccount(change));
   }
 
+  async function saveGoogle() {
+    if (busy) return;
+    setStatus({ kind: 'saveGoogle', message: t('account.saving') });
+    setStatus({ kind: 'saveGoogle', message: await saveAccount({ kind: 'saveGoogle' }) });
+  }
+
   function actions(kind: AccountChange['kind'], label: string) {
     return <>
       <button type="submit" className={submit} disabled={busy}>{label}</button>
-      <p role="status" className="empty:hidden">{status?.kind === kind && status.message}</p>
+      <p role="status" className="empty:hidden break-words">{status?.kind === kind && status.message}</p>
     </>;
   }
 
@@ -90,7 +100,32 @@ export function AccountDialog({ name, onClose }: { name: string; onClose: () => 
           <p className="text-espresso-muted">{t('account.displayNameHint')}</p>
           {actions('name', t('account.saveName'))}
         </form>
-        {user?.capabilities.canChangeEmail ? <>
+        {!user?.capabilities.canSave && (status?.kind === 'saveGoogle' || status?.kind === 'saveEmail') && (
+          <p role="status" className="border-t border-kraft py-3 font-medium text-sage-deep break-words">
+            {status.message}
+          </p>
+        )}
+        {user?.capabilities.canSave ? (
+          <div className={section}>
+            <h3 className="text-base font-bold break-words">{t('account.saveTitle')}</h3>
+            <p className="text-espresso-muted break-words">{t('account.saveIntro')}</p>
+            <button type="button" className={`${submit} w-full cursor-pointer`} disabled={busy}
+              onClick={() => void saveGoogle()}>
+              {t('account.saveGoogle')}
+            </button>
+            <p role="status" className="empty:hidden break-words">
+              {status?.kind === 'saveGoogle' && status.message}
+            </p>
+            <form className="space-y-3 border-t border-dashed border-kraft pt-3"
+              onSubmit={event => save(event, 'saveEmail')}>
+              <label className="block">{t('login.email')}
+                <input className={input} type="email" name="email" autoComplete="email" required />
+              </label>
+              <PasswordField name="password" label={t('account.savePasswordLabel')} />
+              {actions('saveEmail', t('account.saveEmailSubmit'))}
+            </form>
+          </div>
+        ) : user?.capabilities.canChangeEmail ? <>
           <form className={section} onSubmit={event => save(event, 'email')}>
             <label className="block">{t('account.newEmail')}
               <input className={input} type="email" name="email" autoComplete="email" required />

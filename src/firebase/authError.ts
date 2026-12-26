@@ -22,7 +22,92 @@ export function resetOutcome(code: string | undefined, online = true): ResetOutc
   }
 }
 
-export function authErrorMessage(code: string, context?: 'account'): string {
+export type GuestSaveOutcome =
+  | 'saved'
+  | Extract<
+      Key,
+      | 'account.saveAlreadyExists'
+      | 'auth.passwordTooWeak'
+      | 'auth.invalidEmail'
+      | 'auth.popupClosed'
+      | 'account.savePopupBlocked'
+      | 'auth.requiresRecentLogin'
+      | 'auth.tooManyRequests'
+      | 'auth.networkFailed'
+      | 'auth.userDisabled'
+      | 'auth.cannotModify'
+      | 'auth.actionFailed'
+    >;
+
+export function guestSaveOutcome(code: string | undefined): GuestSaveOutcome {
+  switch (code) {
+    case undefined:
+    case 'auth/provider-already-linked':
+      return 'saved';
+    case 'auth/credential-already-in-use':
+    case 'auth/email-already-in-use':
+      return 'account.saveAlreadyExists';
+    case 'auth/weak-password':
+    case 'auth/password-does-not-meet-requirements':
+      return 'auth.passwordTooWeak';
+    case 'auth/invalid-email':
+      return 'auth.invalidEmail';
+    case 'auth/popup-closed-by-user':
+    case 'auth/cancelled-popup-request':
+      return 'auth.popupClosed';
+    case 'auth/popup-blocked':
+      return 'account.savePopupBlocked';
+    case 'auth/requires-recent-login':
+      return 'auth.requiresRecentLogin';
+    case 'auth/too-many-requests':
+      return 'auth.tooManyRequests';
+    case 'auth/network-request-failed':
+      return 'auth.networkFailed';
+    case 'auth/user-disabled':
+      return 'auth.userDisabled';
+    case 'auth/operation-not-allowed':
+    case 'auth/admin-restricted-operation':
+      return 'auth.cannotModify';
+    default:
+      return 'auth.actionFailed';
+  }
+}
+
+export type GuestSaveErrorKey = Exclude<GuestSaveOutcome, 'saved'>;
+
+export interface GuestReloadState {
+  reloaded: boolean;
+  sameUser: boolean;
+  isAnonymous: boolean;
+  reloadErrorCode?: string;
+}
+
+function guestReloadErrorKey(code: string | undefined, defaultToNetwork: boolean): GuestSaveErrorKey {
+  const mapped = guestSaveOutcome(code || (defaultToNetwork ? 'auth/network-request-failed' : ''));
+  return mapped === 'saved' ? (defaultToNetwork ? 'auth.networkFailed' : 'auth.actionFailed') : mapped;
+}
+
+export function guestPreLinkOutcome(state: GuestReloadState): 'continue' | GuestSaveOutcome {
+  if (!state.reloaded) return guestReloadErrorKey(state.reloadErrorCode, true);
+  if (!state.sameUser) return 'auth.requiresRecentLogin';
+  if (!state.isAnonymous) return 'saved';
+  return 'continue';
+}
+
+export function guestAlreadyLinkedOutcome(state: GuestReloadState): GuestSaveOutcome {
+  if (!state.reloaded) return guestReloadErrorKey(state.reloadErrorCode, false);
+  if (!state.sameUser) return 'auth.requiresRecentLogin';
+  if (state.isAnonymous) return 'auth.actionFailed';
+  return 'saved';
+}
+
+export function authErrorMessage(code: string, context?: 'account' | 'guest'): string {
+  if (context === 'guest') {
+    switch (code) {
+      case 'auth/operation-not-allowed':
+      case 'auth/admin-restricted-operation': return tr('auth.guestUnavailable');
+    }
+  }
   if (context === 'account') {
     switch (code) {
       case 'auth/invalid-credential':
