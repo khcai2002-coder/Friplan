@@ -226,7 +226,7 @@ export function TravelDeskWorkspace({
   // so a transient small visualViewport (e.g. after a Google sign-in popup) can never stick.
   useEffect(() => {
     let recheckTimer: number | null = null;
-    let focusOutRaf: number | null = null;
+    let focusOutTimer: number | null = null;
     const vv = window.visualViewport;
 
     const recheckNow = () => {
@@ -272,13 +272,13 @@ export function TravelDeskWorkspace({
         setIsMobileInputFocused(true);
         return;
       }
-      if (focusOutRaf !== null) {
-        window.cancelAnimationFrame(focusOutRaf);
+      if (focusOutTimer !== null) {
+        window.clearTimeout(focusOutTimer);
       }
-      focusOutRaf = window.requestAnimationFrame(() => {
-        focusOutRaf = null;
+      focusOutTimer = window.setTimeout(() => {
+        focusOutTimer = null;
         recheckNow();
-      });
+      }, 0);
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -310,7 +310,7 @@ export function TravelDeskWorkspace({
 
     return () => {
       if (recheckTimer !== null) window.clearTimeout(recheckTimer);
-      if (focusOutRaf !== null) window.cancelAnimationFrame(focusOutRaf);
+      if (focusOutTimer !== null) window.clearTimeout(focusOutTimer);
       document.removeEventListener('focusin', handleFocusIn);
       document.removeEventListener('focusout', handleFocusOut);
       document.removeEventListener('visibilitychange', handleVisibilityChange);
