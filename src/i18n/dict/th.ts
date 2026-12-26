@@ -29,6 +29,7 @@ export default {
   'header.switchToMember': 'สลับเป็นเพื่อนร่วมทริป',
   'header.switchToOrganizer': 'สลับเป็นผู้จัดทริป',
   'header.signOut': 'ออกจากระบบ',
+  'header.share': 'แชร์',
   'header.offline': 'ออฟไลน์',
   'header.onlineSynced': 'ออนไลน์ {n} คน · ซิงค์แล้ว',
   'header.onlineSyncing': 'ออนไลน์ {n} คน · กำลังซิงค์',

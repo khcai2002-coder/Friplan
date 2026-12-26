@@ -167,9 +167,24 @@ export function DeskObjects(props: DeskObjectsProps | { desktop: boolean; onCrea
   const [wide] = useState(() => window.matchMedia('(min-width: 720px)'));
   const [size, setSize] = useState(() => ticketSize(wide.matches ? 344 : 280));
   useEffect(() => {
-    const resize = () => setSize(ticketSize(wide.matches ? 344 : 280));
-    wide.addEventListener('change', resize);
-    return () => wide.removeEventListener('change', resize);
+    const sync = () => {
+      const width = wide.matches ? 344 : 280;
+      setSize(prev => (prev.w === width ? prev : ticketSize(width)));
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') sync();
+    };
+    sync();
+    wide.addEventListener('change', sync);
+    window.addEventListener('pageshow', sync);
+    window.addEventListener('orientationchange', sync);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      wide.removeEventListener('change', sync);
+      window.removeEventListener('pageshow', sync);
+      window.removeEventListener('orientationchange', sync);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, [wide]);
   const receiptLabel = empty || !desktop ? t('desk.budget')
     : props.mapDayFilter === 'all' ? t('desk.budgetAll') : t('desk.budgetDay', { day: props.mapDayFilter });

@@ -29,6 +29,7 @@ export default {
   'header.switchToMember': 'Switch to companion',
   'header.switchToOrganizer': 'Switch to organizer',
   'header.signOut': 'Sign out',
+  'header.share': 'Share',
   'header.offline': 'Offline',
   'header.onlineSynced': '{n} online · Synced',
   'header.onlineSyncing': '{n} online · Syncing',

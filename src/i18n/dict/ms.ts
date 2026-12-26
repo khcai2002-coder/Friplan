@@ -29,6 +29,7 @@ export default {
   'header.switchToMember': 'Tukar ke rakan',
   'header.switchToOrganizer': 'Tukar ke penganjur',
   'header.signOut': 'Log keluar',
+  'header.share': 'Kongsi',
   'header.offline': 'Luar talian',
   'header.onlineSynced': '{n} dalam talian · Diselaras',
   'header.onlineSyncing': '{n} dalam talian · Menyelaras',

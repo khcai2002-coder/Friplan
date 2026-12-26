@@ -29,6 +29,7 @@ export default {
   'header.switchToMember': '切換為同行朋友',
   'header.switchToOrganizer': '切換為發起人',
   'header.signOut': '登出',
+  'header.share': '分享',
   'header.offline': '離線中',
   'header.onlineSynced': '{n} 人線上 · 已同步',
   'header.onlineSyncing': '{n} 人線上 · 同步中',

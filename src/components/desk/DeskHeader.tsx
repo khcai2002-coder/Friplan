@@ -213,7 +213,7 @@ export function DeskHeader({
       {trip && canShareItinerary(trip, role) && <>
         <button type="button" popoverTarget="desk-share"
           className="min-h-11 shrink-0 rounded-xl bg-terracotta-dark text-white px-3 sm:px-5 text-sm font-bold cursor-pointer">
-          Share
+          {t('header.share')}
         </button>
         <div id="desk-share" popover="auto" className={`${panel} w-80 divide-y divide-kraft`}>
           {active && (role === 'organizer' && trip.inviteCode

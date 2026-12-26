@@ -78,10 +78,25 @@ export function TicketStack(props: BoardingProps) {
     const node = overlay.current!;
     node.showModal();
     closeButton.current?.focus({ preventScroll: true });
-    const observer = new ResizeObserver(() => setSize({ width: node.clientWidth, height: node.clientHeight }));
+    const syncSize = () => {
+      const width = node.clientWidth;
+      const height = node.clientHeight;
+      if (width <= 0 || height <= 0) return;
+      setSize(prev => (prev.width === width && prev.height === height ? prev : { width, height }));
+    };
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') syncSize();
+    };
+    const observer = new ResizeObserver(syncSize);
     observer.observe(node);
+    window.addEventListener('pageshow', syncSize);
+    window.addEventListener('orientationchange', syncSize);
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
       observer.disconnect();
+      window.removeEventListener('pageshow', syncSize);
+      window.removeEventListener('orientationchange', syncSize);
+      document.removeEventListener('visibilitychange', onVisibility);
       node.close();
       document.getElementById('desk-card-boarding')?.focus({ preventScroll: true });
     };
