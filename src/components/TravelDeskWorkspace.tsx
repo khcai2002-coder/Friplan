@@ -11,7 +11,7 @@ import type {
   Trip,
   UserRole,
 } from '../types/trip';
-import { isMobileKeyboardViewport } from '../utils/placeSearch';
+import { shouldHideDeskCards } from '../utils/placeSearch';
 import { useT } from '../i18n';
 import { clampPlannerDay, deskSelection } from '../utils/desk';
 import { AddOrEditItemModal } from './Modals';
@@ -90,13 +90,47 @@ interface TravelDeskWorkspaceProps {
   onDeleteMemo: (memo: MemoItem) => void;
 }
 
+const NON_TEXT_INPUT_TYPES = new Set([
+  'checkbox',
+  'radio',
+  'button',
+  'submit',
+  'reset',
+  'range',
+  'color',
+  'file',
+  'hidden',
+]);
+
+function isTextEntryElement(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.tagName === 'TEXTAREA') return true;
+  if (target.tagName === 'INPUT') {
+    const type = ((target as HTMLInputElement).type || 'text').toLowerCase();
+    return !NON_TEXT_INPUT_TYPES.has(type);
+  }
+  return target.isContentEditable;
+}
+
 function useDesktop() {
   const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 64rem)').matches);
   useEffect(() => {
     const breakpoint = window.matchMedia('(min-width: 64rem)');
     const update = () => setDesktop(breakpoint.matches);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') update();
+    };
+    update();
     breakpoint.addEventListener('change', update);
-    return () => breakpoint.removeEventListener('change', update);
+    window.addEventListener('pageshow', update);
+    window.addEventListener('orientationchange', update);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      breakpoint.removeEventListener('change', update);
+      window.removeEventListener('pageshow', update);
+      window.removeEventListener('orientationchange', update);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, []);
   return desktop;
 }
@@ -169,8 +203,13 @@ export function TravelDeskWorkspace({
 
   const desktop = useDesktop();
 
-  const [isMobileInputFocused, setIsMobileInputFocused] = useState(false);
-  const [isKeyboardViewportOpen, setIsKeyboardViewportOpen] = useState(false);
+  const [isMobileInputFocused, setIsMobileInputFocused] = useState(
+    () => typeof document !== 'undefined' && isTextEntryElement(document.activeElement)
+  );
+  const [viewportMetrics, setViewportMetrics] = useState(() => ({
+    viewportHeight: window.visualViewport?.height ?? 0,
+    innerHeight: window.innerHeight,
+  }));
 
   useEffect(() => {
     setShelfOpen(false);
@@ -182,33 +221,44 @@ export function TravelDeskWorkspace({
     setActiveDrawer(null);
   }, [trip.id]);
 
-  // Mobile keyboard & input-focus guard: hide corner cards whenever any text input/textarea is focused
-  // or visualViewport shrinks below 75% of window.innerHeight.
+  // Mobile keyboard & input-focus guard: hide corner cards only when a text field is focused.
+  // Re-check both focus and visual viewport on lifecycle/viewport events and ~400ms afterwards
+  // so a transient small visualViewport (e.g. after a Google sign-in popup) can never stick.
   useEffect(() => {
-    const NON_TEXT_INPUT_TYPES = new Set([
-      'checkbox',
-      'radio',
-      'button',
-      'submit',
-      'reset',
-      'range',
-      'color',
-      'file',
-      'hidden',
-    ]);
+    let recheckTimer: number | null = null;
+    let focusOutRaf: number | null = null;
+    const vv = window.visualViewport;
 
-    const isTextEntryElement = (target: EventTarget | null): boolean => {
-      if (!(target instanceof HTMLElement)) return false;
-      if (target.tagName === 'TEXTAREA') return true;
-      if (target.tagName === 'INPUT') {
-        const type = ((target as HTMLInputElement).type || 'text').toLowerCase();
-        return !NON_TEXT_INPUT_TYPES.has(type);
-      }
-      return target.isContentEditable;
+    const recheckNow = () => {
+      setIsMobileInputFocused(isTextEntryElement(document.activeElement));
+      const viewportHeight = window.visualViewport?.height ?? 0;
+      const innerHeight = window.innerHeight;
+      setViewportMetrics(prev =>
+        prev.viewportHeight === viewportHeight && prev.innerHeight === innerHeight
+          ? prev
+          : { viewportHeight, innerHeight }
+      );
     };
 
-    const syncFocusState = () => {
-      setIsMobileInputFocused(isTextEntryElement(document.activeElement));
+    const scheduleRecheck = () => {
+      if (recheckTimer !== null) {
+        window.clearTimeout(recheckTimer);
+      }
+      recheckTimer = window.setTimeout(() => {
+        recheckTimer = null;
+        recheckNow();
+      }, 400);
+    };
+
+    const recheckAndSchedule = () => {
+      recheckNow();
+      scheduleRecheck();
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        recheckAndSchedule();
+      }
     };
 
     const handleFocusIn = (e: FocusEvent) => {
@@ -222,13 +272,19 @@ export function TravelDeskWorkspace({
         setIsMobileInputFocused(true);
         return;
       }
-      window.requestAnimationFrame(syncFocusState);
+      if (focusOutRaf !== null) {
+        window.cancelAnimationFrame(focusOutRaf);
+      }
+      focusOutRaf = window.requestAnimationFrame(() => {
+        focusOutRaf = null;
+        recheckNow();
+      });
     };
 
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && isTextEntryElement(document.activeElement)) {
         (document.activeElement as HTMLElement).blur();
-        setIsMobileInputFocused(false);
+        recheckNow();
       }
     };
 
@@ -236,41 +292,45 @@ export function TravelDeskWorkspace({
       if (isTextEntryElement(document.activeElement)) {
         (document.activeElement as HTMLElement).blur();
       }
-      setIsMobileInputFocused(false);
+      recheckNow();
     };
 
-    const checkVisualViewport = () => {
-      const vv = window.visualViewport;
-      if (!vv) {
-        setIsKeyboardViewportOpen(false);
-        return;
-      }
-      setIsKeyboardViewportOpen(
-        isMobileKeyboardViewport(vv.height, window.innerHeight)
-      );
-    };
-
-    checkVisualViewport();
+    recheckAndSchedule();
     document.addEventListener('focusin', handleFocusIn);
     document.addEventListener('focusout', handleFocusOut);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('popstate', handlePopState);
-    window.addEventListener('resize', checkVisualViewport);
-    window.visualViewport?.addEventListener('resize', checkVisualViewport);
-    window.visualViewport?.addEventListener('scroll', checkVisualViewport);
+    window.addEventListener('focus', recheckAndSchedule);
+    window.addEventListener('pageshow', recheckAndSchedule);
+    window.addEventListener('orientationchange', recheckAndSchedule);
+    window.addEventListener('resize', recheckAndSchedule);
+    vv?.addEventListener('resize', recheckAndSchedule);
+    vv?.addEventListener('scroll', recheckAndSchedule);
 
     return () => {
+      if (recheckTimer !== null) window.clearTimeout(recheckTimer);
+      if (focusOutRaf !== null) window.cancelAnimationFrame(focusOutRaf);
       document.removeEventListener('focusin', handleFocusIn);
       document.removeEventListener('focusout', handleFocusOut);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('popstate', handlePopState);
-      window.removeEventListener('resize', checkVisualViewport);
-      window.visualViewport?.removeEventListener('resize', checkVisualViewport);
-      window.visualViewport?.removeEventListener('scroll', checkVisualViewport);
+      window.removeEventListener('focus', recheckAndSchedule);
+      window.removeEventListener('pageshow', recheckAndSchedule);
+      window.removeEventListener('orientationchange', recheckAndSchedule);
+      window.removeEventListener('resize', recheckAndSchedule);
+      vv?.removeEventListener('resize', recheckAndSchedule);
+      vv?.removeEventListener('scroll', recheckAndSchedule);
     };
   }, []);
 
-  const hideMobileCards = isMobileInputFocused || isKeyboardViewportOpen;
+  const hideMobileCards = shouldHideDeskCards({
+    inputFocused: isMobileInputFocused,
+    viewportHeight: viewportMetrics.viewportHeight,
+    innerHeight: viewportMetrics.innerHeight,
+    activeTextEntry: typeof document !== 'undefined' && isTextEntryElement(document.activeElement),
+  });
 
   const handleChangeMapDayFilter = (nextDay: number | 'all') => {
     setShelfOpen(false);

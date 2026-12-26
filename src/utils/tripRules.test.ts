@@ -35,7 +35,7 @@ import {
   isPublicMemoFullyDone,
   toggleMemoForMember,
 } from './tripRules.ts';
-import { isMobileKeyboardViewport } from './placeSearch.ts';
+import { isMobileKeyboardViewport, shouldHideDeskCards } from './placeSearch.ts';
 import {
   formatBoardingPassDate,
   formatTicketDateRange,
@@ -544,6 +544,42 @@ test('mobile keyboard viewport threshold', () => {
   // Mobile keyboard viewport threshold (< 75% of innerHeight)
   assert.equal(isMobileKeyboardViewport(500, 844), true);
   assert.equal(isMobileKeyboardViewport(700, 844), false);
+});
+
+test('shouldHideDeskCards never hides corner cards without a focused text field', () => {
+  // Stuck viewport after popup/keyboard close: short viewport, nothing focused -> NOT hidden
+  assert.equal(
+    shouldHideDeskCards({ inputFocused: false, viewportHeight: 500, innerHeight: 900 }),
+    false
+  );
+  // Typing: focused text field hides cards regardless of viewport height
+  assert.equal(
+    shouldHideDeskCards({ inputFocused: true, viewportHeight: 900, innerHeight: 900 }),
+    true
+  );
+  assert.equal(
+    shouldHideDeskCards({ inputFocused: true, viewportHeight: 500, innerHeight: 900 }),
+    true
+  );
+  // Idle full viewport: not hidden
+  assert.equal(
+    shouldHideDeskCards({ inputFocused: false, viewportHeight: 900, innerHeight: 900 }),
+    false
+  );
+  // Zero or negative dimensions never hide without focus
+  for (const [viewportHeight, innerHeight] of [
+    [0, 900],
+    [-100, 900],
+    [500, 0],
+    [500, -900],
+    [0, 0],
+    [-10, -10],
+  ]) {
+    assert.equal(
+      shouldHideDeskCards({ inputFocused: false, viewportHeight, innerHeight }),
+      false
+    );
+  }
 });
 
 

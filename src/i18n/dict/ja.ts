@@ -29,6 +29,7 @@ export default {
   'header.switchToMember': '旅仲間に切り替え',
   'header.switchToOrganizer': '主催者に切り替え',
   'header.signOut': 'ログアウト',
+  'header.share': '共有',
   'header.offline': 'オフライン',
   'header.onlineSynced': '{n}人オンライン · 同期済み',
   'header.onlineSyncing': '{n}人オンライン · 同期中',

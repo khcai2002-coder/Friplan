@@ -29,6 +29,7 @@ export default {
   'header.switchToMember': '동행으로 전환',
   'header.switchToOrganizer': '주최자로 전환',
   'header.signOut': '로그아웃',
+  'header.share': '공유',
   'header.offline': '오프라인',
   'header.onlineSynced': '{n}명 접속 · 동기화됨',
   'header.onlineSyncing': '{n}명 접속 · 동기화 중',

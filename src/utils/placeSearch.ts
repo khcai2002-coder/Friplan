@@ -9,3 +9,20 @@ export function isMobileKeyboardViewport(
   if (innerHeight <= 0 || visualViewportHeight <= 0) return false;
   return visualViewportHeight < innerHeight * 0.75;
 }
+
+export interface HideDeskCardsInput {
+  inputFocused: boolean;
+  viewportHeight: number;
+  innerHeight: number;
+  activeTextEntry?: boolean;
+}
+
+export function shouldHideDeskCards({
+  inputFocused,
+  viewportHeight,
+  innerHeight,
+  activeTextEntry = inputFocused,
+}: HideDeskCardsInput): boolean {
+  const keyboardViewportOpen = isMobileKeyboardViewport(viewportHeight, innerHeight);
+  return inputFocused || (keyboardViewportOpen && activeTextEntry);
+}
